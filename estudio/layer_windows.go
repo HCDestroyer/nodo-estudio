@@ -304,7 +304,7 @@ func (s *Studio) AddMedia(files []string) ([]Item, error) {
 func (s *Studio) tidyMedia() {
 	files, _ := os.ReadDir(s.graphicsDir())
 	for _, f := range files {
-		if !f.IsDir() && !s.set.uses(f.Name()) {
+		if !f.IsDir() && !s.inUse(f.Name()) {
 			_ = os.Remove(filepath.Join(s.graphicsDir(), f.Name()))
 		}
 	}
@@ -380,7 +380,7 @@ func (s *Studio) ShowGraphic(id string, on bool) error {
 // sweep deletes the files that nothing uses any more. s.mu is held.
 func (s *Studio) sweep(items []Item) {
 	for _, it := range items {
-		if s.set.uses(it.File) || filepath.Base(it.File) != it.File {
+		if s.inUse(it.File) || filepath.Base(it.File) != it.File {
 			continue
 		}
 		go func(p string) { // the page may still have it open

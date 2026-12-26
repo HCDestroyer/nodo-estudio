@@ -84,6 +84,8 @@ func (d *desk) pick(kind string) []string {
 		title, spec, opts = "Carpeta de las grabaciones", "", fosPickFolders
 	case "video":
 		title, name, spec = "Elegir video", "Videos y sonido", clips+";*.mov;*.mkv;*.avi;*.ts;*.m4v;*.mp3;*.wav;*.m4a"
+	case "list":
+		title, name, spec, opts = "Elegir videos e imágenes", "Videos e imágenes", clips+";*.mov;*.mkv;*.avi;*.ts;*.m4v;"+images+";*.bmp", opts|fosMany
 	case "logo":
 		title, spec = "Elegir logo", images+";*.svg"
 	case "ads":

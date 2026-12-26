@@ -138,7 +138,7 @@ func (v *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		answer(w, v.s.Devices(), nil)
 	case "POST /api/do":
 		var d deed
-		if err := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&d); err != nil {
+		if err := json.NewDecoder(io.LimitReader(r.Body, 4<<20)).Decode(&d); err != nil {
 			http.Error(w, "invalid", http.StatusBadRequest)
 			return
 		}
@@ -179,6 +179,7 @@ type deed struct {
 	Take     Take            `json:"take"`
 	Mic      Mic             `json:"mic"`
 	Output   Output          `json:"output"`
+	Auto     Auto            `json:"auto"`
 	Graphic  Graphic         `json:"graphic"`
 	FadeMs   *int            `json:"fadeMs"`
 	Name     *string         `json:"name"`
@@ -206,6 +207,16 @@ func (v *Server) do(d deed) (any, error) {
 		return nil, nil
 	case "showGraphic":
 		return nil, s.ShowGraphic(d.ID, d.On)
+	case "pilot":
+		return nil, s.Pilot(d.Kind)
+	case "pilotNext":
+		s.PilotNext()
+		return nil, nil
+	case "pilotOn":
+		s.PilotOn()
+		return nil, nil
+	case "playAds":
+		return nil, s.PlayAds(d.On)
 	case "mix":
 		return nil, s.Mix(d.Text, d.Input)
 	}
@@ -219,6 +230,14 @@ func (v *Server) do(d deed) (any, error) {
 		return nil, s.ChangeTake(d.Take)
 	case "removeTake":
 		return nil, s.RemoveTake(d.ID)
+	case "newPanel":
+		return nil, s.NewPanel(d.Text, d.On)
+	case "openPanel":
+		return nil, s.OpenPanel(d.ID)
+	case "removePanel":
+		return nil, s.RemovePanel(d.ID)
+	case "setAuto":
+		return nil, s.SetAuto(d.Auto)
 	case "order":
 		return nil, s.Order(d.IDs)
 	case "addMic":

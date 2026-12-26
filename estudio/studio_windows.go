@@ -59,26 +59,29 @@ type Studio struct {
 
 	video motor.Video
 
-	mu       sync.Mutex // before the engine's thread, never after
-	set      Settings
-	open     map[string]*one
-	mics     map[string]*channel
-	fade     motor.Transition
-	layer    layer
-	closing  bool
-	stuck    bool                 // the engine could not be closed
-	noWeb    bool                 // the part that draws web pages did not start: no graphics
-	shown    map[string]time.Time // when each graphic was turned on
-	aired    time.Time            // when the take on air got there
-	air      *air
-	nodo     *nodo
-	desk     *desk
-	rec      *recording
-	leaving  sync.WaitGroup // outputs that are being closed
-	encoder  string
-	monitors map[string]*motor.Monitor
-	saveErr  error
-	notice   string // something the person should know, by code
+	mu        sync.Mutex // before the engine's thread, never after
+	set       Settings
+	open      map[string]*one
+	mics      map[string]*channel
+	fade      motor.Transition
+	layer     layer
+	pilot     pilot
+	panels    map[string]*Panel // those that are not open
+	lostPanel bool              // one could not be read
+	closing   bool
+	stuck     bool                 // the engine could not be closed
+	noWeb     bool                 // the part that draws web pages did not start: no graphics
+	shown     map[string]time.Time // when each graphic was turned on
+	aired     time.Time            // when the take on air got there
+	air       *air
+	nodo      *nodo
+	desk      *desk
+	rec       *recording
+	leaving   sync.WaitGroup // outputs that are being closed
+	encoder   string
+	monitors  map[string]*motor.Monitor
+	saveErr   error
+	notice    string // something the person should know, by code
 
 	warm      *road // to the server, before the air
 	roadAt    time.Time
@@ -118,20 +121,12 @@ func Open(opt Options) (*Studio, error) {
 	s.encoder = pickEncoder(e.Encoders())
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.loadPanels()
 	s.listenLayer()
 	e.Do(func() {
 		s.fade = motor.NewFade(s.size())
 		motor.SetChannel(chProgram, s.fade.Source)
-		for _, mixes := range []bool{false, true} { // the mixes use the others
-			for _, t := range s.set.Takes {
-				if (t.Kind == KindMix) == mixes {
-					s.openTake(t)
-				}
-			}
-		}
-		for _, m := range s.set.Mics {
-			s.openMic(m)
-		}
+		s.openAll()
 		if o := s.open[s.set.Program]; o != nil {
 			s.fade.Cut(o.scene.Source())
 		}
@@ -140,12 +135,30 @@ func Open(opt Options) (*Studio, error) {
 	})
 	s.openLayer()
 	s.useNetworks(networks(set.Output.Off))
-	s.ended.Add(4)
+	if set.Auto.On {
+		_ = s.startPilot(PilotChannel)
+	}
+	s.ended.Add(5)
+	go s.fly()
 	go func() { defer s.ended.Done(); s.desk.run(s.stop) }()
 	go func() { defer s.ended.Done(); s.nodo.run(s.stop) }()
 	go s.watch()
 	go s.listen()
 	return s, nil
+}
+
+// openAll opens the takes and the sound of the settings that are not open. On the engine's thread.
+func (s *Studio) openAll() {
+	for _, mixes := range []bool{false, true} { // the mixes use the others
+		for _, t := range s.set.Takes {
+			if (t.Kind == KindMix) == mixes && s.open[t.ID] == nil {
+				s.openTake(t)
+			}
+		}
+	}
+	for _, m := range s.set.Mics {
+		s.openMic(m)
+	}
 }
 
 // size of the picture. It is the one the engine started with: the settings may ask for another for the next start.
@@ -185,7 +198,7 @@ func (s *Studio) Close() {
 		s.fade.Release()
 		s.closeLayer()
 		for id := range s.open {
-			if s.set.take(id).Kind == KindMix {
+			if t := s.set.take(id); t != nil && t.Kind == KindMix {
 				s.closeTake(id)
 			}
 		}
@@ -248,6 +261,10 @@ func (s *Studio) Go(id string, cut bool) error {
 	if id == "" {
 		id = s.set.Preview
 	}
+	if s.open[id] == nil {
+		return ErrNotFound
+	}
+	s.byHand(id)
 	return s.goTo(id, cut)
 }
 
@@ -259,7 +276,7 @@ func (s *Studio) goTo(id string, cut bool) error {
 	if id == s.set.Program {
 		return nil
 	}
-	if s.set.Preview == id {
+	if s.set.Preview == id && s.set.take(s.set.Program) != nil {
 		s.set.Preview = s.set.Program
 	}
 	s.set.Program, s.aired = id, time.Now()

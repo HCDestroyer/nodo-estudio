@@ -46,6 +46,30 @@ func (s Source) Size() (int, int) {
 // Time is where a signal or a file is, in milliseconds: it stands still when nothing new comes.
 func (s Source) Time() int64 { return int64(call("obs_source_media_get_time", uintptr(s))) }
 
+// Length of a file, in milliseconds; 0 while it is not known.
+func (s Source) Length() int64 { return int64(call("obs_source_media_get_duration", uintptr(s))) }
+
+// What Media can say.
+const (
+	MediaStopped = 5
+	MediaEnded   = 6
+	MediaError   = 7
+)
+
+// Media says how the playing goes.
+func (s Source) Media() int { return int(uint32(call("obs_source_media_get_state", uintptr(s)))) }
+
+func (s Source) Pause(on bool) { call("obs_source_media_play_pause", uintptr(s), flag(on)) }
+
+// Active keeps a source as if it were on air: a video does not start again when it comes back.
+func (s Source) Active(on bool) {
+	if on {
+		call("obs_source_inc_active", uintptr(s))
+	} else {
+		call("obs_source_dec_active", uintptr(s))
+	}
+}
+
 // Restart opens a signal or a file again.
 func (s Source) Restart() { call("obs_source_media_restart", uintptr(s)) }
 

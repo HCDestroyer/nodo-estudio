@@ -30,13 +30,14 @@ const (
 var Layouts = map[string]int{"side": 2, "corner": 2, "three": 3, "four": 4}
 
 // MaxTakes is how many small pictures fit in the sheet.
-const MaxTakes = 16
+const MaxTakes = 32
 
 // Take is something that can go on air with one click.
 type Take struct {
 	ID     string   `json:"id"`
 	Name   string   `json:"name"`
 	Kind   string   `json:"kind"`
+	Group  string   `json:"group,omitempty"`  // where it is kept in the page
 	Device string   `json:"device,omitempty"` // camera, screen or window
 	File   string   `json:"file,omitempty"`
 	URL    string   `json:"url,omitempty"`  // web page or signal of the network
@@ -83,6 +84,7 @@ type Output struct {
 
 // Settings is what is kept between runs.
 type Settings struct {
+	Panel    string    `json:"panel"` // which of the panels is open
 	Name     string    `json:"name"`
 	Takes    []Take    `json:"takes"`
 	Mics     []Mic     `json:"mics"`
@@ -92,6 +94,7 @@ type Settings struct {
 	Graphics []Graphic `json:"graphics"`
 	Output   Output    `json:"output"`
 	Nodo     NodoLink  `json:"nodo"`
+	Auto     Auto      `json:"auto"`
 }
 
 var (
@@ -104,13 +107,17 @@ var (
 	ErrAddress  = errors.New("address")
 	ErrBusy     = errors.New("busy")
 	ErrNoWay    = errors.New("no connection")
+	ErrEmpty    = errors.New("empty")    // nothing to play
 	ErrJoined   = errors.New("srtla in") // only a server puts together what comes by several connections
 )
 
 func defaults() Settings {
-	return Settings{Name: "Mi programa", FadeMs: 500, Preview: "wait", Program: "wait", Graphics: firstGraphics(),
+	s := Settings{Name: "Mi programa", FadeMs: 500, Preview: "wait", Program: "wait", Graphics: firstGraphics(),
 		Takes:  []Take{{ID: "wait", Name: "Espera", Kind: KindWait, Title: "", Volume: 100}},
 		Output: Output{Kbps: 6000, Height: 1080, FPS: 30, RecordOnAir: true, AutoQuality: true, EmergencyCut: true}}
+	s.Auto.Channel.Exact, s.Auto.Ads.Count = true, 1
+	_ = s.Auto.check(nil)
+	return s
 }
 
 // Load reads the settings; with no file, the first ones.
@@ -139,6 +146,7 @@ func (s *Settings) repair() {
 	if len(s.Takes) > MaxTakes {
 		s.Takes = s.Takes[:MaxTakes]
 	}
+	s.Takes = slices.DeleteFunc(s.Takes, func(t Take) bool { return t.Kind == KindSaver && t.Saver == nil })
 	for _, p := range []*string{&s.Preview, &s.Program} {
 		if s.take(*p) == nil {
 			*p = "wait"
@@ -149,6 +157,10 @@ func (s *Settings) repair() {
 		s.Name = d.Name
 	}
 	s.Output.repair()
+	if s.Auto.check(func(id string) bool { return s.take(id) != nil }) != nil {
+		s.Auto = Auto{}
+		_ = s.Auto.check(nil)
+	}
 	if s.Graphics == nil {
 		s.Graphics = []Graphic{}
 	}
@@ -170,7 +182,7 @@ func (o *Output) repair() {
 }
 
 // save writes the settings so that a power cut leaves the old file or the new one, never half of it.
-func save(path string, s Settings) error {
+func save(path string, s any) error {
 	b, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		return err
@@ -209,6 +221,9 @@ func (s *Settings) take(id string) *Take {
 func (s *Settings) check(t *Take) error {
 	t.Name = strings.TrimSpace(t.Name)
 	if t.Name == "" || len(t.Name) > 80 || len(t.Title) > 120 || len(t.Subtitle) > 120 {
+		return ErrInvalid
+	}
+	if t.Group = strings.TrimSpace(t.Group); len(t.Group) > 60 {
 		return ErrInvalid
 	}
 	t.Volume = min(max(t.Volume, 0), 100)

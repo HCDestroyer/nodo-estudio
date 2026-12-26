@@ -207,7 +207,7 @@ func (s *Studio) ChangeTake(n Take) error {
 	}
 	next := *t
 	next.Name, next.Title, next.Subtitle, next.Sound, next.Volume, next.Muted, next.Loop = n.Name, n.Title, n.Subtitle, n.Sound, n.Volume, n.Muted, n.Loop
-	next.Mixer = n.Mixer
+	next.Mixer, next.Group = n.Mixer, n.Group
 	moved := t.Kind == KindStream && n.URL != "" && n.URL != t.URL
 	if moved {
 		next.URL = n.URL
@@ -301,6 +301,10 @@ func (s *Studio) RemoveTake(id string) error {
 	})
 	if s.set.take(s.set.Preview) == nil {
 		s.set.Preview = "wait"
+	}
+	_ = s.set.Auto.check(func(id string) bool { return s.set.take(id) != nil })
+	if p := &s.pilot; p.next != nil && p.next.Take == id {
+		p.next = nil
 	}
 	s.show()
 	s.e.Do(func() {
