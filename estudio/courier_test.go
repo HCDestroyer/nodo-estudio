@@ -86,6 +86,7 @@ func TestCourierLosesNothing(t *testing.T) {
 	}
 	cfg := srt.DefaultConfig()
 	cfg.Latency = 800 * time.Millisecond
+	cfg.PeerIdleTimeout = 6 * time.Second // a busy computer is not a server that left
 	ln, err := srt.Listen("srt", server, cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -118,10 +119,8 @@ func TestCourierLosesNothing(t *testing.T) {
 		t.Errorf("only %d packets", got)
 	}
 	conn.Close()
-	time.Sleep(300 * time.Millisecond)
-	if k.up.Load() && k.conns.Load() == 1 {
-		t.Error("it does not see that the server left")
-	}
+	// The goodbye may be one of the packets that this network loses: then it is known by the silence.
+	until(t, "it sees that the server left", 6*time.Second, func() bool { return !k.up.Load() || k.conns.Load() > 1 })
 }
 
 func TestCourierSaysWhy(t *testing.T) {

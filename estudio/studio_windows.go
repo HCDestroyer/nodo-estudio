@@ -43,6 +43,7 @@ type one struct {
 	at      int64
 	movedAt time.Time
 	again   time.Time
+	deaf    bool // a window whose sound is being taken again
 }
 
 type channel struct {
@@ -117,6 +118,7 @@ func Open(opt Options) (*Studio, error) {
 	s.encoder = pickEncoder(e.Encoders())
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.listenLayer()
 	e.Do(func() {
 		s.fade = motor.NewFade(s.size())
 		motor.SetChannel(chProgram, s.fade.Source)
@@ -393,10 +395,20 @@ func (s *Studio) look(now time.Time) {
 			continue
 		}
 		w, _ := o.src.Size()
-		if t := s.set.take(id); t != nil && t.Kind == KindStream && w > 0 && o.still(now) {
+		t := s.set.take(id)
+		if t != nil && t.Kind == KindStream && w > 0 && o.still(now) {
 			w = 0
 		}
 		if w > 0 {
+			// When a program is opened again its sound is still that of the old one: it is let go and, at the next look, taken
+			// again, because the engine puts together the changes that come at once.
+			if t != nil && t.Kind == KindWindow && t.Sound && (o.deaf || !o.lostAt.IsZero()) {
+				o.deaf = !o.deaf
+				x := *t
+				x.Sound = !o.deaf
+				_, set := s.input(x)
+				o.src.Update(set)
+			}
 			o.seen, o.lostAt = true, time.Time{}
 		} else if o.seen && o.lostAt.IsZero() {
 			o.lostAt = now

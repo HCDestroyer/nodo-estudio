@@ -37,8 +37,8 @@ func (s *Studio) graphicsDir() string {
 	return filepath.Join(filepath.Dir(s.opt.Settings), "graficos")
 }
 
-// openLayer starts to draw the graphics.
-func (s *Studio) openLayer() {
+// listenLayer starts to serve the pages that this program draws for the engine.
+func (s *Studio) listenLayer() {
 	l := &s.layer
 	l.webs = map[string]motor.Source{}
 	s.tidyMedia()
@@ -55,7 +55,13 @@ func (s *Studio) openLayer() {
 	l.key = random(24)
 	l.srv = &http.Server{Handler: http.HandlerFunc(s.serveLayer), ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = l.srv.Serve(l.ln) }()
-	s.e.Do(func() { s.newLayer(); s.webGraphics() })
+}
+
+// openLayer starts to draw the graphics.
+func (s *Studio) openLayer() {
+	if !s.noWeb {
+		s.e.Do(func() { s.newLayer(); s.webGraphics() })
+	}
 }
 
 // newLayer opens the page. On the engine's thread.
@@ -211,7 +217,21 @@ func (s *Studio) serveLayer(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	case strings.HasPrefix(path, "file/"):
 		s.serveGraphicFile(w, r, strings.TrimPrefix(path, "file/"))
-	case path == "capa.html" || strings.HasPrefix(path, "assets/"):
+	case strings.HasPrefix(path, "saver/"):
+		s.mu.Lock()
+		var v *Saver
+		if t := s.set.take(strings.TrimPrefix(path, "saver/")); t != nil {
+			v = t.Saver // never changed once it is there
+		}
+		s.mu.Unlock()
+		if v == nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(v)
+	case path == "capa.html" || path == "salva.html" || strings.HasPrefix(path, "assets/"):
 		http.ServeFileFS(w, r, s.opt.UI, path)
 	default:
 		http.NotFound(w, r)
@@ -324,7 +344,7 @@ func (s *Studio) ChangeGraphic(g Graphic) error {
 	}
 	*old = g
 	s.graphicsChanged()
-	s.sweep(before)
+	s.sweep(before.Items)
 	return nil
 }
 
@@ -339,7 +359,7 @@ func (s *Studio) RemoveGraphic(id string) error {
 	old := *g
 	s.set.Graphics = slices.DeleteFunc(s.set.Graphics, func(x Graphic) bool { return x.ID == id })
 	s.graphicsChanged()
-	s.sweep(old)
+	s.sweep(old.Items)
 	return nil
 }
 
@@ -357,9 +377,9 @@ func (s *Studio) ShowGraphic(id string, on bool) error {
 	return nil
 }
 
-// sweep deletes the files of a graphic that no other one uses. s.mu is held.
-func (s *Studio) sweep(g Graphic) {
-	for _, it := range g.Items {
+// sweep deletes the files that nothing uses any more. s.mu is held.
+func (s *Studio) sweep(items []Item) {
+	for _, it := range items {
 		if s.set.uses(it.File) || filepath.Base(it.File) != it.File {
 			continue
 		}

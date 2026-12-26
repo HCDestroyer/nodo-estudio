@@ -19,6 +19,7 @@ const (
 	KindWindow = "window"
 	KindImage  = "image"
 	KindVideo  = "video"
+	KindSaver  = "saver"  // a moving background
 	KindStream = "stream" // a signal of the network
 	KindWeb    = "web"    // a web page
 	KindMix    = "mix"    // several takes in one picture
@@ -53,6 +54,7 @@ type Take struct {
 	Muted  bool `json:"muted"`
 	// Mixer is the ATEM that sends this camera, to control it.
 	Mixer *Mixer `json:"mixer,omitempty"`
+	Saver *Saver `json:"saver,omitempty"`
 }
 
 // Mic is a sound device that is always open.
@@ -251,6 +253,10 @@ func (s *Settings) check(t *Take) error {
 			if q := s.take(p); q == nil || q.Kind == KindMix {
 				return ErrInvalid
 			}
+		}
+	case KindSaver:
+		if t.Saver == nil {
+			return ErrInvalid
 		}
 	case KindPhone, KindWait:
 	default:

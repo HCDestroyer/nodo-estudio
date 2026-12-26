@@ -47,11 +47,18 @@ func (s *Studio) input(t Take) (string, motor.Settings) {
 	case KindScreen:
 		return "monitor_capture", motor.Settings{"monitor_id": t.Device, "method": 0, "capture_cursor": true}
 	case KindWindow:
-		return "window_capture", motor.Settings{"window": t.Device, "method": 0, "cursor": true, "client_area": true}
+		return "window_capture", motor.Settings{"window": t.Device, "method": 0, "cursor": true, "client_area": true, "capture_audio": t.Sound}
 	case KindImage:
 		return "image_source", motor.Settings{"file": filepath.ToSlash(t.File)}
 	case KindWeb:
 		return webPage(t.URL, s.size(), "")
+	case KindSaver:
+		if s.noWeb {
+			return "color_source_v3", motor.Settings{"color": 0xff0f0c0b, "width": s.size().Width, "height": s.size().Height}
+		}
+		kind, set := webPage("http://"+s.layer.ln.Addr().String()+"/"+s.layer.key+"/salva.html?id="+t.ID, s.size(), "")
+		set["fps"], set["reroute_audio"] = 30, false
+		return kind, set
 	case KindStream:
 		return "ffmpeg_source", t.streamSettings()
 	case KindPhone:
@@ -150,8 +157,17 @@ func (s *Studio) AddTake(t Take) (Take, error) {
 	if err := s.set.check(&t); err != nil {
 		return t, err
 	}
-	if t.Kind == KindWeb && s.noWeb {
+	if (t.Kind == KindWeb || t.Kind == KindSaver) && s.noWeb {
 		return t, ErrOpen
+	}
+	if t.Kind == KindSaver {
+		v := *t.Saver
+		if err := v.check(s.graphicsDir()); err != nil {
+			return t, err
+		}
+		t.Saver, t.Sound = &v, false
+	} else {
+		t.Saver = nil
 	}
 	if t.Kind == KindPhone {
 		t.Port, t.Key, t.Sound = s.freePort(), random(16), true
@@ -196,6 +212,16 @@ func (s *Studio) ChangeTake(n Take) error {
 	if moved {
 		next.URL = n.URL
 	}
+	var old []Item
+	if t.Kind == KindSaver && n.Saver != nil {
+		v := *n.Saver
+		if err := v.check(s.graphicsDir()); err != nil {
+			return err
+		}
+		old, next.Saver = t.Saver.Items, &v
+	}
+	loops := t.Kind == KindVideo && n.Loop != t.Loop
+	heard := t.Kind == KindWindow && n.Sound != t.Sound
 	again := t.Kind == KindMix && n.Layout != "" && (n.Layout != t.Layout || !slices.Equal(n.Parts, t.Parts))
 	if again {
 		next.Layout, next.Parts = n.Layout, n.Parts
@@ -209,6 +235,7 @@ func (s *Studio) ChangeTake(n Take) error {
 		}
 	}
 	*t = next
+	s.sweep(old)
 	s.useDesk()
 	s.e.Do(func() {
 		if again {
@@ -218,6 +245,10 @@ func (s *Studio) ChangeTake(n Take) error {
 		if o := s.open[n.ID]; o != nil {
 			if moved {
 				o.src.Update(next.streamSettings())
+			}
+			if loops || heard {
+				_, set := s.input(next)
+				o.src.Update(set)
 			}
 			s.soundOf(o, next)
 			if next.Sound && o.meter == nil && o.src != 0 {
@@ -264,6 +295,7 @@ func (s *Studio) RemoveTake(id string) error {
 			users = append(users, m)
 		}
 	}
+	saver := t.Saver
 	s.set.Takes = slices.DeleteFunc(s.set.Takes, func(x Take) bool {
 		return x.ID == id || slices.ContainsFunc(users, func(u Take) bool { return u.ID == x.ID })
 	})
@@ -278,6 +310,9 @@ func (s *Studio) RemoveTake(id string) error {
 		}
 		s.closeTake(id)
 	})
+	if saver != nil {
+		s.sweep(saver.Items)
+	}
 	s.useDesk()
 	s.keep()
 	return nil

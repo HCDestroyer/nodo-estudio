@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button, Spinner } from "@heroui/react";
-import { AppWindow, Camera, Globe, Image, LayoutGrid, Monitor, RadioTower, RefreshCw, Smartphone } from "lucide-react";
+import { AppWindow, Camera, Globe, Image, LayoutGrid, Monitor, RadioTower, RefreshCw, Smartphone, Sparkles } from "lucide-react";
 import { act, devices, pick as choose, type Devices, type State, type Take } from "./api";
 import { Field } from "./Fields";
 import { PhoneGuide } from "./PhoneGuide";
+import { firstSaver, SaverForm, saverReady, tidySaver } from "./SaverForm";
 import { StreamForm } from "./Stream";
 import { say } from "./words";
 
@@ -13,6 +14,7 @@ const KINDS = [
   { id: "stream", name: "Señal por red", icon: RadioTower },
   { id: "screen", name: "Pantalla o programa", icon: Monitor },
   { id: "file", name: "Imagen o video", icon: Image },
+  { id: "saver", name: "Salvapantallas", icon: Sparkles },
   { id: "web", name: "Página web", icon: Globe },
   { id: "mix", name: "Varias en una", icon: LayoutGrid },
 ] as const;
@@ -73,7 +75,7 @@ export function AddTake({ s, onDone }: { s: State; onDone: () => void }) {
     screen: () => (
       <>
         <Block title="Pantallas" again={look}>{found ? <ul className="divide-y divide-[var(--separator)]">{found.screens.map((d, i) => row(d.id, found.screens.length > 1 ? `Pantalla ${i + 1}` : "Esta pantalla", { kind: "screen", device: d.id, name: found.screens.length > 1 ? `Pantalla ${i + 1}` : "Pantalla" }, d.name))}</ul> : <Looking />}</Block>
-        <Block title="Programas abiertos" help="Solo sale esa ventana, aunque la tape otra. Sirve para una presentación.">{found ? found.windows.length ? <ul className="divide-y divide-[var(--separator)]">{found.windows.map((d) => row(d.id, d.name, { kind: "window", device: d.id, name: d.name.replace(/^\[.*?\]:?\s*/, "").slice(0, 40) || "Programa" }))}</ul> : <p>No hay ninguno abierto.</p> : <Looking />}</Block>
+        <Block title="Programas abiertos" help="Solo sale esa ventana, aunque la tape otra, pero no la minimices. Su sonido se enciende en los ajustes de la toma.">{found ? found.windows.length ? <ul className="divide-y divide-[var(--separator)]">{found.windows.map((d) => row(d.id, d.name, { kind: "window", device: d.id, name: d.name.replace(/^\[.*?\]:?\s*/, "").slice(0, 40) || "Programa" }))}</ul> : <p>No hay ninguno abierto.</p> : <Looking />}</Block>
       </>
     ),
     file: () => (
@@ -89,6 +91,7 @@ export function AddTake({ s, onDone }: { s: State; onDone: () => void }) {
         <StreamForm busy={busy} onAdd={(t) => act("addTake", { take: { volume: 100, ...t } }).then(onDone)} />
       </Block>
     ),
+    saver: () => <Savers s={s} busy={busy} onAdd={(t) => add(t)} />,
     web: () => <Web s={s} busy={busy} onAdd={(t) => add(t)} />,
     mix: () => <Mix s={s} busy={busy} onAdd={(t) => add(t)} />,
   };
@@ -118,6 +121,18 @@ function Block({ title, help, again, children }: { title: string; help?: string;
       </div>
       {children}
     </section>
+  );
+}
+
+/** A moving background for the pauses. */
+function Savers({ s, busy, onAdd }: { s: State; busy: boolean; onAdd: (t: Partial<Take>) => void }) {
+  const [v, setV] = useState(firstSaver);
+  if (s.noWeb) return <Block title="Un salvapantallas"><p>Falta el componente que lo dibuja. Instala Nodo Estudio otra vez.</p></Block>;
+  return (
+    <Block title="Una imagen en movimiento para las pausas" help="Se mueve sin parar mientras está al aire. No lleva sonido.">
+      <SaverForm v={v} onChange={setV} />
+      <div><Button isDisabled={busy || !saverReady(v)} onPress={() => onAdd({ kind: "saver", name: "Salvapantallas", saver: tidySaver(v) })} data-testid="add-saver">Agregar</Button></div>
+    </Block>
   );
 }
 

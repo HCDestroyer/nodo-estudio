@@ -43,7 +43,7 @@ function Ticker({ text }: { text: string }) {
 }
 
 /** Pictures and videos one after another; the one that leaves stays under the one that comes. */
-function Ads({ g, files, still }: { g: Graphic; files: string; still?: boolean }) {
+export function Ads({ g, files, still }: { g: Graphic; files: string; still?: boolean }) {
   const [turn, setTurn] = useState({ at: 0, first: 0, rest: false });
   const n = g.items.length;
   const item = g.items[turn.at % n];

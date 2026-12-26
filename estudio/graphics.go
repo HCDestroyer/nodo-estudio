@@ -125,18 +125,7 @@ func (g *Graphic) check(dir string) error {
 	if g.Kind != GraphicLogo && g.Kind != GraphicAds || g.Items == nil {
 		g.Items = []Item{}
 	}
-	for i := range g.Items {
-		it := &g.Items[i]
-		if it.File == "" || filepath.Base(it.File) != it.File {
-			return ErrInvalid
-		}
-		if _, err := os.Stat(filepath.Join(dir, it.File)); err != nil {
-			return ErrNotFound
-		}
-		it.Video = slices.Contains(videos, strings.ToLower(filepath.Ext(it.File)))
-		it.Seconds = clamp(it.Seconds, 2, 600)
-	}
-	return nil
+	return checkItems(g.Items, dir)
 }
 
 // media copies to the library a file that is elsewhere in the computer: the original can be moved or deleted later.
@@ -176,11 +165,13 @@ func copyFile(from, to string) error {
 	return err
 }
 
-// uses tells whether some graphic has that file.
+// uses tells whether some graphic or saver has that file.
 func (s *Settings) uses(file string) bool {
-	return slices.ContainsFunc(s.Graphics, func(g Graphic) bool {
-		return slices.ContainsFunc(g.Items, func(it Item) bool { return it.File == file })
-	})
+	has := func(items []Item) bool {
+		return slices.ContainsFunc(items, func(it Item) bool { return it.File == file })
+	}
+	return slices.ContainsFunc(s.Graphics, func(g Graphic) bool { return has(g.Items) }) ||
+		slices.ContainsFunc(s.Takes, func(t Take) bool { return t.Saver != nil && has(t.Saver.Items) })
 }
 
 func (s *Settings) graphic(id string) *Graphic {

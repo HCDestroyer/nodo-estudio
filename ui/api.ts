@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from "react";
 import type { Graphic } from "./graphics/Graphic";
+import type { Saver } from "./SaverView";
 
-export type Kind = "camera" | "phone" | "screen" | "window" | "image" | "video" | "mix" | "web" | "stream" | "wait";
+export type Kind = "camera" | "phone" | "screen" | "window" | "image" | "video" | "mix" | "web" | "stream" | "saver" | "wait";
 
 export interface Take {
   id: string; name: string; kind: Kind; device?: string; file?: string; url?: string; port?: number; layout?: string; parts?: string[]; loop?: boolean;
-  title?: string; subtitle?: string; sound: boolean; volume: number; muted: boolean; mixer?: Mixer;
+  title?: string; subtitle?: string; sound: boolean; volume: number; muted: boolean; mixer?: Mixer; saver?: Saver;
 }
 /** The ATEM that sends a camera. */
 export interface Mixer { by: "usb" | "net"; address?: string; names?: Record<number, { title: string; subtitle: string }> }

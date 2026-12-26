@@ -6,6 +6,7 @@ import { Ask, Dialog } from "./Dialog";
 import { Field, Toggle } from "./Fields";
 import { MixerFields } from "./Mixer";
 import { PhoneGuide } from "./PhoneGuide";
+import { SaverForm, saverReady, tidySaver } from "./SaverForm";
 import { say } from "./words";
 
 /** Everything about a take: its name, what is written over it, its sound and its place. */
@@ -23,14 +24,14 @@ export function TakeEditor({ s, take, onClose }: { s: State; take: Take; onClose
     ids.splice(at + by, 0, take.id);
     act("order", { ids }).catch(say);
   };
-  const save = () => act("changeTake", { take: { ...t, volume: take.volume, muted: take.muted } }).then(onClose, say);
+  const save = () => act("changeTake", { take: { ...t, saver: t.saver && tidySaver(t.saver), volume: take.volume, muted: take.muted } }).then(onClose, say);
   return (
     <>
       <Dialog open={!removing} onClose={onClose} title={take.name} footer={(
         <>
           {take.kind === "wait" ? null : <Button variant="ghost" className="mr-auto" isDisabled={air} onPress={() => setRemoving(true)} data-testid="remove"><Trash2 size={18} aria-hidden />Quitar</Button>}
           <Button variant="secondary" onPress={onClose}>Volver</Button>
-          <Button onPress={save} isDisabled={!t.name.trim() || (t.mixer?.by === "net" && !t.mixer.address?.trim())} data-testid="save">Guardar</Button>
+          <Button onPress={save} isDisabled={!t.name.trim() || (t.saver && !saverReady(t.saver)) || (t.mixer?.by === "net" && !t.mixer.address?.trim())} data-testid="save">Guardar</Button>
         </>
       )}>
         <div className="flex flex-col gap-5">
@@ -38,6 +39,8 @@ export function TakeEditor({ s, take, onClose }: { s: State; take: Take; onClose
           <Field label="Nombre en pantalla" value={t.title ?? ""} onChange={(title) => set({ title })} placeholder="Lucía Marroquín" help="Sale con «Nombre de la toma» cuando está al aire. El estilo se elige en Gráficos." testId="take-title" />
           <Field label="Segunda línea" value={t.subtitle ?? ""} onChange={(subtitle) => set({ subtitle })} placeholder="Conductora" />
           {take.kind === "stream" ? <Field label="Dirección de la señal" value={t.url ?? ""} onChange={(url) => set({ url })} help="Al cambiarla, la toma pasa a la señal nueva, también si está al aire." testId="take-url" /> : null}
+          {take.kind === "saver" && t.saver ? <SaverForm v={t.saver} onChange={(saver) => set({ saver })} /> : null}
+          {take.kind === "video" ? <Toggle label="Repetir sin parar" help={t.loop ? "Al terminar empieza de nuevo." : "Empieza desde el principio cada vez que pasa al aire, y al terminar se queda en la última imagen."} on={t.loop ?? false} onChange={(loop) => set({ loop })} testId="take-loop" /> : null}
           {hasSound ? <Toggle label="Usar su sonido" help="Se oye solo mientras la toma está al aire." on={t.sound} onChange={(sound) => set({ sound })} testId="take-sound" /> : null}
           {take.kind === "camera" ? <MixerFields s={s} take={take.id} mixer={t.mixer} onChange={(mixer) => set({ mixer })} /> : null}
           <div className="flex flex-wrap items-center gap-3">
