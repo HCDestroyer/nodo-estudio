@@ -1,0 +1,382 @@
+package estudio
+
+import (
+	"image"
+	"log"
+	"math"
+	"slices"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"nodo/estudio/motor"
+	"nodo/estudio/uplink"
+)
+
+// Options of a studio.
+type Options struct {
+	Root     string // the engine's folder
+	Data     string // settings of the engine
+	Settings string // the file with ours
+	Phones   string // the address phones dial; empty is every network of this computer
+	Log      func(string)
+}
+
+// one is a take that is open.
+type one struct {
+	src    motor.Source // its own picture; 0 in a mix
+	extra  []motor.Source
+	scene  motor.Scene
+	meter  *motor.Meter
+	seen   bool // it has had a picture
+	lostAt time.Time
+}
+
+type channel struct {
+	src   motor.Source
+	meter *motor.Meter
+	at    int // of the program
+}
+
+// Studio is the open studio.
+type Studio struct {
+	opt Options
+	e   *motor.Engine
+
+	mu       sync.Mutex // before the engine's thread, never after
+	set      Settings
+	open     map[string]*one
+	mics     map[string]*channel
+	fade     motor.Transition
+	caption  overlay
+	clock    overlay
+	air      *air
+	rec      *recording
+	leaving  sync.WaitGroup // outputs that are being closed
+	encoder  string
+	monitors map[string]*motor.Monitor
+	saveErr  error
+	notice   string // something the person should know, by code
+
+	warm   *road // to the server, before the air
+	roadAt time.Time
+	nets   []uplink.Path
+	review Review
+	level  levels
+	sheet  atomic.Pointer[image.RGBA]
+	stop   chan struct{}
+	ended  sync.WaitGroup
+}
+
+// Channels of the program: the picture, what goes over it, and then the microphones.
+const (
+	chProgram = 0
+	chCaption = 1
+	chClock   = 2
+	chMics    = 8
+	maxMics   = 16
+)
+
+// Open starts the engine and opens every take.
+func Open(opt Options) (*Studio, error) {
+	set, err := Load(opt.Settings)
+	if err != nil {
+		log.Printf("settings: %v", err)
+	}
+	h := set.Output.Height
+	e, err := motor.Open(motor.Config{Root: opt.Root, Config: opt.Data, Log: opt.Log, Video: motor.Video{Width: h * 16 / 9, Height: h, FPS: set.Output.FPS}})
+	if err != nil {
+		return nil, err
+	}
+	s := &Studio{opt: opt, e: e, set: set, open: map[string]*one{}, mics: map[string]*channel{}, monitors: map[string]*motor.Monitor{}, stop: make(chan struct{})}
+	s.encoder = pickEncoder(e.Encoders())
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e.Do(func() {
+		s.fade = motor.NewFade(s.size())
+		motor.SetChannel(chProgram, s.fade.Source)
+		for _, mixes := range []bool{false, true} { // the mixes use the others
+			for _, t := range s.set.Takes {
+				if (t.Kind == KindMix) == mixes {
+					s.openTake(t)
+				}
+			}
+		}
+		for _, m := range s.set.Mics {
+			s.openMic(m)
+		}
+		if o := s.open[s.set.Program]; o != nil {
+			s.fade.Cut(o.scene.Source())
+		}
+		s.drawOverlays()
+		s.cells()
+		e.Sheet(6, func(m *image.RGBA) { s.sheet.Store(m) })
+	})
+	s.nets = networks(set.Output.Off)
+	s.ended.Add(2)
+	go s.watch()
+	go s.listen()
+	return s, nil
+}
+
+func (s *Studio) size() motor.Video {
+	h := s.set.Output.Height
+	return motor.Video{Width: h * 16 / 9, Height: h, FPS: s.set.Output.FPS}
+}
+
+// Close ends the air, the recording and the engine.
+func (s *Studio) Close() {
+	close(s.stop)
+	s.ended.Wait()
+	s.StopAir()
+	s.StopRecording()
+	s.leaving.Wait()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.warm != nil {
+		s.warm.close()
+		s.warm = nil
+	}
+	s.e.Do(func() {
+		for k, m := range s.monitors {
+			m.Close()
+			delete(s.monitors, k)
+		}
+		s.e.SetCells(nil)
+		for ch := range chMics + maxMics {
+			motor.SetChannel(ch, 0)
+		}
+		s.fade.Release()
+		s.caption.close()
+		s.clock.close()
+		for id := range s.open {
+			if s.set.take(id).Kind == KindMix {
+				s.closeTake(id)
+			}
+		}
+		for id := range s.open {
+			s.closeTake(id)
+		}
+		for id := range s.mics {
+			s.closeMic(id)
+		}
+	})
+	s.e.Close()
+}
+
+// keep saves the settings. s.mu is held.
+func (s *Studio) keep() {
+	if s.saveErr = save(s.opt.Settings, s.set); s.saveErr != nil {
+		log.Printf("saving: %v", s.saveErr)
+	}
+}
+
+// cells tells the engine the order of the small pictures. On the engine's thread.
+func (s *Studio) cells() {
+	var c []motor.Source
+	for _, t := range s.set.Takes {
+		if o := s.open[t.ID]; o != nil {
+			c = append(c, o.scene.Source())
+		} else {
+			c = append(c, 0)
+		}
+	}
+	s.e.SetCells(c)
+}
+
+// Prepare puts a take in the preview.
+func (s *Studio) Prepare(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.set.take(id) == nil {
+		return ErrNotFound
+	}
+	s.set.Preview = id
+	s.show()
+	s.keep()
+	return nil
+}
+
+// Go takes a take to the program, with a cut or a crossfade. With no id, the one in the preview; the preview gets the one
+// that was on air.
+func (s *Studio) Go(id string, cut bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if id == "" {
+		id = s.set.Preview
+	}
+	return s.goTo(id, cut)
+}
+
+func (s *Studio) goTo(id string, cut bool) error {
+	o := s.open[id]
+	if o == nil {
+		return ErrNotFound
+	}
+	if id == s.set.Program {
+		return nil
+	}
+	if s.set.Preview == id {
+		s.set.Preview = s.set.Program
+	}
+	s.set.Program = id
+	s.e.Do(func() {
+		if cut || !s.fade.Fade(o.scene.Source(), s.set.FadeMs) {
+			s.fade.Cut(o.scene.Source())
+		}
+		s.drawOverlays()
+	})
+	s.show()
+	s.keep()
+	return nil
+}
+
+// Over turns on and off what goes over the picture, and sets the crossfade's length.
+func (s *Studio) Over(caption, clock *bool, fadeMs *int, name *string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if caption != nil {
+		s.set.Caption = *caption
+	}
+	if clock != nil {
+		s.set.Clock = *clock
+	}
+	if fadeMs != nil {
+		s.set.FadeMs = min(max(*fadeMs, 100), 3000)
+	}
+	if name != nil && *name != "" && len(*name) <= 80 {
+		s.set.Name = *name
+	}
+	s.e.Do(s.drawOverlays)
+	s.keep()
+}
+
+// Order changes the order of the takes.
+func (s *Studio) Order(ids []string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(ids) != len(s.set.Takes) {
+		return ErrInvalid
+	}
+	var next []Take
+	for _, id := range ids {
+		t := s.set.take(id)
+		if t == nil || slices.ContainsFunc(next, func(x Take) bool { return x.ID == id }) {
+			return ErrInvalid
+		}
+		next = append(next, *t)
+	}
+	s.set.Takes = next
+	s.e.Do(s.cells)
+	s.keep()
+	return nil
+}
+
+// Monitor opens the monitor «preview» or «program» in a window of this program. Not from that window's thread.
+func (s *Studio) Monitor(name string, hwnd uintptr, w, h int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.monitors[name] != nil {
+		return
+	}
+	s.e.Do(func() {
+		if m := s.e.NewMonitor(hwnd, w, h); m != nil {
+			s.monitors[name] = m
+		}
+	})
+	s.show()
+}
+
+// SizeMonitor follows the window of a monitor. A hidden one is not drawn.
+func (s *Studio) SizeMonitor(name string, w, h int, on bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if m := s.monitors[name]; m != nil {
+		s.e.Do(func() {
+			if on {
+				m.Resize(w, h)
+			}
+			m.Enable(on)
+		})
+	}
+}
+
+// show tells the preview monitor what to show. s.mu is held.
+func (s *Studio) show() {
+	if m := s.monitors["preview"]; m != nil {
+		if o := s.open[s.set.Preview]; o != nil {
+			m.Show(o.scene.Source())
+		}
+	}
+}
+
+// watch looks after the studio: the air and the recording four times a second; the clock, the cameras that go away and the
+// connections, once.
+func (s *Studio) watch() {
+	defer s.ended.Done()
+	t := time.NewTicker(250 * time.Millisecond)
+	defer t.Stop()
+	for i := 0; ; i++ {
+		var now time.Time
+		select {
+		case <-s.stop:
+			return
+		case now = <-t.C:
+		}
+		var nets []uplink.Path
+		if i%16 == 0 { // it may take a while: not with the studio waiting
+			s.mu.Lock()
+			off := slices.Clone(s.set.Output.Off)
+			s.mu.Unlock()
+			nets = networks(off)
+		}
+		s.mu.Lock()
+		if i%4 == 0 {
+			s.e.Do(func() {
+				s.tellTime(now)
+				s.look(now)
+			})
+			s.rescue(now)
+		}
+		if nets != nil {
+			s.useNetworks(nets)
+		}
+		s.follow(now)
+		s.mu.Unlock()
+	}
+}
+
+// look sees which takes have a picture. On the engine's thread.
+func (s *Studio) look(now time.Time) {
+	for _, o := range s.open {
+		if o.src == 0 {
+			continue
+		}
+		if w, _ := o.src.Size(); w > 0 {
+			o.seen, o.lostAt = true, time.Time{}
+		} else if o.seen && o.lostAt.IsZero() {
+			o.lostAt = now
+		}
+	}
+}
+
+// rescue goes to the waiting screen when what is on air loses its picture.
+func (s *Studio) rescue(now time.Time) {
+	o := s.open[s.set.Program]
+	if !s.set.Output.EmergencyCut || s.air == nil || o == nil || o.lostAt.IsZero() || now.Sub(o.lostAt) < time.Second {
+		return
+	}
+	s.notice = "lost:" + s.set.Program
+	_ = s.goTo("wait", true)
+}
+
+// gain turns the 0 to 100 of a fader into a multiplier: the ear hears the cube of it as even steps.
+func gain(v int) float32 { f := float32(v) / 100; return f * f * f }
+
+// decibels of a fader.
+func decibels(v int) float64 {
+	if v <= 0 {
+		return -100
+	}
+	return 60 * math.Log10(float64(v)/100)
+}

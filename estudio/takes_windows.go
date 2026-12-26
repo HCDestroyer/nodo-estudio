@@ -1,0 +1,251 @@
+package estudio
+
+import (
+	"fmt"
+	"net"
+	"path/filepath"
+	"slices"
+	"strconv"
+
+	"nodo/estudio/motor"
+)
+
+// openTake opens a take. On the engine's thread.
+func (s *Studio) openTake(t Take) {
+	o := &one{scene: motor.NewScene(t.ID)}
+	s.open[t.ID] = o
+	v := s.size()
+	full := motor.Rect{W: float32(v.Width), H: float32(v.Height)}
+	switch t.Kind {
+	case KindMix:
+		s.fillMix(o, t)
+		return
+	case KindWait:
+		o.src = motor.NewSource("color_source_v3", t.ID, motor.Settings{"color": 0xff0f0c0b, "width": v.Width, "height": v.Height})
+		o.scene.Add(o.src, full, false)
+		words := textSource("Volvemos en un momento", v.Height/18, 0xf6f4f3, false)
+		o.extra = append(o.extra, words)
+		w, h := words.Size()
+		o.scene.Add(words, motor.Rect{X: float32(v.Width-w) / 2, Y: float32(v.Height-h) / 2, W: float32(w), H: float32(h)}, false)
+	default:
+		kind, set := s.input(t)
+		o.src = motor.NewSource(kind, t.ID, set)
+		o.scene.Add(o.src, full, false)
+	}
+	o.src.Keep(true)
+	s.soundOf(o, t)
+	if t.Sound {
+		o.meter = s.e.NewMeter(o.src)
+	}
+}
+
+// input says which source of the engine a take needs.
+func (s *Studio) input(t Take) (string, motor.Settings) {
+	switch t.Kind {
+	case KindCamera:
+		return "dshow_input", motor.Settings{"video_device_id": t.Device, "hw_decode": true, "deactivate_when_not_showing": false}
+	case KindScreen:
+		return "monitor_capture", motor.Settings{"monitor_id": t.Device, "method": 0, "capture_cursor": true}
+	case KindWindow:
+		return "window_capture", motor.Settings{"window": t.Device, "method": 0, "cursor": true, "client_area": true}
+	case KindImage:
+		return "image_source", motor.Settings{"file": filepath.ToSlash(t.File)}
+	case KindPhone:
+		host := s.opt.Phones
+		if host == "" {
+			host = "0.0.0.0"
+		}
+		in := fmt.Sprintf("srt://%s?mode=listener&passphrase=%s&latency=%d", net.JoinHostPort(host, strconv.Itoa(t.Port)), t.Key, phoneLatency*1000)
+		return "ffmpeg_source", motor.Settings{"is_local_file": false, "input": in, "input_format": "mpegts", "hw_decode": true, "reconnect_delay_sec": 1, "restart_on_activate": false, "clear_on_media_end": true, "buffering_mb": 1}
+	}
+	return "ffmpeg_source", motor.Settings{"is_local_file": true, "local_file": filepath.ToSlash(t.File), "looping": t.Loop, "hw_decode": true, "restart_on_activate": !t.Loop, "clear_on_media_end": false}
+}
+
+const phoneLatency = 300 // ms
+
+// places of each layout, over a picture of 16 by 9.
+var places = map[string][]motor.Rect{
+	"side":   {{X: 0, Y: 0, W: 8, H: 9}, {X: 8, Y: 0, W: 8, H: 9}},
+	"corner": {{X: 0, Y: 0, W: 16, H: 9}, {X: 11.2, Y: 6.1, W: 4.32, H: 2.43}},
+	"three":  {{X: 0, Y: 0, W: 10.5, H: 9}, {X: 10.5, Y: 0, W: 5.5, H: 4.5}, {X: 10.5, Y: 4.5, W: 5.5, H: 4.5}},
+	"four":   {{X: 0, Y: 0, W: 8, H: 4.5}, {X: 8, Y: 0, W: 8, H: 4.5}, {X: 0, Y: 4.5, W: 8, H: 4.5}, {X: 8, Y: 4.5, W: 8, H: 4.5}},
+}
+
+func (s *Studio) fillMix(o *one, t Take) {
+	k := float32(s.size().Height) / 9
+	for i, r := range places[t.Layout] {
+		if i >= len(t.Parts) {
+			return
+		}
+		p := s.open[t.Parts[i]]
+		if p == nil || p.src == 0 {
+			continue
+		}
+		whole := t.Layout == "corner" && i == 0
+		o.scene.Add(p.scene.Source(), motor.Rect{X: r.X * k, Y: r.Y * k, W: r.W * k, H: r.H * k}, !whole)
+	}
+}
+
+// soundOf applies the volume of a take. Its sound only reaches the program while the take is on air.
+func (s *Studio) soundOf(o *one, t Take) {
+	if o.src != 0 {
+		o.src.SetVolume(gain(t.Volume))
+		o.src.SetMuted(t.Muted || !t.Sound)
+	}
+}
+
+// closeTake is run on the engine's thread, once nothing shows the take.
+func (s *Studio) closeTake(id string) {
+	o := s.open[id]
+	if o == nil {
+		return
+	}
+	delete(s.open, id)
+	if o.meter != nil {
+		o.meter.Close()
+	}
+	o.scene.Release()
+	if o.src != 0 {
+		o.src.Keep(false)
+		o.src.Release()
+	}
+	for _, x := range o.extra {
+		x.Release()
+	}
+}
+
+// AddTake opens a new take and leaves it in the preview.
+func (s *Studio) AddTake(t Take) (Take, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.set.Takes) >= MaxTakes {
+		return t, ErrFull
+	}
+	t.ID, t.Muted = random(8), false
+	if t.Volume == 0 {
+		t.Volume = 100
+	}
+	if t.Kind == KindWait {
+		return t, ErrInvalid
+	}
+	if err := s.set.check(&t); err != nil {
+		return t, err
+	}
+	if t.Kind == KindPhone {
+		t.Port, t.Key, t.Sound = s.freePort(), random(16), true
+	}
+	// The waiting screen stays the last one.
+	at := len(s.set.Takes)
+	if s.set.Takes[at-1].ID == "wait" {
+		at--
+	}
+	s.set.Takes = slices.Insert(s.set.Takes, at, t)
+	s.set.Preview = t.ID
+	s.e.Do(func() { s.openTake(t); s.cells() })
+	s.show()
+	s.keep()
+	return t, nil
+}
+
+const firstPort = 9710
+
+func (s *Studio) freePort() int {
+	for p := firstPort; ; p++ {
+		if !slices.ContainsFunc(s.set.Takes, func(t Take) bool { return t.Port == p }) {
+			return p
+		}
+	}
+}
+
+// ChangeTake changes the name, caption, sound or parts of a take. What it opens does not change: that is a new take.
+func (s *Studio) ChangeTake(n Take) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t := s.set.take(n.ID)
+	if t == nil {
+		return ErrNotFound
+	}
+	next := *t
+	next.Name, next.Title, next.Subtitle, next.Sound, next.Volume, next.Muted, next.Loop = n.Name, n.Title, n.Subtitle, n.Sound, n.Volume, n.Muted, n.Loop
+	again := t.Kind == KindMix && n.Layout != "" && (n.Layout != t.Layout || !slices.Equal(n.Parts, t.Parts))
+	if again {
+		next.Layout, next.Parts = n.Layout, n.Parts
+	}
+	if again && n.ID == s.set.Program {
+		return ErrOnAir
+	}
+	if t.Kind != KindImage && t.Kind != KindVideo { // a file that is gone can still be renamed
+		if err := s.set.check(&next); err != nil {
+			return err
+		}
+	}
+	*t = next
+	s.e.Do(func() {
+		if again {
+			s.reopen(next)
+			return
+		}
+		if o := s.open[n.ID]; o != nil {
+			s.soundOf(o, next)
+			if next.Sound && o.meter == nil && o.src != 0 {
+				o.meter = s.e.NewMeter(o.src)
+			} else if !next.Sound && o.meter != nil {
+				o.meter.Close()
+				o.meter = nil
+			}
+		}
+		s.drawOverlays()
+	})
+	s.show()
+	s.keep()
+	return nil
+}
+
+// reopen closes a take and opens it with other settings. It is not on air. On the engine's thread.
+func (s *Studio) reopen(t Take) {
+	if m := s.monitors["preview"]; m != nil && s.set.Preview == t.ID {
+		m.Show(s.open["wait"].scene.Source())
+	}
+	s.e.SetCells(nil)
+	s.closeTake(t.ID)
+	s.openTake(t)
+	s.cells()
+}
+
+// RemoveTake closes a take, and the mixes that were made with it.
+func (s *Studio) RemoveTake(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t := s.set.take(id)
+	if t == nil || t.Kind == KindWait {
+		return ErrNotFound
+	}
+	if id == s.set.Program {
+		return ErrOnAir
+	}
+	users := []Take{}
+	for _, m := range s.set.Takes {
+		if m.Kind == KindMix && slices.Contains(m.Parts, id) {
+			if m.ID == s.set.Program {
+				return ErrOnAir
+			}
+			users = append(users, m)
+		}
+	}
+	s.set.Takes = slices.DeleteFunc(s.set.Takes, func(x Take) bool {
+		return x.ID == id || slices.ContainsFunc(users, func(u Take) bool { return u.ID == x.ID })
+	})
+	if s.set.take(s.set.Preview) == nil {
+		s.set.Preview = "wait"
+	}
+	s.show()
+	s.e.Do(func() {
+		s.cells()
+		for _, u := range users {
+			s.closeTake(u.ID)
+		}
+		s.closeTake(id)
+	})
+	s.keep()
+	return nil
+}

@@ -1,0 +1,235 @@
+// Package estudio is the studio itself: takes, sound, what goes over the picture, the air and the recording.
+package estudio
+
+import (
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+// Kinds of take.
+const (
+	KindCamera = "camera" // a camera, a capture card or a mixer that Windows sees as a camera
+	KindPhone  = "phone"  // a phone that sends by SRT to this computer
+	KindScreen = "screen"
+	KindWindow = "window"
+	KindImage  = "image"
+	KindVideo  = "video"
+	KindMix    = "mix"  // several takes in one picture
+	KindWait   = "wait" // the waiting screen
+)
+
+// Layouts of a mix, with how many takes each one holds.
+var Layouts = map[string]int{"side": 2, "corner": 2, "three": 3, "four": 4}
+
+// MaxTakes is how many small pictures fit in the sheet.
+const MaxTakes = 16
+
+// Take is something that can go on air with one click.
+type Take struct {
+	ID     string   `json:"id"`
+	Name   string   `json:"name"`
+	Kind   string   `json:"kind"`
+	Device string   `json:"device,omitempty"` // camera, screen or window
+	File   string   `json:"file,omitempty"`
+	Port   int      `json:"port,omitempty"` // phone
+	Key    string   `json:"key,omitempty"`  // phone
+	Layout string   `json:"layout,omitempty"`
+	Parts  []string `json:"parts,omitempty"`
+	Loop   bool     `json:"loop,omitempty"`
+	// Title and Subtitle are the caption shown while the take is on air.
+	Title    string `json:"title,omitempty"`
+	Subtitle string `json:"subtitle,omitempty"`
+	// Sound says that the take's own sound is used, only while it is on air.
+	Sound  bool `json:"sound"`
+	Volume int  `json:"volume"` // 0 to 100; 100 is as it comes
+	Muted  bool `json:"muted"`
+}
+
+// Mic is a sound device that is always open.
+type Mic struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Device  string `json:"device"`
+	System  bool   `json:"system,omitempty"` // what this computer plays, in place of a microphone
+	Volume  int    `json:"volume"`
+	Muted   bool   `json:"muted"`
+	DelayMs int    `json:"delayMs"`
+}
+
+// Output is where the program goes and how.
+type Output struct {
+	Address      string   `json:"address"`
+	Kbps         int      `json:"kbps"`
+	Height       int      `json:"height"`
+	FPS          int      `json:"fps"`
+	RecordOnAir  bool     `json:"recordOnAir"`
+	Folder       string   `json:"folder"`
+	Off          []string `json:"off"` // connections that are not used
+	AutoQuality  bool     `json:"autoQuality"`
+	EmergencyCut bool     `json:"emergencyCut"`
+}
+
+// Settings is what is kept between runs.
+type Settings struct {
+	Name    string `json:"name"`
+	Takes   []Take `json:"takes"`
+	Mics    []Mic  `json:"mics"`
+	Preview string `json:"preview"`
+	Program string `json:"program"`
+	FadeMs  int    `json:"fadeMs"`
+	Caption bool   `json:"caption"`
+	Clock   bool   `json:"clock"`
+	Output  Output `json:"output"`
+}
+
+var (
+	ErrNotFound = errors.New("not found")
+	ErrOnAir    = errors.New("on air")
+	ErrFull     = errors.New("full")
+	ErrInvalid  = errors.New("invalid")
+	ErrOpen     = errors.New("cannot open")
+	ErrAddress  = errors.New("address")
+	ErrBusy     = errors.New("busy")
+	ErrNoWay    = errors.New("no connection")
+)
+
+func defaults() Settings {
+	return Settings{Name: "Mi programa", FadeMs: 500, Preview: "wait", Program: "wait", Caption: true,
+		Takes:  []Take{{ID: "wait", Name: "Espera", Kind: KindWait, Title: "", Volume: 100}},
+		Output: Output{Kbps: 6000, Height: 1080, FPS: 30, RecordOnAir: true, AutoQuality: true, EmergencyCut: true}}
+}
+
+// Load reads the settings; with no file, the first ones.
+func Load(path string) (Settings, error) {
+	s := defaults()
+	b, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return s, nil
+	}
+	if err != nil {
+		return s, err
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return defaults(), err
+	}
+	s.repair()
+	return s, nil
+}
+
+// repair leaves settings the studio can work with, whatever the file said.
+func (s *Settings) repair() {
+	d := defaults()
+	if !slices.ContainsFunc(s.Takes, func(t Take) bool { return t.ID == "wait" }) {
+		s.Takes = append(s.Takes, d.Takes...)
+	}
+	if len(s.Takes) > MaxTakes {
+		s.Takes = s.Takes[:MaxTakes]
+	}
+	for _, p := range []*string{&s.Preview, &s.Program} {
+		if s.take(*p) == nil {
+			*p = "wait"
+		}
+	}
+	s.FadeMs = min(max(s.FadeMs, 100), 3000)
+	if s.Name == "" {
+		s.Name = d.Name
+	}
+	s.Output.repair()
+}
+
+func (o *Output) repair() {
+	if o.Height != 720 && o.Height != 1080 {
+		o.Height = 1080
+	}
+	if o.FPS != 60 {
+		o.FPS = 30
+	}
+	o.Kbps = min(max(o.Kbps, 800), 20000)
+}
+
+// save writes the settings so that a power cut leaves the old file or the new one, never half of it.
+func save(path string, s Settings) error {
+	b, err := json.MarshalIndent(s, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(filepath.Dir(path), "estudio-*.tmp")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, err = f.Write(b)
+	if err == nil {
+		err = f.Sync()
+	}
+	if e := f.Close(); err == nil {
+		err = e
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
+}
+
+func (s *Settings) take(id string) *Take {
+	for i := range s.Takes {
+		if s.Takes[i].ID == id {
+			return &s.Takes[i]
+		}
+	}
+	return nil
+}
+
+// check says whether a take can be made, and tidies it.
+func (s *Settings) check(t *Take) error {
+	t.Name = strings.TrimSpace(t.Name)
+	if t.Name == "" || len(t.Name) > 80 || len(t.Title) > 120 || len(t.Subtitle) > 120 {
+		return ErrInvalid
+	}
+	t.Volume = min(max(t.Volume, 0), 100)
+	switch t.Kind {
+	case KindCamera, KindScreen, KindWindow:
+		if t.Device == "" {
+			return ErrInvalid
+		}
+	case KindImage, KindVideo:
+		if !filepath.IsAbs(t.File) {
+			return ErrInvalid
+		}
+		if st, err := os.Stat(t.File); err != nil || st.IsDir() {
+			return ErrNotFound
+		}
+	case KindMix:
+		if len(t.Parts) != Layouts[t.Layout] || len(t.Parts) == 0 {
+			return ErrInvalid
+		}
+		for _, p := range t.Parts {
+			if q := s.take(p); q == nil || q.Kind == KindMix {
+				return ErrInvalid
+			}
+		}
+	case KindPhone, KindWait:
+	default:
+		return ErrInvalid
+	}
+	return nil
+}
+
+const letters = "abcdefghijkmnpqrstuvwxyz23456789"
+
+func random(n int) string {
+	b := make([]byte, n)
+	_, _ = rand.Read(b)
+	for i := range b {
+		b[i] = letters[int(b[i])%len(letters)]
+	}
+	return string(b)
+}

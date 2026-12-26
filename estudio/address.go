@@ -1,0 +1,74 @@
+package estudio
+
+import (
+	"net"
+	"net/url"
+	"strconv"
+	"strings"
+)
+
+// target is an address the program can go to.
+type target struct {
+	kind    string // srtla, srt or rtmp
+	server  string // host:port
+	latency int    // ms, of SRT, as the three that follow
+	stream  string
+	pass    string
+	keyLen  int
+	url     string // of RTMP
+	key     string // of RTMP
+}
+
+// parseAddress reads what the server gives: srtla://…, srt://… or rtmp(s)://…/key. The latency is in milliseconds.
+func parseAddress(s string) (target, error) {
+	s = strings.TrimSpace(s)
+	u, err := url.Parse(s)
+	if err != nil || u.Hostname() == "" {
+		return target{}, ErrAddress
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "srtla", "srt":
+		port, err := strconv.Atoi(u.Port())
+		if err != nil || port < 1 || port > 65535 {
+			return target{}, ErrAddress
+		}
+		q := u.Query()
+		t := target{kind: strings.ToLower(u.Scheme), server: net.JoinHostPort(u.Hostname(), u.Port()), latency: 2000}
+		if t.kind == "srt" {
+			t.latency = 500
+		}
+		if v := q.Get("latency"); v != "" {
+			if t.latency, err = strconv.Atoi(v); err != nil || t.latency < 20 || t.latency > 30000 {
+				return target{}, ErrAddress
+			}
+		}
+		t.stream, t.pass = q.Get("streamid"), q.Get("passphrase")
+		if n := len(t.pass); n != 0 && (n < 10 || n > 79) || len(t.stream) > 512 {
+			return target{}, ErrAddress
+		}
+		if v := q.Get("pbkeylen"); v != "" {
+			if t.keyLen, err = strconv.Atoi(v); err != nil || t.keyLen != 16 && t.keyLen != 24 && t.keyLen != 32 {
+				return target{}, ErrAddress
+			}
+		}
+		return t, nil
+	case "rtmp", "rtmps":
+		i := strings.LastIndexByte(s, '/')
+		if strings.Count(strings.Trim(u.Path, "/"), "/") < 1 || i == len(s)-1 {
+			return target{}, ErrAddress
+		}
+		return target{kind: "rtmp", server: hostPort(u), url: s[:i], key: s[i+1:]}, nil
+	}
+	return target{}, ErrAddress
+}
+
+func hostPort(u *url.URL) string {
+	p := u.Port()
+	if p == "" {
+		p = "1935"
+		if strings.EqualFold(u.Scheme, "rtmps") {
+			p = "443"
+		}
+	}
+	return net.JoinHostPort(u.Hostname(), p)
+}

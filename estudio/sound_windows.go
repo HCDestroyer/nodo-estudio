@@ -1,0 +1,123 @@
+package estudio
+
+import (
+	"slices"
+
+	"nodo/estudio/motor"
+)
+
+// openMic opens a sound device. On the engine's thread.
+func (s *Studio) openMic(m Mic) {
+	used := map[int]bool{}
+	for _, c := range s.mics {
+		used[c.at] = true
+	}
+	at := chMics
+	for used[at] {
+		at++
+	}
+	kind := "wasapi_input_capture"
+	if m.System {
+		kind = "wasapi_output_capture"
+	}
+	c := &channel{src: motor.NewSource(kind, m.ID, motor.Settings{"device_id": m.Device}), at: at}
+	c.apply(m)
+	c.meter = s.e.NewMeter(c.src)
+	motor.SetChannel(at, c.src)
+	s.mics[m.ID] = c
+}
+
+func (c *channel) apply(m Mic) {
+	c.src.SetVolume(gain(m.Volume))
+	c.src.SetMuted(m.Muted)
+	c.src.SetDelay(m.DelayMs)
+}
+
+func (s *Studio) closeMic(id string) {
+	c := s.mics[id]
+	if c == nil {
+		return
+	}
+	delete(s.mics, id)
+	motor.SetChannel(c.at, 0)
+	c.meter.Close()
+	c.src.Release()
+}
+
+// AddMic opens a microphone, a mixing desk or what this computer plays.
+func (s *Studio) AddMic(m Mic) (Mic, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if m.Device == "" || m.Name == "" || len(m.Name) > 120 {
+		return m, ErrInvalid
+	}
+	if len(s.set.Mics) >= maxMics {
+		return m, ErrFull
+	}
+	if slices.ContainsFunc(s.set.Mics, func(x Mic) bool { return x.Device == m.Device && x.System == m.System }) {
+		return m, ErrBusy
+	}
+	m.ID, m.Volume, m.Muted, m.DelayMs = random(8), 100, false, 0
+	s.set.Mics = append(s.set.Mics, m)
+	s.e.Do(func() { s.openMic(m) })
+	s.keep()
+	return m, nil
+}
+
+// ChangeMic changes the name, volume, mute or delay.
+func (s *Studio) ChangeMic(n Mic) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.set.Mics {
+		m := &s.set.Mics[i]
+		if m.ID != n.ID {
+			continue
+		}
+		if n.Name == "" || len(n.Name) > 120 {
+			return ErrInvalid
+		}
+		m.Name, m.Muted = n.Name, n.Muted
+		m.Volume, m.DelayMs = min(max(n.Volume, 0), 100), min(max(n.DelayMs, 0), 2000)
+		s.e.Do(func() { s.mics[m.ID].apply(*m) })
+		s.keep()
+		return nil
+	}
+	return ErrNotFound
+}
+
+func (s *Studio) RemoveMic(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.mics[id] == nil {
+		return ErrNotFound
+	}
+	s.set.Mics = slices.DeleteFunc(s.set.Mics, func(m Mic) bool { return m.ID == id })
+	s.e.Do(func() { s.closeMic(id) })
+	s.keep()
+	return nil
+}
+
+// Devices is what can be opened on this computer.
+type Devices struct {
+	Cameras  []motor.Device `json:"cameras"`
+	Screens  []motor.Device `json:"screens"`
+	Windows  []motor.Device `json:"windows"`
+	Mics     []motor.Device `json:"mics"`
+	Speakers []motor.Device `json:"speakers"`
+}
+
+func (s *Studio) Devices() Devices {
+	var d Devices
+	s.e.Do(func() {
+		d = Devices{Cameras: motor.Devices("dshow_input", "video_device_id"), Screens: motor.Devices("monitor_capture", "monitor_id"),
+			Windows: motor.Devices("window_capture", "window"), Mics: motor.Devices("wasapi_input_capture", "device_id"),
+			Speakers: motor.Devices("wasapi_output_capture", "device_id")}
+	})
+	for _, l := range []*[]motor.Device{&d.Cameras, &d.Screens, &d.Windows, &d.Mics, &d.Speakers} {
+		if *l == nil {
+			*l = []motor.Device{}
+		}
+		*l = slices.DeleteFunc(*l, func(x motor.Device) bool { return x.ID == "DUMMY" })
+	}
+	return d
+}

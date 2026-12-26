@@ -1,0 +1,202 @@
+package estudio
+
+import (
+	"bytes"
+	"image"
+	"image/jpeg"
+	"math"
+	"slices"
+
+	"golang.org/x/sys/windows"
+
+	"nodo/estudio/motor"
+	"nodo/estudio/uplink"
+)
+
+// State is all the page shows.
+type State struct {
+	Settings
+	Has       map[string]bool `json:"has"` // which takes have a picture
+	Air       *AirState       `json:"air"`
+	Recording *RecState       `json:"recording"`
+	Networks  []Network       `json:"networks"`
+	Review    Review          `json:"review"`
+	Encoder   string          `json:"encoder"` // card or processor
+	Folder    string          `json:"folder"`
+	FreeGB    float64         `json:"freeGB"`
+	Late      float64         `json:"late"` // % of pictures this computer could not draw in time
+	Notice    string          `json:"notice"`
+	SaveError bool            `json:"saveError"`
+}
+
+// AirState is how the air goes.
+type AirState struct {
+	Since     int64   `json:"since"`
+	Mbps      float64 `json:"mbps"`
+	Kbps      int     `json:"kbps"`   // of the picture, now
+	Broken    int64   `json:"broken"` // since when it does not get there
+	Why       string  `json:"why"`
+	Ending    bool    `json:"ending"`
+	Dropped   int     `json:"dropped"`
+	Many      bool    `json:"many"` // it goes by several connections
+	BehindSec float64 `json:"behindSec"`
+}
+
+type RecState struct {
+	Since  int64  `json:"since"`
+	File   string `json:"file"`
+	Ending bool   `json:"ending"`
+}
+
+// Network is a connection of this computer.
+type Network struct {
+	ID    string  `json:"id"`
+	Name  string  `json:"name"`
+	Kind  string  `json:"kind"`
+	On    bool    `json:"on"`
+	State string  `json:"state"`
+	Mbps  float64 `json:"mbps"`
+	Gives float64 `json:"gives"` // Mbit/s it gave in the last check
+	RTTMs float64 `json:"rttMs"`
+	Loss  float64 `json:"loss"`
+}
+
+func round1(v float64) float64 { return math.Round(v*10) / 10 }
+
+// State tells how everything is.
+func (s *Studio) State() State {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st := State{Settings: s.set, Has: map[string]bool{}, Review: s.review, Encoder: "card", Folder: s.folder(), Notice: s.notice, SaveError: s.saveErr != nil, Networks: []Network{}}
+	st.Takes, st.Mics = slices.Clone(s.set.Takes), slices.Clone(s.set.Mics)
+	if st.Mics == nil {
+		st.Mics = []Mic{}
+	}
+	if st.Output.Off = slices.Clone(st.Output.Off); st.Output.Off == nil {
+		st.Output.Off = []string{}
+	}
+	if s.encoder == "obs_x264" {
+		st.Encoder = "processor"
+	}
+	for id, o := range s.open {
+		st.Has[id] = o.src == 0 || o.seen && o.lostAt.IsZero()
+	}
+	st.FreeGB = math.Round(free(st.Folder) / 1e9)
+	if h := s.e.Health(); h.Frames > 0 {
+		st.Late = round1(float64(h.Lagged) * 100 / float64(h.Frames))
+	}
+	var links []uplink.LinkStatus
+	r := s.warm
+	if a := s.air; a != nil {
+		r = a.road
+		st.Air = &AirState{Since: a.since.Unix(), Mbps: round1(a.mbps), Kbps: a.kbps, Ending: !a.ending.IsZero(), Dropped: a.dropped, Many: a.road != nil}
+		if !a.broken.IsZero() {
+			st.Air.Broken, st.Air.Why = a.broken.Unix(), a.why
+		}
+	}
+	if r != nil {
+		u := r.s.Status()
+		links = u.Links
+		if st.Air != nil {
+			st.Air.BehindSec = round1(u.BehindMs / 1000)
+		}
+	}
+	for _, n := range s.nets {
+		x := Network{ID: n.ID, Name: n.Name, Kind: n.Kind, On: n.Use != uplink.UseOff, State: uplink.StateIdle}
+		for _, l := range links {
+			if l.ID == n.ID {
+				x.State, x.Mbps, x.RTTMs, x.Loss = l.State, round1(l.Mbps), math.Round(l.RTTMs), round1(l.LossPct)
+			}
+		}
+		x.Gives = s.review.gives[n.ID]
+		st.Networks = append(st.Networks, x)
+	}
+	if r := s.rec; r != nil {
+		st.Recording = &RecState{Since: r.since.Unix(), File: r.file, Ending: !r.ending.IsZero()}
+	}
+	return st
+}
+
+// free is the room of the disk of a folder, in bytes.
+func free(dir string) float64 {
+	for range 8 { // the folder may not exist yet
+		p, err := windows.UTF16PtrFromString(dir)
+		var n uint64
+		if err == nil && windows.GetDiskFreeSpaceEx(p, &n, nil, nil) == nil {
+			return float64(n)
+		}
+		i := len(dir) - 1
+		for i > 0 && dir[i] != '\\' && dir[i] != '/' {
+			i--
+		}
+		if i <= 0 {
+			return 0
+		}
+		dir = dir[:i]
+		if len(dir) == 2 {
+			dir += `\`
+		}
+	}
+	return 0
+}
+
+// Live says whether something would be lost by closing now.
+func (s *Studio) Live() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.air != nil || s.rec != nil
+}
+
+// Sheet is the small pictures of every take, in the order of the takes, SheetCols in a row, as JPEG. nil before the first.
+func (s *Studio) Sheet() []byte {
+	m := s.sheet.Load()
+	if m == nil {
+		return nil
+	}
+	s.mu.Lock()
+	rows := (len(s.set.Takes) + motor.SheetCols - 1) / motor.SheetCols
+	s.mu.Unlock()
+	part := m.SubImage(image.Rect(0, 0, m.Rect.Dx(), max(1, rows)*motor.CellH))
+	var b bytes.Buffer
+	if jpeg.Encode(&b, part, &jpeg.Options{Quality: 72}) != nil {
+		return nil
+	}
+	return b.Bytes()
+}
+
+// SetOutput changes where the program goes and how. The size of the picture changes at the next start.
+func (s *Studio) SetOutput(o Output) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if o.Address != "" {
+		if _, err := parseAddress(o.Address); err != nil {
+			return err
+		}
+	}
+	if s.air != nil && o.Address != s.set.Output.Address {
+		return ErrOnAir
+	}
+	o.repair()
+	if a := s.air; a != nil && o.Kbps != s.set.Output.Kbps {
+		a.kbps, a.care = o.Kbps, care{}
+		a.video.Update(s.airSettings(o.Kbps))
+	}
+	s.set.Output = o
+	for i := range s.nets {
+		s.nets[i].Use = uplink.UseNormal
+		if slices.Contains(o.Off, s.nets[i].ID) {
+			s.nets[i].Use = uplink.UseOff
+		}
+	}
+	s.useNetworks(slices.Clone(s.nets))
+	s.review = Review{}
+	s.keep()
+	return nil
+}
+
+// Dismiss clears the notice.
+func (s *Studio) Dismiss() {
+	s.mu.Lock()
+	s.notice = ""
+	s.mu.Unlock()
+}

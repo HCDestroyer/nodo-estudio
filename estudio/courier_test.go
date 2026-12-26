@@ -1,0 +1,150 @@
+package estudio
+
+import (
+	"context"
+	"encoding/binary"
+	"math/rand/v2"
+	"net"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	srt "github.com/datarhei/gosrt"
+)
+
+// lossy passes packets between a caller and a server and loses some.
+func lossy(t *testing.T, to string, percent int) string {
+	in, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { in.Close() })
+	var back atomic.Pointer[net.Addr]
+	out, err := net.Dial("udp4", to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { out.Close() })
+	go func() {
+		b := make([]byte, 2000)
+		for {
+			n, from, err := in.ReadFrom(b)
+			if err != nil {
+				return
+			}
+			back.Store(&from)
+			if rand.IntN(100) >= percent {
+				out.Write(b[:n])
+			}
+		}
+	}()
+	go func() {
+		b := make([]byte, 2000)
+		for {
+			n, err := out.Read(b)
+			if err != nil {
+				return
+			}
+			if a := back.Load(); a != nil && rand.IntN(100) >= percent {
+				in.WriteTo(b[:n], *a)
+			}
+		}
+	}()
+	return in.LocalAddr().String()
+}
+
+// A network that loses 5 of every 100 packets both ways, and a server that is not there at first: all that is sent once
+// it answers gets there, in order.
+func TestCourierLosesNothing(t *testing.T) {
+	free, _ := net.ListenPacket("udp4", "127.0.0.1:0")
+	server := free.LocalAddr().String()
+	free.Close()
+	tg := target{kind: "srt", latency: 800, stream: "sala", pass: "una clave larga"}
+	k, err := newCourier(lossy(t, server, 5), tg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer k.close()
+	engine, err := net.Dial("udp4", k.in.LocalAddr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		b := make([]byte, 1316)
+		for i := uint32(1); ctx.Err() == nil; i++ {
+			binary.BigEndian.PutUint32(b, i)
+			engine.Write(b)
+			time.Sleep(time.Millisecond)
+		}
+	}()
+	time.Sleep(1200 * time.Millisecond)
+	if k.up.Load() {
+		t.Fatal("it says it is there with nobody at the other side")
+	}
+	cfg := srt.DefaultConfig()
+	cfg.Latency = 800 * time.Millisecond
+	ln, err := srt.Listen("srt", server, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	conn, _, err := ln.Accept(func(r srt.ConnRequest) srt.ConnType {
+		if r.StreamId() != tg.stream || r.SetPassphrase(tg.pass) != nil {
+			return srt.REJECT
+		}
+		return srt.PUBLISH
+	})
+	if err != nil || conn == nil {
+		t.Fatal(err)
+	}
+	b := make([]byte, 1500)
+	last, got := uint32(0), 0
+	for end := time.Now().Add(8 * time.Second); time.Now().Before(end); {
+		n, err := conn.Read(b)
+		if err != nil || n != 1316 {
+			t.Fatalf("%d %v after %d: %v", n, err, got, conn.CloseReason())
+		}
+		i := binary.BigEndian.Uint32(b)
+		if last != 0 && i != last+1 {
+			t.Fatalf("after %d came %d", last, i)
+		}
+		last = i
+		got++
+	}
+	if got < 2500 {
+		t.Errorf("only %d packets", got)
+	}
+	conn.Close()
+	time.Sleep(300 * time.Millisecond)
+	if k.up.Load() && k.conns.Load() == 1 {
+		t.Error("it does not see that the server left")
+	}
+}
+
+func TestCourierSaysWhy(t *testing.T) {
+	ln, err := srt.Listen("srt", "127.0.0.1:0", srt.DefaultConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go ln.Accept(func(r srt.ConnRequest) srt.ConnType {
+		if r.SetPassphrase("la clave buena") != nil {
+			r.SetRejectionReason(srt.REJ_BADSECRET)
+			return srt.REJECT
+		}
+		return srt.PUBLISH
+	})
+	k, _ := newCourier(ln.Addr().String(), target{latency: 200, pass: "la clave mala"})
+	defer k.close()
+	for range 40 {
+		if time.Sleep(50 * time.Millisecond); k.why.Load() != "" {
+			break
+		}
+	}
+	if w := k.why.Load().(string); !strings.Contains("password refused", w) || w == "" || k.up.Load() {
+		t.Errorf("with a wrong password: %q", w)
+	}
+}

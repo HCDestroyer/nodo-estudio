@@ -1,0 +1,375 @@
+package estudio
+
+import (
+	"bytes"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"net"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+)
+
+const cookieName = "nodo_estudio"
+
+// Desk is what the window does for the page: Windows' own dialogs and the monitors.
+type Desk interface {
+	PickFile(kind string) string // image, video or folder
+	Open(path string)
+	Place(monitors map[string]Spot)
+}
+
+// Spot is where a monitor goes, in pixels of the window.
+type Spot struct{ X, Y, W, H int }
+
+// Server is the page and its API. The one of this computer can do everything; the phone's, only run the program.
+type Server struct {
+	s      *Studio
+	ui     fs.FS
+	desk   Desk
+	key    string
+	ses    string
+	phone  bool
+	remote *Remote
+}
+
+// NewServer serves the page for the window of this computer.
+func NewServer(s *Studio, ui fs.FS, desk Desk) *Server {
+	return &Server{s: s, ui: ui, desk: desk, key: word(), ses: word(), remote: &Remote{s: s, ui: ui}}
+}
+
+func word() string {
+	b := make([]byte, 32)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+// Enter is the first address of a server that listens at addr: it carries the key, and the cookie it leaves opens the rest.
+func (v *Server) Enter(addr string) string { return "http://" + addr + "/enter?k=" + v.key }
+
+// Close ends the phone's page.
+func (v *Server) Close() { v.remote.set(false) }
+
+func same(a, b string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
+
+// here says whether a request comes by this server's own address: another name may point at it.
+func (v *Server) here(host string) bool {
+	h, _, err := net.SplitHostPort(host)
+	if v.phone {
+		return err == nil && net.ParseIP(h) != nil
+	}
+	return err == nil && (h == "127.0.0.1" || h == "localhost")
+}
+
+func fromPage(r *http.Request) bool {
+	u, err := url.Parse(r.Header.Get("Origin"))
+	return err == nil && u.Host == r.Host
+}
+
+func (v *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h := w.Header()
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("X-Frame-Options", "DENY")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+	if !v.here(r.Host) || r.Method != http.MethodGet && !fromPage(r) {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	if r.URL.Path == "/enter" {
+		if !same(r.URL.Query().Get("k"), v.key) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		http.SetCookie(w, &http.Cookie{Name: cookieName, Value: v.ses, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+		to := "/"
+		if v.phone {
+			to = "/#mando"
+		}
+		http.Redirect(w, r, to, http.StatusSeeOther)
+		return
+	}
+	if c, err := r.Cookie(cookieName); err != nil || !same(c.Value, v.ses) {
+		http.Error(w, "open it from Nodo Estudio", http.StatusUnauthorized)
+		return
+	}
+	switch r.Method + " " + r.URL.Path {
+	case "GET /api/events":
+		v.events(w, r)
+	case "GET /api/sheet.jpg":
+		b := v.s.Sheet()
+		if b == nil {
+			http.NotFound(w, r)
+			return
+		}
+		h.Set("Content-Type", "image/jpeg")
+		h.Set("Cache-Control", "no-store")
+		_, _ = w.Write(b)
+	case "GET /api/devices":
+		if v.phone {
+			http.NotFound(w, r)
+			return
+		}
+		answer(w, v.s.Devices(), nil)
+	case "POST /api/do":
+		var d deed
+		if err := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&d); err != nil {
+			http.Error(w, "invalid", http.StatusBadRequest)
+			return
+		}
+		out, err := v.do(d)
+		answer(w, out, err)
+	default:
+		if r.Method != http.MethodGet {
+			http.NotFound(w, r)
+			return
+		}
+		http.FileServerFS(v.ui).ServeHTTP(w, r)
+	}
+}
+
+func answer(w http.ResponseWriter, v any, err error) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	if err != nil {
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		v = map[string]string{"error": err.Error()}
+	}
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+// deed is something the page asks for.
+type deed struct {
+	Do       string          `json:"do"`
+	ID       string          `json:"id"`
+	Cut      bool            `json:"cut"`
+	On       bool            `json:"on"`
+	Kind     string          `json:"kind"`
+	IDs      []string        `json:"ids"`
+	Take     Take            `json:"take"`
+	Mic      Mic             `json:"mic"`
+	Output   Output          `json:"output"`
+	Caption  *bool           `json:"caption"`
+	Clock    *bool           `json:"clock"`
+	FadeMs   *int            `json:"fadeMs"`
+	Name     *string         `json:"name"`
+	Monitors map[string]Spot `json:"monitors"`
+}
+
+var errUnknown = errors.New("unknown")
+
+func (v *Server) do(d deed) (any, error) {
+	s := v.s
+	switch d.Do { // what the phone can do too
+	case "prepare":
+		return nil, s.Prepare(d.ID)
+	case "go":
+		return nil, s.Go(d.ID, d.Cut)
+	case "over":
+		if v.phone {
+			d.Name = nil
+		}
+		s.Over(d.Caption, d.Clock, d.FadeMs, d.Name)
+		return nil, nil
+	}
+	if v.phone {
+		return nil, errUnknown
+	}
+	switch d.Do {
+	case "addTake":
+		return s.AddTake(d.Take)
+	case "changeTake":
+		return nil, s.ChangeTake(d.Take)
+	case "removeTake":
+		return nil, s.RemoveTake(d.ID)
+	case "order":
+		return nil, s.Order(d.IDs)
+	case "addMic":
+		return s.AddMic(d.Mic)
+	case "changeMic":
+		return nil, s.ChangeMic(d.Mic)
+	case "removeMic":
+		return nil, s.RemoveMic(d.ID)
+	case "output":
+		return nil, s.SetOutput(d.Output)
+	case "check":
+		s.Check()
+		return nil, nil
+	case "startAir":
+		return nil, s.StartAir()
+	case "stopAir":
+		s.StopAir()
+		return nil, nil
+	case "startRecording":
+		return nil, s.StartRecording()
+	case "stopRecording":
+		return map[string]string{"file": s.StopRecording()}, nil
+	case "dismiss":
+		s.Dismiss()
+		return nil, nil
+	case "remote":
+		return v.remote.set(d.On)
+	case "phone":
+		return s.phoneLink(d.ID)
+	case "pick":
+		if v.desk == nil {
+			return nil, errUnknown
+		}
+		return map[string]string{"path": v.desk.PickFile(d.Kind)}, nil
+	case "openFolder":
+		if v.desk != nil {
+			v.desk.Open(s.State().Folder)
+		}
+		return nil, nil
+	case "monitors":
+		if v.desk != nil {
+			v.desk.Place(d.Monitors)
+		}
+		return nil, nil
+	}
+	return nil, errUnknown
+}
+
+// events sends the state when it changes and the sound levels ten times a second.
+func (v *Server) events(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-store")
+	c := http.NewResponseController(w)
+	send := func(name string, b []byte) bool {
+		_ = c.SetWriteDeadline(time.Now().Add(10 * time.Second))
+		_, err := w.Write([]byte("event: " + name + "\ndata: " + string(b) + "\n\n"))
+		return err == nil && c.Flush() == nil
+	}
+	var last []byte
+	t := time.NewTicker(100 * time.Millisecond)
+	defer t.Stop()
+	for i := 0; ; i++ {
+		if i%2 == 0 {
+			st := v.s.State()
+			if v.phone {
+				st = st.forPhone()
+			}
+			b, err := json.Marshal(st)
+			if err != nil {
+				return
+			}
+			if !bytes.Equal(b, last) {
+				if !send("state", b) {
+					return
+				}
+				last = b
+			}
+		}
+		b, _ := json.Marshal(v.s.Levels())
+		if !send("levels", b) {
+			return
+		}
+		select {
+		case <-r.Context().Done():
+			return
+		case <-v.s.stop:
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// forPhone leaves out what only this computer should know: the address with its keys, files and devices.
+func (s State) forPhone() State {
+	s.Output = Output{Off: []string{}}
+	s.Folder, s.Networks, s.Review = "", []Network{}, Review{}
+	if s.Recording != nil {
+		s.Recording = &RecState{Since: s.Recording.Since}
+	}
+	for i := range s.Takes {
+		t := &s.Takes[i]
+		t.Key, t.File, t.Device, t.Port = "", "", "", 0
+	}
+	for i := range s.Mics {
+		s.Mics[i].Device = ""
+	}
+	return s
+}
+
+// Remote is the page for a phone on the same network. It is off until someone asks for it.
+type Remote struct {
+	s   *Studio
+	ui  fs.FS
+	mu  sync.Mutex
+	srv *http.Server
+	url string
+}
+
+func (m *Remote) set(on bool) (map[string]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if on == (m.srv != nil) {
+		return map[string]string{"url": m.url}, nil
+	}
+	if !on {
+		_ = m.srv.Close()
+		m.srv, m.url = nil, ""
+		return map[string]string{"url": ""}, nil
+	}
+	ip := lan()
+	if ip == "" {
+		return nil, ErrNoWay
+	}
+	ln, err := net.Listen("tcp4", ":9709")
+	if err != nil {
+		if ln, err = net.Listen("tcp4", ":0"); err != nil {
+			return nil, ErrOpen
+		}
+	}
+	v := &Server{s: m.s, ui: m.ui, key: word()[:24], ses: word(), phone: true}
+	m.srv = &http.Server{Handler: v, ReadHeaderTimeout: 10 * time.Second}
+	_, port, _ := net.SplitHostPort(ln.Addr().String())
+	m.url = v.Enter(net.JoinHostPort(ip, port))
+	go func(srv *http.Server) { _ = srv.Serve(ln) }(m.srv)
+	return map[string]string{"url": m.url}, nil
+}
+
+// lan is the address of this computer that phones of the same network reach.
+func lan() string {
+	for _, n := range networks(nil) {
+		if n.Kind != "mobile" {
+			return n.Key
+		}
+	}
+	return ""
+}
+
+// phoneLink is what a phone needs to be a camera: the address, and a link that sets its app up by itself.
+func (s *Studio) phoneLink(id string) (map[string]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t := s.set.take(id)
+	if t == nil || t.Kind != KindPhone {
+		return nil, ErrNotFound
+	}
+	ip := s.opt.Phones
+	if ip == "" {
+		ip = lan()
+	}
+	if ip == "" {
+		return nil, ErrNoWay
+	}
+	return phoneSetup(ip, *t), nil
+}
+
+func phoneSetup(ip string, t Take) map[string]string {
+	u := "srt://" + net.JoinHostPort(ip, itoa(t.Port)) + "?passphrase=" + t.Key
+	type m = map[string]any
+	b, _ := json.Marshal(m{"streams": []m{{"name": "Nodo Estudio: " + t.Name, "url": u, "selected": true,
+		"video": m{"resolution": "1920x1080", "fps": 30, "bitrate": 8000000, "codec": "H.264/AVC", "bFrames": false, "maxKeyFrameInterval": 2},
+		"audio": m{"codec": "AAC", "bitrate": 128000},
+		"srt":   m{"latency": phoneLatency, "adaptiveBitrateEnabled": true, "implementation": "Official"}}}})
+	return map[string]string{"url": u, "link": "moblin://?" + strings.ReplaceAll(url.QueryEscape(string(b)), "+", "%20")}
+}
