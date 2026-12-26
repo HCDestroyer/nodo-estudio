@@ -3,7 +3,7 @@
 Programa libre para producir en vivo desde la computadora: cámaras, capturadoras, mezcladores, sonido y teléfonos como
 cámaras, con vista previa y programa.
 
-> **Estado:** la versión 0.4.0 funciona en Windows 10 y 11 de 64 bits, todavía sin publicar.
+> **Estado:** la versión 0.5.0 funciona en Windows 10 y 11 de 64 bits, todavía sin publicar.
 
 ## Qué hace
 
@@ -14,17 +14,29 @@ cámaras, con vista previa y programa.
   cambia a mano, espera hasta que le digan que siga.
 - **Canal automático:** listas de videos, imágenes y tomas, cada una a su hora y en sus días, con publicidad cada cierto tiempo
   o con un botón. Un video interrumpido sigue donde iba.
-- **Paneles:** el estudio entero (tomas, sonido, gráficos y programación) se guarda con un nombre. Se crean, copian y abren.
+- **Cámaras por música o por voz:** cambian con los golpes de la música, o muestran a quien habla.
+- **Paneles:** el estudio entero (tomas, sonido, gráficos y programación) se guarda con un nombre. Al crear uno se elige para
+  qué es: Deportes, Noticias, Canal, En la calle, Concierto, Entrevista o podcast, e Iglesia o conferencia. Llega con sus
+  tomas, gráficos y botones preparados.
+- **Repeticiones:** guarda los últimos segundos y los pasa otra vez, más lento si se quiere, y vuelve a la toma de antes.
+- **Marcador deportivo** con cronómetro y cuenta atrás, que se lleva también desde el teléfono. Los patrocinadores salen debajo,
+  al lado, por turnos en su lugar o en cada anotación.
+- **Panel de botones** propio: cada botón hace uno o varios pasos (toma, gráfico, repetición, publicidad, sonido, grabación,
+  enlace), con color y tecla, y se usa también desde el teléfono.
+- **ReelStore:** su salida va encima de la imagen, sus capas se encienden con los botones y el programa se acomoda solo en el
+  hueco de una publicidad en L.
+- **Apuntador** en otra pantalla y **letras de canciones** por páginas.
 - **Ventanas, videos que se repiten y salvapantallas** como tomas.
 - **Gráficos encima de la imagen**, con su biblioteca: tercios inferiores en diez estilos, logo, publicidad (imágenes y
   videos con su orden, tiempo y transición), texto que corre, reloj y páginas web con fondo transparente. Cada uno se
   arrastra a donde haga falta y se enciende con un botón. El nombre de la toma al aire puede salir solo.
 - **Sonido** de consolas, micrófonos, tomas y de la propia computadora, con medidor, volumen, silencio y retraso por canal.
 - **Teléfonos como cámaras** con un código QR, y **mando desde el teléfono** para cambiar de toma.
+- **Barra de estadísticas** siempre a la vista: la computadora, el programa y la transmisión, y en color lo que va mal.
 - **Revisión antes de salir:** tomas, sonido, destino, conexiones, tarjeta de video y disco.
 - **Señales por red como tomas:** SRT (llamando o esperando), UDP y RTP (también multicast), HLS, RTSP y RTMP, con su sonido.
 - **Transmite** por SRT, RTMP, HLS, UDP o RTP a cualquier servidor. Si se corta, vuelve a conectar solo y las tomas siguen cambiando.
-- **Varias conexiones a la vez** (cable, Wi‑Fi y datos móviles) hacia un servidor que lo admita, bajando la calidad cuando
+- **Varias conexiones a la vez** (cable, Wi‑Fi, datos móviles o varias direcciones de una misma tarjeta) hacia un servidor que lo admita, bajando la calidad cuando
   no alcanza y subiéndola cuando hay lugar.
 - **Un servidor Nodo, desde aquí:** se conecta con un enlace del panel. Título, descripción y destinos se manejan desde el
   estudio, también los servidores RTMP propios, y «Salir al aire» los abre todos.
@@ -32,6 +44,8 @@ cámaras, con vista previa y programa.
   nombre de quien está en ella. Su imagen entra como una cámara más.
 - **Graba aparte** en la computadora, con buena calidad aunque el internet falle.
 - **Pantalla de espera automática** si la toma al aire se queda sin imagen.
+- **Vuelve sola al aire** si el programa se cierra por un fallo o se congela, y al encender la computadora si se le pide.
+- **Computadoras modestas:** el modo ligero trabaja a 720p y 30 cuadros, y las miniaturas solo se dibujan cuando alguien las mira.
 
 El programa es completo y gratuito. Un servidor Nodo con licencia añade lo que se hace fuera de la computadora: juntar
 varias conexiones, seguir al aire si la computadora se apaga y repartir la señal a las plataformas.
@@ -49,7 +63,7 @@ varias conexiones, seguir al aire si la computadora se apaga y repartir la seña
 Hacen falta Go, Node, Docker (para el instalador) y una copia de OBS Studio 32.2.2 para Windows, descomprimida.
 
 ```bash
-OBS=/ruta/a/obs bash build.sh 0.4.0
+OBS=/ruta/a/obs bash build.sh 0.5.0
 ```
 
 Deja el programa en `build/Nodo Estudio` y el instalador al lado. Se instala para la persona que lo usa, sin permisos de

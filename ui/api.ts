@@ -107,6 +107,10 @@ export async function act<T = unknown>(what: string, more: Record<string, unknow
 /** Opens Windows' dialog; nothing when the person changes their mind. */
 export const pick = async (kind: "image" | "video" | "logo" | "ads" | "list" | "folder") => (await act<{ paths: string[] | null }>("pick", { kind })).paths ?? [];
 
+export interface Use { cpu: number; mb: number; gpu: number; encode: number }
+export interface Stats { ready: boolean; machine: { all: Use; own: Use; totalMB: number }; fps: number; drawMs: number; lostPct: number; recMB: number; recLeft: number }
+export const stats = async () => read<Stats>(await fetch("api/stats"));
+
 export async function devices(): Promise<Devices> {
   return read<Devices>(await fetch("api/devices"));
 }

@@ -106,6 +106,7 @@ type Studio struct {
 	pressed   map[string]bool // buttons that are still doing their things
 	sheet     atomic.Pointer[image.RGBA]
 	small     small
+	counts    counts
 	stop      chan struct{}
 	ended     sync.WaitGroup
 }
@@ -237,6 +238,7 @@ func (s *Studio) Close() {
 			s.closeMic(id)
 		}
 	})
+	s.counts.meter.Close()
 	s.e.Close()
 }
 

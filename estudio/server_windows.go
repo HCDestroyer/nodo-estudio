@@ -147,6 +147,12 @@ func (v *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.Set("Content-Type", "image/jpeg")
 		h.Set("Cache-Control", "no-store")
 		_, _ = w.Write(b)
+	case "GET /api/stats":
+		if v.phone {
+			http.NotFound(w, r)
+			return
+		}
+		answer(w, v.s.Stats(), nil)
 	case "GET /api/devices":
 		if v.phone {
 			http.NotFound(w, r)

@@ -42,8 +42,8 @@ Para quien lo usa es una sola app. Por dentro tiene partes que pueden fallar sin
 ## Seguridad
 
 - La página solo se sirve en `127.0.0.1`, con una clave que cambia en cada arranque.
-- El mando del teléfono está apagado de serie. Encendido, solo puede preparar y cambiar tomas: no recibe direcciones, claves,
-  archivos ni dispositivos.
+- El mando del teléfono está apagado de serie. Encendido, solo maneja lo que ya está preparado (tomas, gráficos, marcador,
+  apuntador, repeticiones, publicidad y botones): no recibe direcciones, claves, enlaces, archivos ni dispositivos.
 - Un teléfono que quiera ser cámara necesita la clave que va en su código QR; la señal viaja cifrada.
 - La clave que da un servidor Nodo sirve para una sola transmisión y se guarda en los ajustes; la página y el teléfono no la
   reciben. Las claves de los destinos se guardan en el servidor y no vuelven.
@@ -65,3 +65,18 @@ arranque, y le dice qué dibujar cada vez que cambia algo. La biblioteca y el ed
 - Los archivos se copian a `%APPDATA%\NodoEstudio\graficos` y se borran con el último gráfico que los usa.
 - Las páginas web de la biblioteca son fuentes aparte, cada una en su lugar, por debajo de esa capa.
 - Si el proceso que dibuja la capa se cae, deja de verse enseguida y se abre de nuevo; la imagen y el aire siguen.
+
+## El regreso tras una caída
+
+Mientras corre, el programa tiene un vigilante: el mismo ejecutable en otro proceso, que recibe un latido cada segundo. Si el
+programa cae estando al aire, o pasa 25 segundos sin latir, el vigilante lo abre otra vez y sigue donde iba. Tras cinco
+regresos seguidos se queda cerrado, y al abrirlo pregunta. Lo que la persona cierra no se reabre.
+
+## Lo que gasta
+
+- Las miniaturas se dibujan solo si alguna página las pidió en los últimos 3 segundos, y se comprimen una vez para todas.
+- Una fuente que ya tiene el tamaño de la imagen no se escala. Si no lo tiene, se usa bicúbico, o promedio de área si se
+  reduce a poco más de la mitad o menos. En modo ligero, siempre el de la tarjeta.
+- La barra de estadísticas (`machine/`) mide solo mientras se ve, cada 2 segundos, y cuenta ciclos del procesador: los tiempos
+  que da Windows no ven casi nada de lo que trabaja a ratos muy cortos.
+- Si la computadora se atrasa, bajan las miniaturas por segundo antes que nada de lo que sale al aire.

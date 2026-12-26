@@ -16,11 +16,16 @@ export function coverMonitors() {
   };
 }
 
+/** The top of what the page may use without passing under a monitor that the program draws, at the bottom of the window. */
+let lowest = () => 0;
+export const underMonitors = () => lowest();
+
 /** The program draws the two monitors over the page, at the places this tells it. */
 function usePlaces(on: boolean, places: Record<string, RefObject<HTMLDivElement | null>>) {
   useEffect(() => {
     if (!on) return;
     let last = "";
+    lowest = () => (covers ? 0 : Math.max(0, ...Object.values(places).map((r) => r.current?.getBoundingClientRect().bottom ?? 0)));
     let frame = 0;
     const place = () => {
       const monitors: Record<string, { X: number; Y: number; W: number; H: number }> = {};
@@ -50,6 +55,7 @@ function usePlaces(on: boolean, places: Record<string, RefObject<HTMLDivElement 
     soon();
     return () => {
       clearInterval(t);
+      lowest = () => 0;
       size.disconnect();
       removeEventListener("resize", soon);
       removeEventListener("scroll", soon, true);

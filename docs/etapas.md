@@ -10,7 +10,10 @@
    HLS, RTSP y RTMP.
 4. **Automático y paneles, hecha (0.4.0):** cambio de cámaras por tiempo, canal con listas, horarios y publicidad, grupos y
    búsqueda de tomas, paneles guardados, salvapantallas y videos que se repiten.
-5. **Con equipos reales:** probar con capturadoras, consolas, teléfonos y sesiones de horas, y corregir lo que aparezca.
-6. **Grabación:** cada cámara en su archivo, repetición instantánea y clips.
-7. **Más formatos y fuentes:** vertical, radio con imagen, importar escenas de otros programas, tarjetas profesionales y
+5. **Regreso, repeticiones y modos, hecha (0.5.0):** vuelve al aire tras una caída, varias direcciones por un mismo router,
+   repeticiones, marcador con patrocinadores, paneles preparados para cada clase de programa, panel de botones, ReelStore con
+   publicidad en L, apuntador, letras, cámaras por música o voz y modo ligero.
+6. **Con equipos reales:** probar con capturadoras, consolas, teléfonos y sesiones de horas, y corregir lo que aparezca.
+7. **Grabación:** cada cámara en su archivo y clips.
+8. **Más formatos y fuentes:** vertical, radio con imagen, importar escenas de otros programas, tarjetas profesionales y
    video de la red local sin configurar (NDI).

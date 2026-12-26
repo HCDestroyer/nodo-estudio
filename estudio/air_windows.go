@@ -40,6 +40,7 @@ type air struct {
 	lastB   uint64
 	lastAt  time.Time
 	mbps    float64
+	sent    int // pictures, or packets when it goes by SRT
 	dropped int
 }
 
@@ -368,9 +369,10 @@ func (a *air) fell(now time.Time, why string) {
 
 // measure sees, once a second, how much is getting there.
 func (a *air) measure(now time.Time) {
-	b, dropped := a.out.Bytes(), a.out.Dropped()
+	b, sent, dropped := a.out.Bytes(), a.out.Frames(), a.out.Dropped()
 	if k := a.courier; k != nil {
 		b, dropped = k.sent.Load(), int(k.lost.Load())
+		sent = int(b / 1316) // what fits in a packet
 		if !k.up.Load() {
 			if why := k.why.Load().(string); why != "" || now.Sub(a.since) > slowStart {
 				a.fell(now, why)
@@ -386,7 +388,7 @@ func (a *air) measure(now time.Time) {
 	case now.Sub(a.since) > slowStart:
 		a.fell(now, "cut")
 	}
-	a.lastB, a.lastAt, a.dropped = b, now, dropped
+	a.lastB, a.lastAt, a.sent, a.dropped = b, now, sent, dropped
 }
 
 // tune changes the bitrate to what the connections give.

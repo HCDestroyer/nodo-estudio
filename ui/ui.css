@@ -78,3 +78,17 @@ body {
 .fader .slider__thumb {
   background: #6f7682;
 }
+
+/* The card of each part of the bar of numbers: it opens to the side where there is room. */
+.stats-card {
+  left: 0;
+  width: min(19rem, calc(100vw - 1.5rem));
+}
+section:nth-child(2) > .stats-card {
+  left: 50%;
+  translate: -50% 0;
+}
+section:last-child > .stats-card {
+  left: auto;
+  right: 0;
+}

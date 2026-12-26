@@ -15,7 +15,7 @@ import (
 
 // cell is the small picture of a take.
 func (s *Studio) cell(id string) *image.RGBA {
-	m := s.looked()
+	m := s.glance()
 	for i, k := range s.State().Takes {
 		if k.ID == id && m != nil {
 			at := image.Pt(i%4*320, i/4*180)

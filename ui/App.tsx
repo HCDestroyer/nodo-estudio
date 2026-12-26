@@ -11,6 +11,7 @@ import { Live } from "./Live";
 import { OutputView } from "./Output";
 import { Remote } from "./Remote";
 import { Review } from "./Review";
+import { StatsBar } from "./Stats";
 import { AutoView } from "./auto/AutoView";
 import { say } from "./words";
 
@@ -67,6 +68,7 @@ export function App() {
           {view === "add" ? <AddTake s={s} onDone={() => setView("live")} /> : null}
           {view === "output" ? <OutputView s={s} /> : null}
           {view === "review" ? <Review s={s} onView={setView} /> : null}
+          <StatsBar s={s} />
           <Closing s={s} />
         </>
       )}

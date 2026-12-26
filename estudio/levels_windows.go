@@ -61,7 +61,9 @@ func (s *Studio) listen() {
 		}
 		s.level.now = got
 		s.level.mu.Unlock()
-		s.hear(got, now)
+		if len(got) > 0 {
+			s.hear(got, now)
+		}
 		s.mu.Unlock()
 	}
 }

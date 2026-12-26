@@ -3,7 +3,6 @@ package estudio
 import (
 	"bytes"
 	"fmt"
-	"image"
 	"image/jpeg"
 	"net/http"
 	"net/http/httptest"
@@ -31,7 +30,7 @@ func TestWebPageIsATake(t *testing.T) {
 		t.Fatal(err)
 	}
 	green := func() bool {
-		m := s.looked()
+		m := s.glance()
 		if m == nil || !s.State().Has[k.ID] {
 			return false
 		}
@@ -148,12 +147,6 @@ func TestAPageIsUsed(t *testing.T) {
 	}
 }
 
-// looked is the sheet as a page sees it: the small pictures are only made while someone looks.
-func (s *Studio) looked() *image.RGBA {
-	s.small.asked.Store(time.Now().UnixMilli())
-	return s.sheet.Load()
-}
-
 // loud is the mean loudness of a recording between two moments, in dB.
 func loud(t *testing.T, file string, from, long float64) float64 {
 	t.Helper()
@@ -183,7 +176,7 @@ func TestSoundOfAPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	until(t, "its picture and its sound", 20*time.Second, func() bool {
-		m := s.looked()
+		m := s.glance()
 		if m == nil {
 			return false
 		}
@@ -226,7 +219,7 @@ func TestSmallPicturesOnlyWhenLookedAt(t *testing.T) {
 		t.Error("they go on with nobody looking")
 	}
 	s.Sheet()
-	until(t, "they come back", 1800*time.Millisecond, func() bool { return s.sheet.Load() != last })
+	until(t, "they come back", 700*time.Millisecond, func() bool { return s.sheet.Load() != last })
 	if b, c := s.Sheet(), s.Sheet(); len(b) == 0 || len(b) != len(c) {
 		t.Error("the picture for the pages")
 	}

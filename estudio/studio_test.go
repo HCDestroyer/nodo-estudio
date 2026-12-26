@@ -64,7 +64,7 @@ func until(t *testing.T, what string, most time.Duration, f func() bool) {
 }
 
 func snap(t *testing.T, s *Studio, name string) {
-	if m := s.looked(); m != nil {
+	if m := s.glance(); m != nil {
 		f, _ := os.Create(filepath.Join(os.Getenv("NODO_OUT"), name+".png"))
 		png.Encode(f, m)
 		f.Close()

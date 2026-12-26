@@ -31,8 +31,7 @@ type small struct {
 // Sheet is the small pictures of every take, in the order of the takes, SheetCols in a row, as JPEG. nil before the first.
 func (s *Studio) Sheet() []byte {
 	k := &s.small
-	k.asked.Store(time.Now().UnixMilli())
-	m := s.sheet.Load()
+	m := s.glance()
 	if m == nil {
 		return nil
 	}
@@ -46,6 +45,17 @@ func (s *Studio) Sheet() []byte {
 		k.of, k.jpeg = m, b.Bytes()
 	}
 	return k.jpeg
+}
+
+// glance is the last sheet. If nobody had looked for a while, it makes them come again at once.
+func (s *Studio) glance() *image.RGBA {
+	now := time.Now()
+	if was := s.small.asked.Swap(now.UnixMilli()); now.UnixMilli()-was > sheetWait.Milliseconds() {
+		s.mu.Lock()
+		s.tendSheet(now)
+		s.mu.Unlock()
+	}
+	return s.sheet.Load()
 }
 
 // tendSheet decides how many small pictures come. s.mu is held.
