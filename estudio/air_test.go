@@ -46,7 +46,7 @@ func airComesBack(t *testing.T, address string, from ...string) {
 	}
 	for i := range 12 {
 		began := time.Now()
-		s.Over(nil, nil, &[]int{100 + i}[0], nil)
+		s.Over(&[]int{100 + i}[0], nil)
 		if d := time.Since(began); d > 300*time.Millisecond {
 			t.Errorf("with a dead server the studio takes %v to answer", d)
 		}
@@ -164,7 +164,7 @@ func TestAirWithAMuteServer(t *testing.T) {
 	}
 	for range 28 {
 		began := time.Now()
-		s.Over(nil, nil, &[]int{300}[0], nil)
+		s.Over(&[]int{300}[0], nil)
 		if d := time.Since(began); d > 300*time.Millisecond {
 			t.Errorf("the studio takes %v to answer", d)
 		}

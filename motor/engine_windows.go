@@ -54,7 +54,7 @@ const (
 
 // modules that the studio uses. Any other in the folder is left alone.
 var modules = []string{"win-dshow", "win-wasapi", "win-capture", "obs-ffmpeg", "obs-nvenc", "obs-qsv11", "obs-x264",
-	"obs-outputs", "obs-text", "image-source", "obs-transitions", "obs-filters", "rtmp-services", "decklink"}
+	"obs-outputs", "obs-text", "image-source", "obs-transitions", "obs-filters", "rtmp-services", "decklink", "obs-browser"}
 
 var kernel = windows.NewLazySystemDLL("kernel32.dll")
 

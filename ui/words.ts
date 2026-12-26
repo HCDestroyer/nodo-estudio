@@ -14,7 +14,8 @@ export function clock(seconds: number): string {
 const ERRORS: Record<string, string> = {
   "on air": "Está al aire: pasa antes a otra toma.",
   "not found": "Ya no está. Puede que lo hayan quitado o movido.",
-  full: "Ya hay 16. Quita uno para agregar otro.",
+  full: "Ya no caben más. Quita uno para agregar otro.",
+  file: "Ese tipo de archivo no sirve. Usa imágenes PNG, JPG, GIF, WebP o SVG, y videos MP4 o WebM.",
   invalid: "Falta algún dato o no es válido.",
   "cannot open": "No se pudo abrir. Mira si otro programa lo está usando.",
   address: "Esa dirección no es válida. Cópiala completa del servidor: empieza con srtla://, srt:// o rtmp://.",

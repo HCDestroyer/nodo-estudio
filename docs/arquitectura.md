@@ -5,7 +5,7 @@ Para quien lo usa es una sola app. Por dentro tiene partes que pueden fallar sin
 | Carpeta | Qué hace |
 |---|---|
 | `motor/` | Usa la biblioteca de OBS (`libobs`) desde Go, sin su ventana: captura, mezcla, comprime y graba. |
-| `estudio/` | El programa: tomas, sonido, rótulos, aire, grabación, revisión y lo que la página puede pedir. |
+| `estudio/` | El programa: tomas, sonido, gráficos, aire, grabación, revisión y lo que la página puede pedir. |
 | `uplink/` | Reparte la señal entre las redes de la computadora. |
 | `ui/` | La interfaz, una página. Vive en otro proceso de Windows. |
 | `main.go`, `window_windows.go`, `desk_windows.go` | La ventana, los dos monitores nativos y los diálogos de Windows. |
@@ -36,3 +36,15 @@ Para quien lo usa es una sola app. Por dentro tiene partes que pueden fallar sin
 
 Todo lo del motor corre en un solo hilo (`Engine.Do`). Orden de los cerrojos: primero el del estudio y después el motor.
 Los monitores se abren desde un hilo que no sea el de la ventana, porque el motor le habla mientras los crea.
+
+## Los gráficos
+
+Todo lo que va encima de la imagen lo dibuja una sola página transparente, del tamaño de la imagen (`ui/capa.html`), que el
+motor abre como una fuente más. El programa la sirve en 127.0.0.1, en una dirección con una clave que cambia en cada
+arranque, y le dice qué dibujar cada vez que cambia algo. La biblioteca y el editor usan el mismo dibujante
+(`ui/graphics/Graphic.tsx`), con medidas relativas al alto de la imagen: lo que se ve al editar es lo que sale.
+
+- El lugar de un gráfico es la parte del espacio libre que queda a su izquierda y encima (0 a 100): nunca se sale.
+- Los archivos se copian a `%APPDATA%\NodoEstudio\graficos` y se borran con el último gráfico que los usa.
+- Las páginas web de la biblioteca son fuentes aparte, cada una en su lugar, por debajo de esa capa.
+- Si el proceso que dibuja la capa se cae, deja de verse enseguida y se abre de nuevo; la imagen y el aire siguen.

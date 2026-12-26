@@ -75,7 +75,7 @@ export function Live({ s, onView }: { s: State; onView: (v: View) => void }) {
             {s.takes.map((t, i) => <Tile key={t.id} s={s} t={t} i={i} onEdit={() => setEditing(t.id)} />)}
           </div>
         </section>
-        <Sound s={s} />
+        <Sound s={s} onGraphics={() => onView("graphics")} />
       </div>
       {editingTake ? <TakeEditor key={editing} s={s} take={editingTake} onClose={() => setEditing("")} /> : null}
     </main>

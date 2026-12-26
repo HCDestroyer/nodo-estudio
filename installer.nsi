@@ -10,7 +10,7 @@ InstallDir "$LOCALAPPDATA\Programs\Nodo Estudio"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 SetCompressorDictSize 64
-BrandingText "Nodo Estudio ${VERSION}"
+BrandingText " "
 
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "Nodo Estudio"
@@ -20,17 +20,101 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "CompanyName" "Nodo"
 VIAddVersionKey "LegalCopyright" "GPL-3.0"
 
+; The colours of the program (ui/ui.css): a dark room.
+!define BACK "0B0C0F"
+!define PANEL "1F2228"
+!define INK "F3F4F6"
+!define SOFT "A9B0BB"
+!define MUI_BGCOLOR ${BACK}
+!define MUI_TEXTCOLOR ${INK}
+!define MUI_DIRECTORYPAGE_BGCOLOR ${PANEL}
+!define MUI_DIRECTORYPAGE_TEXTCOLOR ${INK}
+!define MUI_INSTFILESPAGE_COLORS "${INK} ${PANEL}"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_HEADERIMAGE_BITMAP "winres/cabecera.bmp"
+!define MUI_HEADERIMAGE_UNBITMAP "winres/cabecera.bmp"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "winres/lateral.bmp"
+!define MUI_CUSTOMFUNCTION_GUIINIT dark
+!define MUI_CUSTOMFUNCTION_UNGUIINIT un.dark
+
 !define MUI_ICON "winres/icon.ico"
 !define MUI_UNICON "winres/icon.ico"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\bin\64bit\nodo-estudio.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Abrir Nodo Estudio"
 
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW darkPage
 !insertmacro MUI_PAGE_DIRECTORY
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW darkPage
 !insertmacro MUI_PAGE_INSTFILES
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW darkFinish
 !insertmacro MUI_PAGE_FINISH
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW un.darkPage
 !insertmacro MUI_UNPAGE_CONFIRM
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW un.darkPage
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Spanish"
+
+; Paints a control: its words and what is behind them.
+!macro paint PARENT ID FORE
+  GetDlgItem $1 ${PARENT} ${ID}
+  IntCmp $1 0 +2
+  SetCtlColors $1 ${FORE} ${BACK}
+!macroend
+
+; Windows draws the buttons and the frames of its dark theme.
+!macro darkControl PARENT ID
+  GetDlgItem $1 ${PARENT} ${ID}
+  System::Call 'uxtheme::SetWindowTheme(p r1, w "DarkMode_Explorer", p 0)'
+!macroend
+
+!macro darkFunctions UN
+Function ${UN}dark
+  System::Call 'uxtheme::#135(i 2)'
+  System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 20, *i 1, i 4)'
+  System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 35, *i 0x0F0C0B, i 4)'
+  System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 34, *i 0x372F2B, i 4)'
+  SetCtlColors $HWNDPARENT ${INK} ${BACK}
+  !insertmacro darkControl $HWNDPARENT 1
+  !insertmacro darkControl $HWNDPARENT 2
+  !insertmacro darkControl $HWNDPARENT 3
+  GetDlgItem $1 $HWNDPARENT 1028 ; the empty words and the lines
+  ShowWindow $1 0
+  GetDlgItem $1 $HWNDPARENT 1256
+  ShowWindow $1 0
+  GetDlgItem $1 $HWNDPARENT 1035
+  ShowWindow $1 0
+  GetDlgItem $1 $HWNDPARENT 1036
+  ShowWindow $1 0
+FunctionEnd
+
+Function ${UN}darkPage
+  FindWindow $0 "#32770" "" $HWNDPARENT
+  SetCtlColors $0 ${INK} ${BACK}
+  !insertmacro paint $0 1000 ${INK}
+  !insertmacro paint $0 1006 ${INK}
+  GetDlgItem $1 $0 1020 ; the frame keeps its black words with a theme
+  System::Call 'uxtheme::SetWindowTheme(p r1, w " ", w " ")'
+  SetCtlColors $1 ${SOFT} ${BACK}
+  !insertmacro paint $0 1023 ${SOFT}
+  !insertmacro paint $0 1024 ${SOFT}
+  !insertmacro paint $0 1029 ${INK}
+  !insertmacro darkControl $0 1001
+  !insertmacro darkControl $0 1027
+  !insertmacro darkControl $0 1016
+  GetDlgItem $1 $0 1004 ; the bar, in lime
+  System::Call 'uxtheme::SetWindowTheme(p r1, w " ", w " ")'
+  SendMessage $1 0x0409 0 0x3DFFB8
+  SendMessage $1 0x2001 0 0x372F2B
+FunctionEnd
+!macroend
+!insertmacro darkFunctions ""
+!insertmacro darkFunctions "un."
+
+Function darkFinish
+  SetCtlColors $mui.FinishPage.Run ${INK} ${BACK}
+  System::Call 'uxtheme::SetWindowTheme(p $mui.FinishPage.Run, w " ", w " ")' ; its words take our colour
+FunctionEnd
 
 !define UNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\NodoEstudio"
 

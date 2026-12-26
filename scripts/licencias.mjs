@@ -17,6 +17,9 @@ const goroot = execFileSync("go", ["env", "GOROOT"], { encoding: "utf8" }).trim(
 add("Go", goroot);
 const missing = [...mods].filter(([n, d]) => !add(n, d)).map(([n]) => n);
 
+// What comes with the engine and has its own words. Chromium's own parts are listed in chrome://credits.
+out.push(`${"=".repeat(80)}\nChromium Embedded Framework\n${"=".repeat(80)}\n\n${readFileSync("licencias/cef.txt", "utf8").trim()}\n`);
+
 // The page: everything npm installs for it, not for building it.
 const lock = JSON.parse(readFileSync("package-lock.json", "utf8")).packages;
 for (const [path, p] of Object.entries(lock)) {

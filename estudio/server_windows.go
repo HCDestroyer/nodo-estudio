@@ -22,7 +22,8 @@ const cookieName = "nodo_estudio"
 
 // Desk is what the window does for the page: Windows' own dialogs and the monitors.
 type Desk interface {
-	PickFile(kind string) string // image, video or folder
+	PickFile(kind string) []string // image, video, logo, ads or folder
+	Quit()
 	Open(path string)
 	Place(monitors map[string]Spot)
 }
@@ -144,6 +145,10 @@ func (v *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		out, err := v.do(d)
 		answer(w, out, err)
 	default:
+		if name, ok := strings.CutPrefix(r.URL.Path, "/api/file/"); ok && r.Method == http.MethodGet && !v.phone {
+			v.s.serveGraphicFile(w, r, name)
+			return
+		}
 		if r.Method != http.MethodGet {
 			http.NotFound(w, r)
 			return
@@ -170,11 +175,11 @@ type deed struct {
 	On       bool            `json:"on"`
 	Kind     string          `json:"kind"`
 	IDs      []string        `json:"ids"`
+	Files    []string        `json:"files"`
 	Take     Take            `json:"take"`
 	Mic      Mic             `json:"mic"`
 	Output   Output          `json:"output"`
-	Caption  *bool           `json:"caption"`
-	Clock    *bool           `json:"clock"`
+	Graphic  Graphic         `json:"graphic"`
 	FadeMs   *int            `json:"fadeMs"`
 	Name     *string         `json:"name"`
 	Monitors map[string]Spot `json:"monitors"`
@@ -193,8 +198,10 @@ func (v *Server) do(d deed) (any, error) {
 		if v.phone {
 			d.Name = nil
 		}
-		s.Over(d.Caption, d.Clock, d.FadeMs, d.Name)
+		s.Over(d.FadeMs, d.Name)
 		return nil, nil
+	case "showGraphic":
+		return nil, s.ShowGraphic(d.ID, d.On)
 	}
 	if v.phone {
 		return nil, errUnknown
@@ -214,6 +221,20 @@ func (v *Server) do(d deed) (any, error) {
 		return nil, s.ChangeMic(d.Mic)
 	case "removeMic":
 		return nil, s.RemoveMic(d.ID)
+	case "media":
+		return s.AddMedia(d.Files)
+	case "closing":
+		s.AskClose(false)
+		if w := v.window(); d.On && w != nil {
+			w.Quit()
+		}
+		return nil, nil
+	case "addGraphic":
+		return s.AddGraphic(d.Graphic)
+	case "changeGraphic":
+		return nil, s.ChangeGraphic(d.Graphic)
+	case "removeGraphic":
+		return nil, s.RemoveGraphic(d.ID)
 	case "output":
 		return nil, s.SetOutput(d.Output)
 	case "check":
@@ -240,7 +261,7 @@ func (v *Server) do(d deed) (any, error) {
 		if w == nil {
 			return nil, errUnknown
 		}
-		return map[string]string{"path": w.PickFile(d.Kind)}, nil
+		return map[string][]string{"paths": w.PickFile(d.Kind)}, nil
 	case "openFolder":
 		if w := v.window(); w != nil {
 			w.Open(s.State().Folder)
@@ -305,13 +326,17 @@ func (v *Server) events(w http.ResponseWriter, r *http.Request) {
 // forPhone leaves out what only this computer should know: the address with its keys, files and devices.
 func (s State) forPhone() State {
 	s.Output = Output{Off: []string{}}
+	s.Closing = false
 	s.Folder, s.Networks, s.Review = "", []Network{}, Review{}
 	if s.Recording != nil {
 		s.Recording = &RecState{Since: s.Recording.Since}
 	}
 	for i := range s.Takes {
 		t := &s.Takes[i]
-		t.Key, t.File, t.Device, t.Port = "", "", "", 0
+		t.Key, t.File, t.Device, t.URL, t.Port = "", "", "", "", 0
+	}
+	for i, g := range s.Graphics {
+		s.Graphics[i] = Graphic{ID: g.ID, Name: g.Name, Kind: g.Kind, On: g.On, Items: []Item{}}
 	}
 	for i := range s.Mics {
 		s.Mics[i].Device = ""

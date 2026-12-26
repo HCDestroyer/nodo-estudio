@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button, Spinner } from "@heroui/react";
-import { AppWindow, Camera, Image, LayoutGrid, Monitor, RefreshCw, Smartphone } from "lucide-react";
-import { act, devices, type Devices, type State, type Take } from "./api";
+import { AppWindow, Camera, Globe, Image, LayoutGrid, Monitor, RefreshCw, Smartphone } from "lucide-react";
+import { act, devices, pick as choose, type Devices, type State, type Take } from "./api";
+import { Field } from "./Fields";
 import { PhoneGuide } from "./PhoneGuide";
 import { say } from "./words";
 
@@ -10,6 +11,7 @@ const KINDS = [
   { id: "phone", name: "Teléfono", icon: Smartphone },
   { id: "screen", name: "Pantalla o programa", icon: Monitor },
   { id: "file", name: "Imagen o video", icon: Image },
+  { id: "web", name: "Página web", icon: Globe },
   { id: "mix", name: "Varias en una", icon: LayoutGrid },
 ] as const;
 type Way = (typeof KINDS)[number]["id"];
@@ -50,7 +52,7 @@ export function AddTake({ s, onDone }: { s: State; onDone: () => void }) {
     </li>
   );
   const pick = async (kind: "image" | "video") => {
-    const { path } = await act<{ path: string }>("pick", { kind }).catch((e: unknown) => { say(e); return { path: "" }; });
+    const [path] = await choose(kind).catch((e: unknown) => { say(e); return [] as string[]; });
     if (path) await add({ kind, file: path, name: path.split(/[\\/]/).at(-1)?.replace(/\.\w+$/, "") ?? "Archivo", loop: kind === "video", sound: kind === "video" });
   };
   const body: Record<Way, () => ReactNode> = {
@@ -80,6 +82,7 @@ export function AddTake({ s, onDone }: { s: State; onDone: () => void }) {
         </div>
       </Block>
     ),
+    web: () => <Web s={s} busy={busy} onAdd={(t) => add(t)} />,
     mix: () => <Mix s={s} busy={busy} onAdd={(t) => add(t)} />,
   };
   return (
@@ -108,6 +111,21 @@ function Block({ title, help, again, children }: { title: string; help?: string;
       </div>
       {children}
     </section>
+  );
+}
+
+/** A page of the internet or of the network, as a take: a scoreboard, a map, a presentation. */
+function Web({ s, busy, onAdd }: { s: State; busy: boolean; onAdd: (t: Partial<Take>) => void }) {
+  const [url, setUrl] = useState("");
+  const [name, setName] = useState("");
+  const add = () => onAdd({ kind: "web", url, name: name.trim() || url.replace(/^\w+:\/\//, "").split("/")[0]?.slice(0, 40) || "Página web", sound: false });
+  if (s.noWeb) return <Block title="Una página web"><p>Falta el componente que abre páginas web. Instala Nodo Estudio otra vez.</p></Block>;
+  return (
+    <Block title="Una página web" help="Se abre dentro del estudio, del tamaño de la imagen. Sirve para un marcador, un mapa, una presentación o la pantalla de publicidad de otro programa.">
+      <Field label="Dirección" value={url} onChange={setUrl} placeholder="https://" testId="web-url" />
+      <Field label="Nombre" value={name} onChange={setName} placeholder="Marcador" />
+      <div><Button isDisabled={busy || !url.trim()} onPress={add} data-testid="add-web">Agregar</Button></div>
+    </Block>
   );
 }
 

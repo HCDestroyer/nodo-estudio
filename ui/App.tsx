@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Button, Spinner, Toast } from "@heroui/react";
 import { act, connect, useConnected, useStudio } from "./api";
 import { AddTake } from "./AddTake";
+import { Closing } from "./Closing";
+import { Library } from "./graphics/Library";
 import { Header, type View } from "./Header";
 import { Live } from "./Live";
 import { OutputView } from "./Output";
@@ -41,9 +43,11 @@ export function App() {
             </div>
           ) : null}
           {view === "live" ? <Live s={s} onView={setView} /> : null}
+          {view === "graphics" ? <Library s={s} /> : null}
           {view === "add" ? <AddTake s={s} onDone={() => setView("live")} /> : null}
           {view === "output" ? <OutputView s={s} /> : null}
           {view === "review" ? <Review s={s} onView={setView} /> : null}
+          <Closing s={s} />
         </>
       )}
       <Toast.Provider placement="bottom" />

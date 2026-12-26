@@ -5,7 +5,7 @@ import { act, type State } from "./api";
 import { Ask } from "./Dialog";
 import { clock, health, say } from "./words";
 
-export type View = "live" | "output" | "add" | "review";
+export type View = "live" | "graphics" | "output" | "add" | "review";
 
 /** Seconds since a moment, going on by themselves. */
 export function Since({ at }: { at: number }) {
@@ -48,6 +48,7 @@ export function Header({ s, view, onView }: { s: State; view: View; onView: (v: 
       <div className="flex min-w-0 items-center gap-2.5"><Mark /><h1 className="min-w-0 break-words text-base font-semibold">{s.name}</h1></div>
       <nav aria-label="Secciones" className="flex gap-1">
         {tab("live", "En vivo", view === "live" || view === "add")}
+        {tab("graphics", "Gráficos", view === "graphics")}
         {tab("output", "Salida", view === "output" || view === "review")}
       </nav>
       <div className="flex min-w-0 flex-1 basis-56 justify-end"><HealthLine s={s} /></div>

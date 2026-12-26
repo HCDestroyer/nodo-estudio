@@ -18,7 +18,16 @@ import (
 	"testing"
 	"testing/fstest"
 	"time"
+
+	"golang.org/x/sys/windows"
+
+	"nodo/estudio/web"
 )
+
+// TestMain ends as the program does: an engine left open on purpose fails while Windows takes it out.
+func TestMain(m *testing.M) {
+	_ = windows.TerminateProcess(windows.CurrentProcess(), uint32(m.Run()))
+}
 
 // These need the engine and must run from its folder: see scripts/probar.sh.
 func engine(t *testing.T, set Settings) *Studio {
@@ -31,9 +40,11 @@ func engine(t *testing.T, set Settings) *Studio {
 	if err := save(filepath.Join(dir, "estudio.json"), set); err != nil {
 		t.Fatal(err)
 	}
+	data := filepath.Join(os.Getenv("NODO_OUT"), "motor-"+t.Name()) // the browser lets go of its files a little after it ends
+	_ = os.RemoveAll(data)
 	log, _ := os.Create(filepath.Join(os.Getenv("NODO_OUT"), t.Name()+".log"))
 	t.Cleanup(func() { log.Close() })
-	s, err := Open(Options{Root: root, Data: filepath.Join(dir, "motor"), Settings: filepath.Join(dir, "estudio.json"), Phones: "127.0.0.1", Log: func(l string) { log.WriteString(l + "\n") }})
+	s, err := Open(Options{Root: root, Data: data, Settings: filepath.Join(dir, "estudio.json"), Phones: "127.0.0.1", UI: web.UI(), Log: func(l string) { log.WriteString(l + "\n") }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,8 +99,9 @@ func TestTakesSoundAndRecording(t *testing.T) {
 		t.Fatal(err)
 	}
 	until(t, "pictures", 5*time.Second, func() bool { h := s.State().Has; return h[a.ID] && h[b.ID] })
-	yes := true
-	s.Over(&yes, &yes, nil, nil)
+	if err := s.ShowGraphic("clock", true); err != nil && !s.noWeb {
+		t.Fatal(err)
+	}
 	if err := s.StartRecording(); err != nil {
 		t.Fatal(err)
 	}

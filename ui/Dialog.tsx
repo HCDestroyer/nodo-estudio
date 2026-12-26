@@ -11,7 +11,7 @@ export function Dialog({ open, onClose, title, children, footer }: { open: boole
       <Modal.Backdrop>
         <Modal.Container size="md" scroll="inside">
           <Modal.Dialog>
-            <Modal.CloseTrigger aria-label="Cerrar" />
+            <Modal.CloseTrigger aria-label="Descartar" />
             <Modal.Header><Modal.Heading>{title}</Modal.Heading></Modal.Header>
             <Modal.Body>{children}</Modal.Body>
             <Modal.Footer>{footer}</Modal.Footer>

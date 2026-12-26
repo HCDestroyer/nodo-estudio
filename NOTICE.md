@@ -5,6 +5,8 @@ Nodo Estudio es un proyecto independiente. No está afiliado a los proyectos que
 | Proyecto | Licencia | Relación |
 |---|---|---|
 | [OBS Studio](https://github.com/obsproject/obs-studio) 32.2.2 | GPL‑2.0 o posterior | Motor de video (`libobs`), sus complementos y las bibliotecas que trae, sin cambios |
+| [Chromium Embedded Framework](https://github.com/chromiumembedded/cef) y Chromium, con el complemento [obs-browser](https://github.com/obsproject/obs-browser) | BSD‑3‑Clause; GPL‑2.0 o posterior | Dibuja las páginas web y los gráficos; sin cambios, como lo reparte OBS Studio |
+| [Qt 6](https://www.qt.io) (Core, Gui, Widgets) | LGPL‑3.0 | Lo necesita ese complemento; bibliotecas sueltas, sin cambios |
 | [gosrt](https://github.com/datarhei/gosrt) | MIT | Envío por SRT |
 | [go-webview2](https://github.com/jchv/go-webview2) | MIT | La ventana |
 | [React](https://react.dev), [HeroUI](https://heroui.com), [Lucide](https://lucide.dev), [qrcode](https://github.com/soldair/node-qrcode) | MIT, Apache‑2.0, ISC, MIT | La interfaz |

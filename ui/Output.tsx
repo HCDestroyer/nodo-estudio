@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Button, Label, Slider, ToggleButton, ToggleButtonGroup } from "@heroui/react";
 import { Cable, FolderOpen, Network as NetworkIcon, Smartphone, Wifi } from "lucide-react";
-import { act, type Output, type State } from "./api";
+import { act, pick, type Output, type State } from "./api";
 import { Code, Field, Toggle } from "./Fields";
 import { mbit, num, say, wordsFor } from "./words";
 
@@ -81,7 +81,7 @@ export function OutputView({ s }: { s: State }) {
             <div className="flex flex-col gap-1 text-sm"><span className="text-[var(--muted)]">Carpeta, con {num(s.freeGB, 0)} GB libres</span><span className="break-all">{s.folder}</span></div>
             <div className="flex flex-wrap gap-3">
               <Button variant="secondary" onPress={() => act("openFolder").catch(say)}><FolderOpen size={18} aria-hidden />Abrir</Button>
-              <Button variant="secondary" isDisabled={Boolean(s.recording)} onPress={() => act<{ path: string }>("pick", { kind: "folder" }).then(({ path }) => { if (path) void set({ folder: path }); }, say)}>Cambiar carpeta</Button>
+              <Button variant="secondary" isDisabled={Boolean(s.recording)} onPress={() => pick("folder").then(([path]) => { if (path) void set({ folder: path }); }, say)}>Cambiar carpeta</Button>
             </div>
           </Card>
           <RemoteCard />

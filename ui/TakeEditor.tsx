@@ -14,7 +14,7 @@ export function TakeEditor({ s, take, onClose }: { s: State; take: Take; onClose
   const set = (c: Partial<Take>) => setT((x) => ({ ...x, ...c }));
   const users = s.takes.filter((x) => x.kind === "mix" && x.parts?.includes(take.id));
   const air = s.program === take.id || users.some((u) => u.id === s.program);
-  const hasSound = ["camera", "phone", "video", "window"].includes(take.kind);
+  const hasSound = ["camera", "phone", "video", "window", "web"].includes(take.kind);
   const at = s.takes.findIndex((x) => x.id === take.id);
   const move = (by: number) => {
     const ids = s.takes.map((x) => x.id);
@@ -34,8 +34,8 @@ export function TakeEditor({ s, take, onClose }: { s: State; take: Take; onClose
       )}>
         <div className="flex flex-col gap-5">
           <Field label="Nombre de la toma" value={t.name} onChange={(name) => set({ name })} testId="take-name" />
-          <Field label="Rótulo: nombre" value={t.title ?? ""} onChange={(title) => set({ title })} placeholder="Lucía Marroquín" help="Sale sobre la imagen cuando esta toma está al aire." testId="take-title" />
-          <Field label="Rótulo: segunda línea" value={t.subtitle ?? ""} onChange={(subtitle) => set({ subtitle })} placeholder="Conductora" />
+          <Field label="Nombre en pantalla" value={t.title ?? ""} onChange={(title) => set({ title })} placeholder="Lucía Marroquín" help="Sale con «Nombre de la toma» cuando está al aire. El estilo se elige en Gráficos." testId="take-title" />
+          <Field label="Segunda línea" value={t.subtitle ?? ""} onChange={(subtitle) => set({ subtitle })} placeholder="Conductora" />
           {hasSound ? <Toggle label="Usar su sonido" help="Se oye solo mientras la toma está al aire." on={t.sound} onChange={(sound) => set({ sound })} testId="take-sound" /> : null}
           <div className="flex flex-wrap items-center gap-3">
             <span className="min-w-0 flex-1 basis-40 text-[15px] font-medium">Lugar: {at + 1} de {s.takes.length}</span>

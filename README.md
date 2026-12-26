@@ -3,13 +3,15 @@
 Programa libre para producir en vivo desde la computadora: cámaras, capturadoras, mezcladores, sonido y teléfonos como
 cámaras, con vista previa y programa.
 
-> **Estado:** la versión 0.1.0 funciona en Windows 10 y 11 de 64 bits, todavía sin publicar.
+> **Estado:** la versión 0.2.0 funciona en Windows 10 y 11 de 64 bits, todavía sin publicar.
 
 ## Qué hace
 
-- **Todo es una toma.** Una cámara, una capturadora, un teléfono, la pantalla, un video, una imagen o varias juntas. Un clic
+- **Todo es una toma.** Una cámara, una capturadora, un teléfono, la pantalla, un video, una imagen, una página web o varias juntas. Un clic
   la prepara en la previa y «Fundir» o «Cortar» la pasa al aire. Doble clic la pasa directo.
-- **Rótulo y reloj** encima de la imagen; el rótulo sigue a la toma que está al aire.
+- **Gráficos encima de la imagen**, con su biblioteca: tercios inferiores en diez estilos, logo, publicidad (imágenes y
+  videos con su orden, tiempo y transición), texto que corre, reloj y páginas web con fondo transparente. Cada uno se
+  arrastra a donde haga falta y se enciende con un botón. El nombre de la toma al aire puede salir solo.
 - **Sonido** de consolas, micrófonos, tomas y de la propia computadora, con medidor, volumen, silencio y retraso por canal.
 - **Teléfonos como cámaras** con un código QR, y **mando desde el teléfono** para cambiar de toma.
 - **Revisión antes de salir:** tomas, sonido, destino, conexiones, tarjeta de video y disco.
@@ -35,7 +37,7 @@ varias conexiones, seguir al aire si la computadora se apaga y repartir la seña
 Hacen falta Go, Node, Docker (para el instalador) y una copia de OBS Studio 32.2.2 para Windows, descomprimida.
 
 ```bash
-OBS=/ruta/a/obs bash build.sh 0.1.0
+OBS=/ruta/a/obs bash build.sh 0.2.0
 ```
 
 Deja el programa en `build/Nodo Estudio` y el instalador al lado. Se instala para la persona que lo usa, sin permisos de

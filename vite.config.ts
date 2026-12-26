@@ -13,6 +13,8 @@ export default defineConfig({
     sourcemap: false,
     outDir: fileURLToPath(new URL("./web/dist", import.meta.url)),
     emptyOutDir: true,
+    // The page of the window and the phone, and the one the engine draws over the picture.
+    rollupOptions: { input: ["index.html", "capa.html"].map((f) => fileURLToPath(new URL(`./ui/${f}`, import.meta.url))) },
     chunkSizeWarningLimit: 1200, // a local program: no network between it and its window
   },
 });

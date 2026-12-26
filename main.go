@@ -68,7 +68,7 @@ func open(dir string) (*estudio.Studio, error) {
 	if err != nil {
 		return nil, err
 	}
-	return estudio.Open(estudio.Options{Root: r, Data: filepath.Join(dir, "motor"), Settings: filepath.Join(dir, "estudio.json"), Version: version, Log: func(s string) { log.Print(s) }})
+	return estudio.Open(estudio.Options{Root: r, Data: filepath.Join(dir, "motor"), Settings: filepath.Join(dir, "estudio.json"), Version: version, UI: web.UI(), Log: func(s string) { log.Print(s) }})
 }
 
 // secret is what a log must not keep: people send it when something fails.
@@ -109,6 +109,7 @@ func serve(args []string) {
 		fmt.Fprintln(os.Stderr, "nodo-estudio:", err)
 		os.Exit(1)
 	}
+	defer s.End()
 	defer s.Close()
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()

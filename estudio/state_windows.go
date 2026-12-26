@@ -29,6 +29,8 @@ type State struct {
 	SaveError bool            `json:"saveError"`
 	Version   string          `json:"version"`
 	Restart   bool            `json:"restart"` // another size of picture waits for the next start
+	Closing   bool            `json:"closing"` // someone pressed the X while on air
+	NoWeb     bool            `json:"noWeb"`   // the part that draws web pages and graphics is missing
 	Native    bool            `json:"native"`  // the window draws the monitors
 }
 
@@ -71,7 +73,8 @@ func (s *Studio) State() State {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st := State{Settings: s.set, Has: map[string]bool{}, Review: s.review, Encoder: "card", Folder: s.folder(), Notice: s.notice, SaveError: s.saveErr != nil, Networks: []Network{}}
-	st.Version = s.opt.Version
+	st.Version, st.Closing, st.NoWeb = s.opt.Version, s.closing, s.noWeb
+	st.Graphics = slices.Clone(s.set.Graphics)
 	st.Restart = s.set.Output.Height != s.video.Height || s.set.Output.FPS != s.video.FPS
 	st.Takes, st.Mics = slices.Clone(s.set.Takes), slices.Clone(s.set.Mics)
 	if st.Mics == nil {

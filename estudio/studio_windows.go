@@ -2,12 +2,15 @@ package estudio
 
 import (
 	"image"
+	"io/fs"
 	"log"
 	"math"
 	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"golang.org/x/sys/windows"
 
 	"nodo/estudio/motor"
 	"nodo/estudio/uplink"
@@ -20,6 +23,7 @@ type Options struct {
 	Settings string // the file with ours
 	Phones   string // the address phones dial; empty is every network of this computer
 	Version  string // of this program, for the page
+	UI       fs.FS  // the page, which also draws the graphics
 	Log      func(string)
 }
 
@@ -51,8 +55,12 @@ type Studio struct {
 	open     map[string]*one
 	mics     map[string]*channel
 	fade     motor.Transition
-	caption  overlay
-	clock    overlay
+	layer    layer
+	closing  bool
+	stuck    bool                 // the engine could not be closed
+	noWeb    bool                 // the part that draws web pages did not start: no graphics
+	shown    map[string]time.Time // when each graphic was turned on
+	aired    time.Time            // when the take on air got there
 	air      *air
 	rec      *recording
 	leaving  sync.WaitGroup // outputs that are being closed
@@ -74,11 +82,11 @@ type Studio struct {
 
 // Channels of the program: the picture, what goes over it, and then the microphones.
 const (
-	chProgram = 0
-	chCaption = 1
-	chClock   = 2
-	chMics    = 8
-	maxMics   = 16
+	chProgram  = 0
+	chWebs     = 1
+	chGraphics = 2
+	chMics     = 8
+	maxMics    = 16
 )
 
 // Open starts the engine and opens every take.
@@ -92,7 +100,7 @@ func Open(opt Options) (*Studio, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Studio{opt: opt, e: e, video: motor.Video{Width: h * 16 / 9, Height: h, FPS: set.Output.FPS}, set: set, open: map[string]*one{}, mics: map[string]*channel{}, monitors: map[string]*motor.Monitor{}, stop: make(chan struct{})}
+	s := &Studio{opt: opt, e: e, video: motor.Video{Width: h * 16 / 9, Height: h, FPS: set.Output.FPS}, set: set, open: map[string]*one{}, mics: map[string]*channel{}, monitors: map[string]*motor.Monitor{}, shown: map[string]time.Time{}, stop: make(chan struct{})}
 	s.encoder = pickEncoder(e.Encoders())
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -112,10 +120,10 @@ func Open(opt Options) (*Studio, error) {
 		if o := s.open[s.set.Program]; o != nil {
 			s.fade.Cut(o.scene.Source())
 		}
-		s.drawOverlays()
 		s.cells()
 		e.Sheet(6, func(m *image.RGBA) { s.sheet.Store(m) })
 	})
+	s.openLayer()
 	s.useNetworks(networks(set.Output.Off))
 	s.ended.Add(2)
 	go s.watch()
@@ -139,6 +147,7 @@ func (s *Studio) Close() {
 	case <-left:
 	case <-time.After(5 * time.Second):
 		log.Print("closing with a server that does not answer")
+		s.stuck = true
 		return
 	}
 	s.mu.Lock()
@@ -157,8 +166,7 @@ func (s *Studio) Close() {
 			motor.SetChannel(ch, 0)
 		}
 		s.fade.Release()
-		s.caption.close()
-		s.clock.close()
+		s.closeLayer()
 		for id := range s.open {
 			if s.set.take(id).Kind == KindMix {
 				s.closeTake(id)
@@ -172,6 +180,14 @@ func (s *Studio) Close() {
 		}
 	})
 	s.e.Close()
+}
+
+// End finishes the program after Close. With the engine still open, its parts would fail while Windows takes them out one by
+// one: it ends at once, with everything already saved.
+func (s *Studio) End() {
+	if s.stuck {
+		_ = windows.TerminateProcess(windows.CurrentProcess(), 0)
+	}
 }
 
 // keep saves the settings. s.mu is held.
@@ -229,35 +245,34 @@ func (s *Studio) goTo(id string, cut bool) error {
 	if s.set.Preview == id {
 		s.set.Preview = s.set.Program
 	}
-	s.set.Program = id
+	s.set.Program, s.aired = id, time.Now()
 	s.e.Do(func() {
 		if cut || !s.fade.Fade(o.scene.Source(), s.set.FadeMs) {
 			s.fade.Cut(o.scene.Source())
 		}
-		s.drawOverlays()
 	})
 	s.show()
 	s.keep()
 	return nil
 }
 
-// Over turns on and off what goes over the picture, and sets the crossfade's length.
-func (s *Studio) Over(caption, clock *bool, fadeMs *int, name *string) {
+// AskClose tells the page to ask whether to close, or that it was answered.
+func (s *Studio) AskClose(on bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if caption != nil {
-		s.set.Caption = *caption
-	}
-	if clock != nil {
-		s.set.Clock = *clock
-	}
+	s.closing = on
+}
+
+// Over sets the crossfade's length and the name of the program.
+func (s *Studio) Over(fadeMs *int, name *string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if fadeMs != nil {
 		s.set.FadeMs = min(max(*fadeMs, 100), 3000)
 	}
 	if name != nil && *name != "" && len(*name) <= 80 {
 		s.set.Name = *name
 	}
-	s.e.Do(s.drawOverlays)
 	s.keep()
 }
 
@@ -320,7 +335,7 @@ func (s *Studio) show() {
 	}
 }
 
-// watch looks after the studio: the air and the recording four times a second; the clock, the cameras that go away and the
+// watch looks after the studio: the air and the recording four times a second; the graphics, the cameras that go away and the
 // connections, once.
 func (s *Studio) watch() {
 	defer s.ended.Done()
@@ -343,10 +358,10 @@ func (s *Studio) watch() {
 		s.mu.Lock()
 		if i%4 == 0 {
 			s.e.Do(func() {
-				s.tellTime(now)
 				s.look(now)
 			})
 			s.rescue(now)
+			s.tendGraphics(now)
 		}
 		if nets != nil {
 			s.useNetworks(nets)

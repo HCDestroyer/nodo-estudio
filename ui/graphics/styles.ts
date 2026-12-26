@@ -1,0 +1,52 @@
+import type { Graphic, GraphicKind, Motion } from "./Graphic";
+
+/** The looks of the library. Each one is a class of graphics.css. */
+export const STYLES: Partial<Record<GraphicKind, { id: string; name: string }[]>> = {
+  lower: [
+    { id: "barra", name: "Barra" }, { id: "bloque", name: "Bloque" }, { id: "limpio", name: "Limpio" }, { id: "pildora", name: "Píldora" }, { id: "noticia", name: "Noticia" },
+    { id: "marco", name: "Marco" }, { id: "doble", name: "Doble" }, { id: "tarjeta", name: "Tarjeta" }, { id: "corte", name: "Corte" }, { id: "centro", name: "Centro" },
+  ],
+  ticker: [{ id: "franja", name: "Franja" }, { id: "linea", name: "Línea" }],
+  clock: [{ id: "caja", name: "Caja" }, { id: "color", name: "Color" }, { id: "libre", name: "Libre" }],
+};
+
+export const KINDS: { id: GraphicKind; name: string; about: string }[] = [
+  { id: "lower", name: "Tercio inferior", about: "Un nombre y quién es" },
+  { id: "logo", name: "Logo", about: "Una imagen fija" },
+  { id: "ads", name: "Publicidad", about: "Imágenes y videos, uno tras otro" },
+  { id: "ticker", name: "Texto que corre", about: "Avisos de lado a lado" },
+  { id: "clock", name: "Reloj", about: "La hora" },
+  { id: "web", name: "Página web", about: "Un marcador o avisos con fondo transparente" },
+];
+export const kindName = (k: GraphicKind) => KINDS.find((x) => x.id === k)?.name ?? "";
+
+export const MOTIONS: { id: Motion; name: string }[] = [
+  { id: "fade", name: "Fundido" }, { id: "slide-left", name: "De lado" }, { id: "slide-up", name: "Desde abajo" }, { id: "zoom", name: "Acercar" }, { id: "none", name: "Sin efecto" },
+];
+export const FONTS = [{ id: "modern", name: "Moderna" }, { id: "narrow", name: "Estrecha" }, { id: "serif", name: "Clásica" }];
+export const COLORS = ["#b8ff3d", "#ffffff", "#ffc53d", "#ff7a1a", "#e5383b", "#e0457b", "#7a5cff", "#1f6feb", "#12b5a6", "#0b0c0f"];
+
+const BASE: Graphic = { id: "", name: "", kind: "lower", on: false, style: "", title: "", subtitle: "", follow: false, color: "#b8ff3d", light: false, font: "modern", x: 5, y: 90, size: 100, motion: "slide-left", seconds: 0, everyMin: 0, items: [], url: "" };
+
+/** A new one, placed where its kind usually goes. */
+export function fresh(kind: GraphicKind, style = STYLES[kind]?.[0]?.id ?? ""): Graphic {
+  const g = { ...BASE, kind, style, name: kindName(kind) };
+  switch (kind) {
+    case "lower": return { ...g, name: "", x: style === "centro" ? 50 : 5 };
+    case "logo": return { ...g, x: 4, y: 6, size: 14, motion: "fade" };
+    case "ads": return { ...g, x: 96, y: 88, size: 34, motion: "fade" };
+    case "ticker": return { ...g, x: 50, y: 100, motion: "slide-up" };
+    case "clock": return { ...g, x: 96, y: 6, motion: "fade" };
+    default: return { ...g, x: 50, y: 50, size: 100, motion: "none" };
+  }
+}
+
+/** Two lower thirds that want the same place: only one is seen (as in estudio/graphics.go). */
+export const covers = (a: Graphic, b: Graphic) => a.id !== b.id && a.kind === "lower" && b.kind === "lower" && Math.abs(a.x - b.x) < 15 && Math.abs(a.y - b.y) < 15;
+
+/** With words to be seen in the library when it has none. */
+export function sample(g: Graphic): Graphic {
+  if (g.kind === "lower") return { ...g, title: g.title || "Lucía Marroquín", subtitle: g.subtitle || (g.title ? "" : "Conductora") };
+  if (g.kind === "ticker") return { ...g, title: g.title || "Escribe aquí tus avisos" };
+  return g;
+}

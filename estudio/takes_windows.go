@@ -50,6 +50,8 @@ func (s *Studio) input(t Take) (string, motor.Settings) {
 		return "window_capture", motor.Settings{"window": t.Device, "method": 0, "cursor": true, "client_area": true}
 	case KindImage:
 		return "image_source", motor.Settings{"file": filepath.ToSlash(t.File)}
+	case KindWeb:
+		return webPage(t.URL, s.size(), "")
 	case KindPhone:
 		host := s.opt.Phones
 		if host == "" {
@@ -59,6 +61,12 @@ func (s *Studio) input(t Take) (string, motor.Settings) {
 		return "ffmpeg_source", motor.Settings{"is_local_file": false, "input": in, "input_format": "mpegts", "hw_decode": true, "reconnect_delay_sec": 1, "restart_on_activate": false, "clear_on_media_end": true, "buffering_mb": 1}
 	}
 	return "ffmpeg_source", motor.Settings{"is_local_file": true, "local_file": filepath.ToSlash(t.File), "looping": t.Loop, "hw_decode": true, "restart_on_activate": !t.Loop, "clear_on_media_end": false}
+}
+
+// webPage opens a page of the size of the picture. Its sound goes to the program, as that of any other take.
+func webPage(url string, v motor.Video, css string) (string, motor.Settings) {
+	return "browser_source", motor.Settings{"url": url, "width": v.Width, "height": v.Height, "fps_custom": true, "fps": v.FPS, "reroute_audio": true, "css": css,
+		"shutdown": false, "restart_when_active": false, "webpage_control_level": 0}
 }
 
 const phoneLatency = 300 // ms
@@ -131,6 +139,9 @@ func (s *Studio) AddTake(t Take) (Take, error) {
 	if err := s.set.check(&t); err != nil {
 		return t, err
 	}
+	if t.Kind == KindWeb && s.noWeb {
+		return t, ErrOpen
+	}
 	if t.Kind == KindPhone {
 		t.Port, t.Key, t.Sound = s.freePort(), random(16), true
 	}
@@ -194,7 +205,6 @@ func (s *Studio) ChangeTake(n Take) error {
 				o.meter = nil
 			}
 		}
-		s.drawOverlays()
 	})
 	s.show()
 	s.keep()

@@ -4,8 +4,11 @@ import (
 	"context"
 	"log"
 	"net"
+	"net/http"
+	"os"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"time"
 	"unsafe"
 
@@ -24,6 +27,12 @@ var (
 	procSetForeground    = user32.NewProc("SetForegroundWindow")
 	procSetWindowLongPtr = user32.NewProc("SetWindowLongPtrW")
 	procCallWindowProc   = user32.NewProc("CallWindowProcW")
+	procSetHook          = user32.NewProc("SetWindowsHookExW")
+	procNextHook         = user32.NewProc("CallNextHookEx")
+	procUnhook           = user32.NewProc("UnhookWindowsHookEx")
+	procGetClassName     = user32.NewProc("GetClassNameW")
+	procSetClassLong     = user32.NewProc("SetClassLongPtrW")
+	procSolidBrush       = windows.NewLazySystemDLL("gdi32.dll").NewProc("CreateSolidBrush")
 	procShellExecute     = windows.NewLazySystemDLL("shell32.dll").NewProc("ShellExecuteW")
 	procSetExecState     = windows.NewLazySystemDLL("kernel32.dll").NewProc("SetThreadExecutionState")
 	procDwmSetAttribute  = windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
@@ -32,15 +41,19 @@ var (
 const (
 	windowTitle = "Nodo Estudio"
 
-	mbIconError    = 0x10
 	mbIconInfo     = 0x40
 	mbAskYesNo     = 0x04 | 0x30 | 0x100 // yes and no, a warning, «no» first
 	idYes          = 6
 	swRestore      = 9
 	swMaximize     = 3
+	swShow         = 5
 	wmClose        = 0x0010
 	gwlpWndProc    = ^uintptr(3) // -4
 	dwmDarkTitle   = 20
+	dwmBorder      = 34
+	dwmCaption     = 35
+	dwmText        = 36
+	backColor      = 0x0f0c0b // of the page (ui/ui.css), as 0x00BBGGRR
 	esContinuous   = 0x80000000
 	esSystemAwake  = 0x00000001
 	esDisplayAwake = 0x00000002
@@ -64,27 +77,15 @@ func window() {
 	if err := windows.SetPriorityClass(windows.CurrentProcess(), windows.ABOVE_NORMAL_PRIORITY_CLASS); err != nil {
 		log.Printf("priority: %v", err)
 	}
-	s, err := open(dir)
-	if err != nil {
-		log.Printf("start: %v", err)
-		messageBox(0, "Nodo Estudio no pudo abrir el motor de video.\n\nActualiza el controlador de la tarjeta de video y reinicia la computadora. Si sigue igual, instala Nodo Estudio otra vez.\n\nDetalle: "+err.Error(), mbIconError)
-		return
-	}
-	defer s.Close()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		messageBox(0, "Nodo Estudio no encontró un puerto libre en este equipo: "+err.Error(), mbIconError)
-		return
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go keepAwake(ctx, s.Live)
-
+	goDark()
+	_ = os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "FF0B0C0F") // no white flash
+	painted := paintFirst()
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		DataPath:      filepath.Join(dir, "WebView2"),
 		AutoFocus:     true,
 		WindowOptions: webview2.WindowOptions{Title: windowTitle, Width: 1440, Height: 960, IconId: 1, Center: true},
 	})
+	painted()
 	if w == nil {
 		noWebView()
 		return
@@ -92,58 +93,170 @@ func window() {
 	defer w.Destroy()
 	w.SetSize(960, 640, webview2.HintMin)
 	h := uintptr(w.Window())
-	dark := int32(1)
-	procDwmSetAttribute.Call(h, dwmDarkTitle, uintptr(unsafe.Pointer(&dark)), 4)
-	askToClose(h, s.Live)
+	paintTitle(h)
+	w.SetHtml(notePage("Abriendo el estudio", "", "", true))
 	procShowWindow.Call(h, swMaximize)
-	d := newDesk(w, h, s)
-	v := estudio.NewServer(s, web.UI(), d)
-	defer v.Close()
-	srv := newServer(v)
-	go func() { _ = srv.Serve(ln) }()
-	defer srv.Close()
-	page := v.Enter(ln.Addr().String())
-	w.Navigate(page)
-	go func() { // the page is another program of Windows and may die; the air does not depend on it
-		began := time.Now()
-		for gone, tried := -30, false; ctx.Err() == nil; time.Sleep(time.Second) { // the first time ever takes longer
-			if gone++; v.Watched() {
-				if gone < 0 {
-					log.Printf("page ready in %.1f s", time.Since(began).Seconds())
-				}
-				gone, tried = 0, false
-			}
-			if gone < 8 {
-				continue
-			}
-			if gone = 0; !tried {
-				log.Print("the page went away: opening it again")
-				w.Dispatch(func() { w.Navigate(page) })
-				tried = true
-				continue
-			}
-			log.Print("the window lost its page: opening it in the browser")
-			v.Loose()
-			shell(page)
-			return
-		}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	r := &running{}
+	done := make(chan struct{})
+	go func() { // the window is there from the first moment; the engine takes a few seconds
+		defer close(done)
+		r.start(ctx, w, h, dir)
 	}()
+	r.askToClose(h)
 	w.Run()
 	cancel()
-	d.close()
+	procShowWindow.Call(h, 0)
+	<-done
+	r.close()
 }
 
-// askToClose asks before a click on the X cuts a stream.
-func askToClose(h uintptr, live func() bool) {
+// running is the studio once the engine is open.
+type running struct {
+	mu  sync.Mutex
+	s   *estudio.Studio
+	d   *desk
+	v   *estudio.Server
+	srv *http.Server
+}
+
+func (r *running) start(ctx context.Context, w webview2.WebView, h uintptr, dir string) {
+	fail := func(text string, err error) {
+		log.Printf("start: %v", err)
+		w.Dispatch(func() { w.SetHtml(notePage("Nodo Estudio no pudo empezar", text, err.Error(), false)) })
+	}
+	s, err := open(dir)
+	if err != nil {
+		fail("Actualiza el controlador de la tarjeta de video y reinicia la computadora. Si sigue igual, instala Nodo Estudio otra vez.", err)
+		return
+	}
+	r.mu.Lock()
+	r.s = s
+	r.mu.Unlock()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		fail("No hay un puerto libre en esta computadora.", err)
+		return
+	}
+	made := make(chan *desk, 1)
+	w.Dispatch(func() { made <- newDesk(w, h, s) })
+	var d *desk
+	select {
+	case d = <-made:
+	case <-ctx.Done(): // closed while it was opening
+		ln.Close()
+		return
+	}
+	v := estudio.NewServer(s, web.UI(), d)
+	srv := newServer(v)
+	r.mu.Lock()
+	r.d, r.v, r.srv = d, v, srv
+	r.mu.Unlock()
+	go func() { _ = srv.Serve(ln) }()
+	go keepAwake(ctx, s.Live)
+	page := v.Enter(ln.Addr().String())
+	w.Dispatch(func() { w.Navigate(page) })
+	go watchPage(ctx, w, v, page)
+}
+
+func (r *running) close() {
+	if r.d != nil {
+		r.d.close()
+	}
+	if r.srv != nil {
+		r.srv.Close()
+		r.v.Close()
+	}
+	if r.s != nil {
+		r.s.Close()
+		r.s.End()
+	}
+}
+
+// watchPage opens the page again when it goes away: it is another program of Windows and may die; the air does not depend
+// on it.
+func watchPage(ctx context.Context, w webview2.WebView, v *estudio.Server, page string) {
+	began := time.Now()
+	for gone, tried := -30, false; ctx.Err() == nil; time.Sleep(time.Second) { // the first time ever takes longer
+		if gone++; v.Watched() {
+			if gone < 0 {
+				log.Printf("page ready in %.1f s", time.Since(began).Seconds())
+			}
+			gone, tried = 0, false
+		}
+		if gone < 8 {
+			continue
+		}
+		if gone = 0; !tried {
+			log.Print("the page went away: opening it again")
+			w.Dispatch(func() { w.Navigate(page) })
+			tried = true
+			continue
+		}
+		log.Print("the window lost its page: opening it in the browser")
+		v.Loose()
+		shell(page)
+		return
+	}
+}
+
+// paintFirst gives the next window of this thread its colours before it is seen: it would be white until its page comes.
+func paintFirst() (stop func()) {
+	const wmCBT, createWnd, activate, classBrush = 5, 3, 5, ^uintptr(9) // WH_CBT, HCBT_CREATEWND, HCBT_ACTIVATE, GCLP_HBRBACKGROUND
+	var hook, ours uintptr
+	hook, _, _ = procSetHook.Call(wmCBT, windows.NewCallback(func(code, h, l uintptr) uintptr {
+		if code == activate && h == ours {
+			paintTitle(h) // too early for Windows before
+		}
+		if code == createWnd && ours == 0 {
+			class := make([]uint16, 16)
+			n, _, _ := procGetClassName.Call(h, uintptr(unsafe.Pointer(&class[0])), uintptr(len(class)))
+			if windows.UTF16ToString(class[:n]) == "webview" {
+				ours = h
+				brush, _, _ := procSolidBrush.Call(backColor)
+				procSetClassLong.Call(h, classBrush, brush)
+			}
+		}
+		r, _, _ := procNextHook.Call(hook, code, h, l)
+		return r
+	}), 0, uintptr(windows.GetCurrentThreadId()))
+	return func() { procUnhook.Call(hook) }
+}
+
+// paintTitle gives the title bar the colour of the page (Windows 11; before, just dark).
+func paintTitle(h uintptr) {
+	for attr, v := range map[uintptr]uint32{dwmDarkTitle: 1, dwmBorder: 0x372f2b, dwmCaption: backColor, dwmText: 0xf6f4f3} {
+		procDwmSetAttribute.Call(h, attr, uintptr(unsafe.Pointer(&v)), 4)
+	}
+}
+
+// askToClose asks before a click on the X cuts a stream: the page does it, or Windows if there is no page.
+func (r *running) askToClose(h uintptr) {
 	var old uintptr
 	old, _, _ = procSetWindowLongPtr.Call(h, gwlpWndProc, windows.NewCallback(func(h, msg, wp, lp uintptr) uintptr {
-		if msg == wmClose && live() &&
-			messageBox(h, "Estás al aire o grabando. Si cierras Nodo Estudio se corta.\n\n¿Cerrar de todos modos?", mbAskYesNo) != idYes {
+		if msg == wmClose && !r.mayClose(h) {
 			return 0
 		}
-		r, _, _ := procCallWindowProc.Call(old, h, msg, wp, lp)
-		return r
+		x, _, _ := procCallWindowProc.Call(old, h, msg, wp, lp)
+		return x
 	}))
+}
+
+func (r *running) mayClose(h uintptr) bool {
+	r.mu.Lock()
+	s, d, v := r.s, r.d, r.v
+	r.mu.Unlock()
+	if s == nil || !s.Live() || d != nil && d.sure.Load() {
+		return true
+	}
+	if v != nil && v.Watched() {
+		procShowWindow.Call(h, swShow)
+		procSetForeground.Call(h)
+		s.AskClose(true)
+		return false
+	}
+	return messageBox(h, "Estás al aire o grabando. Si cierras Nodo Estudio se corta.\n\n¿Cerrar de todos modos?", mbAskYesNo) == idYes
 }
 
 func messageBox(owner uintptr, text string, kind uintptr) uintptr {

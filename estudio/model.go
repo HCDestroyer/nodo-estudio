@@ -19,6 +19,7 @@ const (
 	KindWindow = "window"
 	KindImage  = "image"
 	KindVideo  = "video"
+	KindWeb    = "web"  // a web page
 	KindMix    = "mix"  // several takes in one picture
 	KindWait   = "wait" // the waiting screen
 )
@@ -36,12 +37,13 @@ type Take struct {
 	Kind   string   `json:"kind"`
 	Device string   `json:"device,omitempty"` // camera, screen or window
 	File   string   `json:"file,omitempty"`
+	URL    string   `json:"url,omitempty"`  // web page
 	Port   int      `json:"port,omitempty"` // phone
 	Key    string   `json:"key,omitempty"`  // phone
 	Layout string   `json:"layout,omitempty"`
 	Parts  []string `json:"parts,omitempty"`
 	Loop   bool     `json:"loop,omitempty"`
-	// Title and Subtitle are the caption shown while the take is on air.
+	// Title and Subtitle are what the lower third that follows the takes says while this one is on air.
 	Title    string `json:"title,omitempty"`
 	Subtitle string `json:"subtitle,omitempty"`
 	// Sound says that the take's own sound is used, only while it is on air.
@@ -76,21 +78,21 @@ type Output struct {
 
 // Settings is what is kept between runs.
 type Settings struct {
-	Name    string `json:"name"`
-	Takes   []Take `json:"takes"`
-	Mics    []Mic  `json:"mics"`
-	Preview string `json:"preview"`
-	Program string `json:"program"`
-	FadeMs  int    `json:"fadeMs"`
-	Caption bool   `json:"caption"`
-	Clock   bool   `json:"clock"`
-	Output  Output `json:"output"`
+	Name     string    `json:"name"`
+	Takes    []Take    `json:"takes"`
+	Mics     []Mic     `json:"mics"`
+	Preview  string    `json:"preview"`
+	Program  string    `json:"program"`
+	FadeMs   int       `json:"fadeMs"`
+	Graphics []Graphic `json:"graphics"`
+	Output   Output    `json:"output"`
 }
 
 var (
 	ErrNotFound = errors.New("not found")
 	ErrOnAir    = errors.New("on air")
 	ErrFull     = errors.New("full")
+	ErrFile     = errors.New("file")
 	ErrInvalid  = errors.New("invalid")
 	ErrOpen     = errors.New("cannot open")
 	ErrAddress  = errors.New("address")
@@ -99,7 +101,7 @@ var (
 )
 
 func defaults() Settings {
-	return Settings{Name: "Mi programa", FadeMs: 500, Preview: "wait", Program: "wait", Caption: true,
+	return Settings{Name: "Mi programa", FadeMs: 500, Preview: "wait", Program: "wait", Graphics: firstGraphics(),
 		Takes:  []Take{{ID: "wait", Name: "Espera", Kind: KindWait, Title: "", Volume: 100}},
 		Output: Output{Kbps: 6000, Height: 1080, FPS: 30, RecordOnAir: true, AutoQuality: true, EmergencyCut: true}}
 }
@@ -140,6 +142,14 @@ func (s *Settings) repair() {
 		s.Name = d.Name
 	}
 	s.Output.repair()
+	if s.Graphics == nil {
+		s.Graphics = []Graphic{}
+	}
+	for i := range s.Graphics {
+		if s.Graphics[i].Items == nil {
+			s.Graphics[i].Items = []Item{}
+		}
+	}
 }
 
 func (o *Output) repair() {
@@ -206,6 +216,11 @@ func (s *Settings) check(t *Take) error {
 		}
 		if st, err := os.Stat(t.File); err != nil || st.IsDir() {
 			return ErrNotFound
+		}
+	case KindWeb:
+		var err error
+		if t.URL, err = webAddress(t.URL); err != nil {
+			return err
 		}
 	case KindMix:
 		if len(t.Parts) != Layouts[t.Layout] || len(t.Parts) == 0 {

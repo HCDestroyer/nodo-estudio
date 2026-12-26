@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Label, Slider, Spinner, ToggleButton } from "@heroui/react";
+import { Button, Label, Slider, Spinner } from "@heroui/react";
 import { Trash2, Volume2, VolumeX } from "lucide-react";
 import { act, devices, onLevels, type Device, type Mic, type State, type Take } from "./api";
 import { Dialog } from "./Dialog";
+import { GraphicSwitches } from "./graphics/Switches";
 import { say } from "./words";
 
 const FLOOR = -60;
@@ -61,16 +62,13 @@ function Row({ c }: { c: Channel }) {
   );
 }
 
-export function Sound({ s }: { s: State }) {
+export function Sound({ s, onGraphics }: { s: State; onGraphics: () => void }) {
   const [choosing, setChoosing] = useState(false);
   const ofMic = (m: Mic): Channel => ({ ...m, set: (c) => void act("changeMic", { mic: { ...m, ...c } }).catch(say) });
   const program = s.takes.find((t) => t.id === s.program);
   const onAir = (t: Take) => t === program || Boolean(program?.parts?.includes(t.id));
   const ofTake = (t: Take): Channel => ({ id: t.id, name: t.name, note: onAir(t) ? undefined : "Se oye cuando pasa al aire", volume: t.volume, muted: t.muted, set: (c) => void act("changeTake", { take: { ...t, ...c } }).catch(say) });
   const channels = [...s.mics.map(ofMic), ...s.takes.filter((t) => t.sound).map(ofTake)];
-  const over = (key: "caption" | "clock", label: string) => (
-    <ToggleButton isSelected={s[key]} onChange={(on) => act("over", { [key]: on }).catch(say)} className={`min-h-11 px-3.5 ${s[key] ? "bg-[var(--foreground)] text-black" : ""}`}>{label}</ToggleButton>
-  );
   return (
     <section aria-labelledby="sound" className="flex min-w-0 flex-[1_1_20rem] flex-col gap-4 rounded-2xl bg-[var(--surface)] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -79,9 +77,9 @@ export function Sound({ s }: { s: State }) {
       </div>
       {channels.length ? <ul className="flex flex-col gap-4">{channels.map((c) => <Row key={c.id} c={c} />)}</ul> : <p className="text-sm text-[var(--muted)]">Aún no se oye nada. Elige un micrófono, una consola o el sonido de esta computadora.</p>}
       <div className="flex flex-col gap-2.5 border-t border-[var(--border)] pt-3.5">
-        <h2 className="text-base font-semibold">Encima de la imagen</h2>
-        <div className="flex flex-wrap gap-2">{over("caption", "Rótulo")}{over("clock", "Reloj")}</div>
-        {s.caption && !s.takes.some((t) => t.title) ? <p className="text-sm text-[var(--muted)]">Escribe el nombre en los ajustes de cada toma, y saldrá con ella.</p> : null}
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold">Encima de la imagen</h2><Button variant="secondary" onPress={onGraphics} data-testid="to-graphics">Gráficos</Button></div>
+        <GraphicSwitches s={s} />
+        {s.graphics.some((g) => g.on && g.follow) && !s.takes.some((t) => t.title) ? <p className="text-sm text-[var(--muted)]">Escribe el nombre en los ajustes de cada toma, y saldrá con ella.</p> : null}
       </div>
       <Equipment s={s} open={choosing} onClose={() => setChoosing(false)} />
     </section>
