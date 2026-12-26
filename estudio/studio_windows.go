@@ -125,13 +125,21 @@ func Open(opt Options) (*Studio, error) {
 // size of the picture. It is the one the engine started with: the settings may ask for another for the next start.
 func (s *Studio) size() motor.Video { return s.video }
 
-// Close ends the air, the recording and the engine.
+// Close ends the air, the recording and the engine. The program is to end next: an output that still waits for a server that
+// does not answer is left as it is, engine included.
 func (s *Studio) Close() {
 	close(s.stop)
 	s.ended.Wait()
 	s.StopAir()
 	s.StopRecording()
-	s.leaving.Wait()
+	left := make(chan struct{})
+	go func() { s.leaving.Wait(); close(left) }()
+	select {
+	case <-left:
+	case <-time.After(5 * time.Second):
+		log.Print("closing with a server that does not answer")
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.warm != nil {

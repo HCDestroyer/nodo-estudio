@@ -1,6 +1,12 @@
 package motor
 
-import "unsafe"
+import (
+	"sync"
+	"sync/atomic"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+)
 
 // Encoder compresses picture or sound.
 type Encoder uintptr
@@ -38,7 +44,41 @@ func (e Encoder) Release() {
 }
 
 // Output takes the encoded program somewhere: a server or a file.
-type Output struct{ h, service uintptr }
+type Output struct {
+	h, service uintptr
+	id         uintptr
+	trying     atomic.Bool
+}
+
+// outputs by number, for the signal the engine sends from its own threads when an attempt or a transmission ends.
+var outputs struct {
+	sync.Mutex
+	cb   uintptr
+	next uintptr
+	m    map[uintptr]*Output
+}
+
+// watch hears the end of the output.
+func (o *Output) watch() {
+	outputs.Lock()
+	defer outputs.Unlock()
+	if outputs.cb == 0 {
+		outputs.m = map[uintptr]*Output{}
+		outputs.cb = windows.NewCallback(func(id, _ uintptr) uintptr {
+			outputs.Lock()
+			o := outputs.m[id]
+			outputs.Unlock()
+			if o != nil {
+				o.trying.Store(false)
+			}
+			return 0
+		})
+	}
+	outputs.next++
+	o.id = outputs.next
+	outputs.m[o.id] = o
+	call("signal_handler_connect", call("obs_output_get_signal_handler", o.h), uintptr(unsafe.Pointer(str("stop"))), outputs.cb, o.id)
+}
 
 // NewOutput makes an output. server and key are only for those that go to a server.
 func NewOutput(kind, name string, set Settings, server, key string) *Output {
@@ -49,6 +89,7 @@ func NewOutput(kind, name string, set Settings, server, key string) *Output {
 		return nil
 	}
 	o := &Output{h: h}
+	o.watch()
 	if server != "" {
 		s := Settings{"server": server, "key": key}.data()
 		defer release(s)
@@ -58,12 +99,21 @@ func NewOutput(kind, name string, set Settings, server, key string) *Output {
 	return o
 }
 
-// Start begins with these encoders, which other outputs may share.
+// Start begins with these encoders, which other outputs may share. One that goes to a server only begins to call it: it must
+// not be started again while Trying.
 func (o *Output) Start(video, audio Encoder) bool {
 	call("obs_output_set_video_encoder", o.h, uintptr(video))
 	call("obs_output_set_audio_encoder", o.h, uintptr(audio), 0)
-	return yes("obs_output_start", o.h)
+	o.trying.Store(true)
+	ok := yes("obs_output_start", o.h)
+	if !ok {
+		o.trying.Store(false)
+	}
+	return ok
 }
+
+// Trying is true from a start until it ends, for whatever reason: also while the server has not answered.
+func (o *Output) Trying() bool { return o.trying.Load() }
 
 // SetReconnect makes the output try again when the server goes away.
 func (o *Output) SetReconnect(times, seconds int) {
@@ -81,6 +131,10 @@ func (o *Output) Error() string      { return text(call("obs_output_get_last_err
 
 // Release frees the output. Stop it first and wait until it is not active.
 func (o *Output) Release() {
+	call("signal_handler_disconnect", call("obs_output_get_signal_handler", o.h), uintptr(unsafe.Pointer(str("stop"))), outputs.cb, o.id)
+	outputs.Lock()
+	delete(outputs.m, o.id)
+	outputs.Unlock()
 	call("obs_output_release", o.h)
 	if o.service != 0 {
 		call("obs_service_release", o.service)

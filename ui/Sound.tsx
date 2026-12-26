@@ -64,7 +64,9 @@ function Row({ c }: { c: Channel }) {
 export function Sound({ s }: { s: State }) {
   const [choosing, setChoosing] = useState(false);
   const ofMic = (m: Mic): Channel => ({ ...m, set: (c) => void act("changeMic", { mic: { ...m, ...c } }).catch(say) });
-  const ofTake = (t: Take): Channel => ({ id: t.id, name: t.name, note: t.id === s.program ? undefined : "Se oye cuando pasa al aire", volume: t.volume, muted: t.muted, set: (c) => void act("changeTake", { take: { ...t, ...c } }).catch(say) });
+  const program = s.takes.find((t) => t.id === s.program);
+  const onAir = (t: Take) => t === program || Boolean(program?.parts?.includes(t.id));
+  const ofTake = (t: Take): Channel => ({ id: t.id, name: t.name, note: onAir(t) ? undefined : "Se oye cuando pasa al aire", volume: t.volume, muted: t.muted, set: (c) => void act("changeTake", { take: { ...t, ...c } }).catch(say) });
   const channels = [...s.mics.map(ofMic), ...s.takes.filter((t) => t.sound).map(ofTake)];
   const over = (key: "caption" | "clock", label: string) => (
     <ToggleButton isSelected={s[key]} onChange={(on) => act("over", { [key]: on }).catch(say)} className={`min-h-11 px-3.5 ${s[key] ? "bg-[var(--foreground)] text-black" : ""}`}>{label}</ToggleButton>

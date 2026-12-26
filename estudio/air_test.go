@@ -4,11 +4,13 @@ package estudio
 
 import (
 	"context"
+	"io"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -133,4 +135,51 @@ func TestAirByTwoConnections(t *testing.T) {
 	if !strings.Contains(said.String(), " 0 continuity errors") {
 		t.Error("something is missing")
 	}
+}
+
+// A server that takes the call and says nothing: there is one attempt at a time, the studio goes on and ending is quick.
+func TestAirWithAMuteServer(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	var calls atomic.Int32
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			calls.Add(1)
+			go func() { io.Copy(io.Discard, c); c.Close(); calls.Add(-1) }()
+		}
+	}()
+	set := defaults()
+	set.Output.Address, set.Output.Height, set.Output.RecordOnAir = "rtmp://"+ln.Addr().String()+"/live/clave", 720, false
+	s := engine(t, set)
+	defer s.Close()
+	if err := s.StartAir(); err != nil {
+		t.Fatal(err)
+	}
+	for range 28 {
+		began := time.Now()
+		s.Over(nil, nil, &[]int{300}[0], nil)
+		if d := time.Since(began); d > 300*time.Millisecond {
+			t.Errorf("the studio takes %v to answer", d)
+		}
+		if n := calls.Load(); n > 1 {
+			t.Fatalf("%d attempts at the same time", n)
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	if s.State().Air.Broken == 0 {
+		t.Error("it does not say that nobody answers")
+	}
+	began := time.Now()
+	s.StopAir()
+	if d := time.Since(began); d > 2*time.Second {
+		t.Errorf("it took %v to end", d)
+	}
+	ln.Close()
 }

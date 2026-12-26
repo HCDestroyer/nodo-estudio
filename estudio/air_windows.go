@@ -204,7 +204,7 @@ func (s *Studio) StopAir() {
 	s.mu.Lock()
 	if a := s.air; a != nil && a.ending.IsZero() {
 		a.ending = time.Now()
-		if !a.busy.Load() {
+		if a.out.Active() { // to one that is still calling the server it would wait for the answer
 			a.out.Stop()
 		}
 	}
@@ -233,10 +233,10 @@ func (s *Studio) finishAir() {
 	s.leaving.Add(1)
 	go func() {
 		defer s.leaving.Done()
-		for a.busy.Load() {
-			time.Sleep(20 * time.Millisecond)
-		}
 		if a.out != nil {
+			for t := time.Now(); (a.busy.Load() || !a.out.Active() && a.out.Trying()) && time.Since(t) < time.Minute; {
+				time.Sleep(20 * time.Millisecond)
+			}
 			if a.out.Active() {
 				a.out.ForceStop()
 			}
@@ -280,7 +280,7 @@ func (s *Studio) follow(now time.Time) {
 			return
 		}
 		a.fell(now, "cut")
-		if now.Sub(a.tried) >= tryEvery && !a.busy.Load() {
+		if now.Sub(a.tried) >= tryEvery && !a.busy.Load() && !a.out.Trying() { // two attempts at once would break each other
 			a.open(now)
 		}
 		return
