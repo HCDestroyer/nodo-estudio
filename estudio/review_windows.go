@@ -106,12 +106,14 @@ func (s *Studio) checkRoad(t target, r *road) {
 	server, nets := Check{ID: "server", State: CheckOK}, Check{ID: "connections", State: CheckOK, Why: "unknown"}
 	var got []uplink.Capacity
 	switch t.kind {
-	case "rtmp":
+	case "rtmp", "hls":
 		if dial(t.server) != nil {
 			server.State, server.Why = CheckBad, "silent"
 		}
 	case "srt":
 		server.Why = "unknown" // it only answers to a stream
+	case "udp", "rtp":
+		server.Why = "mute"
 	case "srtla":
 		for i := 0; i < 40 && !r.s.Status().Connected; i++ {
 			time.Sleep(100 * time.Millisecond)

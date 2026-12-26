@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button, Spinner } from "@heroui/react";
-import { AppWindow, Camera, Globe, Image, LayoutGrid, Monitor, RefreshCw, Smartphone } from "lucide-react";
+import { AppWindow, Camera, Globe, Image, LayoutGrid, Monitor, RadioTower, RefreshCw, Smartphone } from "lucide-react";
 import { act, devices, pick as choose, type Devices, type State, type Take } from "./api";
 import { Field } from "./Fields";
 import { PhoneGuide } from "./PhoneGuide";
+import { StreamForm } from "./Stream";
 import { say } from "./words";
 
 const KINDS = [
   { id: "camera", name: "Cámara o capturadora", icon: Camera },
   { id: "phone", name: "Teléfono", icon: Smartphone },
+  { id: "stream", name: "Señal por red", icon: RadioTower },
   { id: "screen", name: "Pantalla o programa", icon: Monitor },
   { id: "file", name: "Imagen o video", icon: Image },
   { id: "web", name: "Página web", icon: Globe },
@@ -80,6 +82,11 @@ export function AddTake({ s, onDone }: { s: State; onDone: () => void }) {
           <Button variant="secondary" isDisabled={busy} onPress={() => pick("image")}><Image size={18} aria-hidden />Elegir imagen</Button>
           <Button variant="secondary" isDisabled={busy} onPress={() => pick("video")}><AppWindow size={18} aria-hidden />Elegir video</Button>
         </div>
+      </Block>
+    ),
+    stream: () => (
+      <Block title="Una señal que llega por la red" help="De otro estudio, un codificador, una cámara de red, un servidor o internet, con su sonido.">
+        <StreamForm busy={busy} onAdd={(t) => act("addTake", { take: { volume: 100, ...t } }).then(onDone)} />
       </Block>
     ),
     web: () => <Web s={s} busy={busy} onAdd={(t) => add(t)} />,

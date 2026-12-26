@@ -23,6 +23,10 @@ Para quien lo usa es una sola app. Por dentro tiene partes que pueden fallar sin
   USB corre en un proceso aparte (`nodo-estudio atem`): un fallo del componente de Blackmagic no llega al programa.
 - **Un saludo a la vez, y con el camino abierto.** SRT saluda una sola vez y espera: si se pierde, se paga la espera entera.
   Por eso el mensajero espera a que haya una conexión, y sus primeros intentos son cortos.
+- **Las señales que entran** las abre FFmpeg dentro del motor, y solo con los tipos de `estudio/stream.go`: así una dirección
+  no puede abrir archivos. RIST queda fuera: la biblioteca que trae el motor cierra el programa si su puerto está ocupado.
+  Una señal que deja de llegar se nota a los 3 segundos (`still`) y se abre otra vez.
+- **Por UDP y RTP** la señal la pone en la red el propio programa (`estudio/wire.go`), con la red y el alcance del multicast.
 - **La grabación tiene su propio codificador:** cuando baja la calidad del envío, el archivo no lo nota.
 - **Si la página se cae**, la ventana la abre otra vez y la transmisión sigue. Cerrar la ventana al aire pide confirmación.
 - El motor se usa por la interfaz C pública de `libobs`. Así se puede cambiar entre OBS y OBS Rust sin rehacer la app.

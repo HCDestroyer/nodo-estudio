@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { Graphic } from "./graphics/Graphic";
 
-export type Kind = "camera" | "phone" | "screen" | "window" | "image" | "video" | "mix" | "web" | "wait";
+export type Kind = "camera" | "phone" | "screen" | "window" | "image" | "video" | "mix" | "web" | "stream" | "wait";
 
 export interface Take {
   id: string; name: string; kind: Kind; device?: string; file?: string; url?: string; port?: number; layout?: string; parts?: string[]; loop?: boolean;

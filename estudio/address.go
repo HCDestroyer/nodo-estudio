@@ -9,17 +9,19 @@ import (
 
 // target is an address the program can go to.
 type target struct {
-	kind    string // srtla, srt or rtmp
+	kind    string // srtla, srt, rtmp, udp, rtp or hls
 	server  string // host:port
 	latency int    // ms, of SRT, as the three that follow
 	stream  string
 	pass    string
 	keyLen  int
-	url     string // of RTMP
+	url     string // of RTMP and HLS
 	key     string // of RTMP
+	ttl     int    // how many routers a group may cross
+	local   string // the address of the network it goes out by
 }
 
-// parseAddress reads what the server gives: srtla://…, srt://… or rtmp(s)://…/key. The latency is in milliseconds.
+// parseAddress reads where to send: srtla://…, srt://…, rtmp(s)://…/key, udp://…, rtp://… or http(s)://….m3u8. The latency is in milliseconds.
 func parseAddress(s string) (target, error) {
 	s = strings.TrimSpace(s)
 	u, err := url.Parse(s)
@@ -62,6 +64,22 @@ func parseAddress(s string) (target, error) {
 			return target{}, ErrAddress
 		}
 		return target{kind: "rtmp", server: hostPort(u), url: s[:i], key: s[i+1:]}, nil
+	case "udp", "rtp":
+		t := target{kind: strings.ToLower(u.Scheme), server: net.JoinHostPort(u.Hostname(), u.Port()), ttl: 16, local: u.Query().Get("localaddr")}
+		if p, err := strconv.Atoi(u.Port()); err != nil || p < 1 || p > 65535 || t.local != "" && net.ParseIP(t.local) == nil {
+			return target{}, ErrAddress
+		}
+		if v := u.Query().Get("ttl"); v != "" {
+			if t.ttl, err = strconv.Atoi(v); err != nil || t.ttl < 1 || t.ttl > 255 {
+				return target{}, ErrAddress
+			}
+		}
+		return t, nil
+	case "http", "https": // the platforms that take HLS are given its pieces one by one
+		if !strings.Contains(strings.ToLower(s), ".m3u8") {
+			return target{}, ErrAddress
+		}
+		return target{kind: "hls", server: hostPort(u), url: s}, nil
 	}
 	return target{}, ErrAddress
 }
@@ -69,9 +87,13 @@ func parseAddress(s string) (target, error) {
 func hostPort(u *url.URL) string {
 	p := u.Port()
 	if p == "" {
-		p = "1935"
-		if strings.EqualFold(u.Scheme, "rtmps") {
+		switch strings.ToLower(u.Scheme) {
+		case "http":
+			p = "80"
+		case "rtmps", "https":
 			p = "443"
+		default:
+			p = "1935"
 		}
 	}
 	return net.JoinHostPort(u.Hostname(), p)

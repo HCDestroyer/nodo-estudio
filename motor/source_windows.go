@@ -43,6 +43,12 @@ func (s Source) Size() (int, int) {
 	return int(uint32(call("obs_source_get_width", uintptr(s)))), int(uint32(call("obs_source_get_height", uintptr(s))))
 }
 
+// Time is where a signal or a file is, in milliseconds: it stands still when nothing new comes.
+func (s Source) Time() int64 { return int64(call("obs_source_media_get_time", uintptr(s))) }
+
+// Restart opens a signal or a file again.
+func (s Source) Restart() { call("obs_source_media_restart", uintptr(s)) }
+
 // Keep holds the source running while nobody looks at it, so a camera is ready when it is needed.
 func (s Source) Keep(on bool) {
 	if on {

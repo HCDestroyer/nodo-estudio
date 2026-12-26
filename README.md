@@ -7,7 +7,7 @@ cámaras, con vista previa y programa.
 
 ## Qué hace
 
-- **Todo es una toma.** Una cámara, una capturadora, un teléfono, la pantalla, un video, una imagen, una página web o varias juntas. Un clic
+- **Todo es una toma.** Una cámara, una capturadora, un teléfono, una señal por red, la pantalla, un video, una imagen, una página web o varias juntas. Un clic
   la prepara en la previa y «Fundir» o «Cortar» la pasa al aire. Doble clic la pasa directo.
 - **Gráficos encima de la imagen**, con su biblioteca: tercios inferiores en diez estilos, logo, publicidad (imágenes y
   videos con su orden, tiempo y transición), texto que corre, reloj y páginas web con fondo transparente. Cada uno se
@@ -15,7 +15,8 @@ cámaras, con vista previa y programa.
 - **Sonido** de consolas, micrófonos, tomas y de la propia computadora, con medidor, volumen, silencio y retraso por canal.
 - **Teléfonos como cámaras** con un código QR, y **mando desde el teléfono** para cambiar de toma.
 - **Revisión antes de salir:** tomas, sonido, destino, conexiones, tarjeta de video y disco.
-- **Transmite** por SRT o RTMP a cualquier servidor. Si se corta, vuelve a conectar solo y las tomas siguen cambiando.
+- **Señales por red como tomas:** SRT (llamando o esperando), UDP y RTP (también multicast), HLS, RTSP y RTMP, con su sonido.
+- **Transmite** por SRT, RTMP, HLS, UDP o RTP a cualquier servidor. Si se corta, vuelve a conectar solo y las tomas siguen cambiando.
 - **Varias conexiones a la vez** (cable, Wi‑Fi y datos móviles) hacia un servidor que lo admita, bajando la calidad cuando
   no alcanza y subiéndola cuando hay lugar.
 - **Un servidor Nodo, desde aquí:** se conecta con un enlace del panel. Título, descripción y destinos se manejan desde el

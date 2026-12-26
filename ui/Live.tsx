@@ -25,7 +25,7 @@ function Tile({ s, t, i, onEdit }: { s: State; t: Take; i: number; onEdit: () =>
         {dark ? (
           <span className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/60 text-[13px] font-normal text-white">
             {t.kind === "phone" ? <Smartphone size={20} aria-hidden /> : <VideoOff size={20} aria-hidden />}
-            {t.kind === "phone" ? "Esperando al teléfono" : "Sin imagen"}
+            {t.kind === "phone" ? "Esperando al teléfono" : t.kind === "stream" ? "Esperando la señal" : "Sin imagen"}
           </span>
         ) : null}
       </Button>

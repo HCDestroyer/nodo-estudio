@@ -154,7 +154,16 @@ func (s *Studio) StartAir() error {
 	}
 	a := &air{to: t, kbps: s.set.Output.Kbps, since: time.Now(), lastAt: time.Now()}
 	kind, server := "rtmp_output", t.url
-	if t.kind != "rtmp" {
+	switch t.kind {
+	case "rtmp":
+	case "hls":
+		kind = "ffmpeg_hls_muxer"
+	case "udp", "rtp":
+		if a.courier, err = newWire(t); err != nil {
+			return ErrOpen
+		}
+		kind, server = "ffmpeg_mpegts_muxer", a.courier.addr()
+	default:
 		to := t.server
 		if t.kind == "srtla" {
 			if a.road, err = s.takeRoad(t); err != nil {

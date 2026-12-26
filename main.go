@@ -84,12 +84,15 @@ func usb(ctx context.Context) *exec.Cmd {
 }
 
 // secret is what a log must not keep: people send it when something fails.
-var secret = regexp.MustCompile(`(?i)(passphrase|streamid|key|pass)=[^&\s"']+`)
+var secret = regexp.MustCompile(`(?i)(passphrase|streamid|key|pass|password|token|secret|cid|sig|signature)=[^&\s"']+`)
+
+// login is the name and password that some addresses have.
+var login = regexp.MustCompile(`(\w+://)[^/\s"'@]+:[^/\s"'@]*@`)
 
 type quiet struct{ w io.Writer }
 
 func (q quiet) Write(b []byte) (int, error) {
-	_, err := q.w.Write(secret.ReplaceAll(b, []byte("$1=…")))
+	_, err := q.w.Write(login.ReplaceAll(secret.ReplaceAll(b, []byte("$1=…")), []byte("$1…@")))
 	return len(b), err
 }
 

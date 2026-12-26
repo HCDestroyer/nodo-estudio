@@ -18,7 +18,8 @@ const ERRORS: Record<string, string> = {
   file: "Ese tipo de archivo no sirve. Usa imágenes PNG, JPG, GIF, WebP o SVG, y videos MP4 o WebM.",
   invalid: "Falta algún dato o no es válido.",
   "cannot open": "No se pudo abrir. Mira si otro programa lo está usando.",
-  address: "Esa dirección no es válida. Cópiala completa del servidor: empieza con srtla://, srt:// o rtmp://.",
+  address: "Esa dirección no es válida. Cópiala completa: empieza con srtla://, srt://, rtmp://, udp:// u otra de las que se admiten.",
+  "srtla in": "Las señales por varias conexiones (srtla) las recibe un servidor Nodo. Pon aquí la dirección SRT o HLS con que él entrega esa señal.",
   busy: "Ya está en uso.",
   "no connection": "Esta computadora no está en ninguna red.",
   "no mixer": "El ATEM no está conectado.",
@@ -100,6 +101,7 @@ export function checkWords(c: Check, s: State): { title: string; text: string; f
       if (c.why === "none") return { title: "Destino", text: "Falta la dirección que te da el servidor.", fix: "output" };
       if (c.why === "address") return { title: "Destino", text: "La dirección no es válida.", fix: "output" };
       if (c.why === "unknown") return { title: "Destino", text: "Este servidor solo contesta al salir al aire: no se puede comprobar antes." };
+      if (c.why === "mute") return { title: "Destino", text: "Por UDP y RTP nadie contesta: revisa en el otro equipo que llegue." };
       if (c.state === "bad") return { title: "Destino", text: "El servidor no contesta. Revisa la dirección y el internet.", fix: "output" };
       return { title: "Destino", text: `El servidor contesta. Sale en ${s.output.height}p a ${s.output.fps} cuadros.` };
     case "connections":

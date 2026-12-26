@@ -15,7 +15,7 @@ export function TakeEditor({ s, take, onClose }: { s: State; take: Take; onClose
   const set = (c: Partial<Take>) => setT((x) => ({ ...x, ...c }));
   const users = s.takes.filter((x) => x.kind === "mix" && x.parts?.includes(take.id));
   const air = s.program === take.id || users.some((u) => u.id === s.program);
-  const hasSound = ["camera", "phone", "video", "window", "web"].includes(take.kind);
+  const hasSound = ["camera", "phone", "video", "window", "web", "stream"].includes(take.kind);
   const at = s.takes.findIndex((x) => x.id === take.id);
   const move = (by: number) => {
     const ids = s.takes.map((x) => x.id);
@@ -37,6 +37,7 @@ export function TakeEditor({ s, take, onClose }: { s: State; take: Take; onClose
           <Field label="Nombre de la toma" value={t.name} onChange={(name) => set({ name })} testId="take-name" />
           <Field label="Nombre en pantalla" value={t.title ?? ""} onChange={(title) => set({ title })} placeholder="Lucía Marroquín" help="Sale con «Nombre de la toma» cuando está al aire. El estilo se elige en Gráficos." testId="take-title" />
           <Field label="Segunda línea" value={t.subtitle ?? ""} onChange={(subtitle) => set({ subtitle })} placeholder="Conductora" />
+          {take.kind === "stream" ? <Field label="Dirección de la señal" value={t.url ?? ""} onChange={(url) => set({ url })} help="Al cambiarla, la toma pasa a la señal nueva, también si está al aire." testId="take-url" /> : null}
           {hasSound ? <Toggle label="Usar su sonido" help="Se oye solo mientras la toma está al aire." on={t.sound} onChange={(sound) => set({ sound })} testId="take-sound" /> : null}
           {take.kind === "camera" ? <MixerFields s={s} take={take.id} mixer={t.mixer} onChange={(mixer) => set({ mixer })} /> : null}
           <div className="flex flex-wrap items-center gap-3">

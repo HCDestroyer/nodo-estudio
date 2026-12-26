@@ -52,6 +52,8 @@ func (s *Studio) input(t Take) (string, motor.Settings) {
 		return "image_source", motor.Settings{"file": filepath.ToSlash(t.File)}
 	case KindWeb:
 		return webPage(t.URL, s.size(), "")
+	case KindStream:
+		return "ffmpeg_source", t.streamSettings()
 	case KindPhone:
 		host := s.opt.Phones
 		if host == "" {
@@ -178,7 +180,8 @@ func (s *Studio) freePort() int {
 	}
 }
 
-// ChangeTake changes the name, caption, sound or parts of a take. What it opens does not change: that is a new take.
+// ChangeTake changes the name, caption, sound or parts of a take, or the address of a signal. What else it opens does not
+// change: that is a new take.
 func (s *Studio) ChangeTake(n Take) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -189,6 +192,10 @@ func (s *Studio) ChangeTake(n Take) error {
 	next := *t
 	next.Name, next.Title, next.Subtitle, next.Sound, next.Volume, next.Muted, next.Loop = n.Name, n.Title, n.Subtitle, n.Sound, n.Volume, n.Muted, n.Loop
 	next.Mixer = n.Mixer
+	moved := t.Kind == KindStream && n.URL != "" && n.URL != t.URL
+	if moved {
+		next.URL = n.URL
+	}
 	again := t.Kind == KindMix && n.Layout != "" && (n.Layout != t.Layout || !slices.Equal(n.Parts, t.Parts))
 	if again {
 		next.Layout, next.Parts = n.Layout, n.Parts
@@ -209,6 +216,9 @@ func (s *Studio) ChangeTake(n Take) error {
 			return
 		}
 		if o := s.open[n.ID]; o != nil {
+			if moved {
+				o.src.Update(next.streamSettings())
+			}
 			s.soundOf(o, next)
 			if next.Sound && o.meter == nil && o.src != 0 {
 				o.meter = s.e.NewMeter(o.src)

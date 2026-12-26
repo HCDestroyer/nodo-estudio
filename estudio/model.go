@@ -19,9 +19,10 @@ const (
 	KindWindow = "window"
 	KindImage  = "image"
 	KindVideo  = "video"
-	KindWeb    = "web"  // a web page
-	KindMix    = "mix"  // several takes in one picture
-	KindWait   = "wait" // the waiting screen
+	KindStream = "stream" // a signal of the network
+	KindWeb    = "web"    // a web page
+	KindMix    = "mix"    // several takes in one picture
+	KindWait   = "wait"   // the waiting screen
 )
 
 // Layouts of a mix, with how many takes each one holds.
@@ -37,7 +38,7 @@ type Take struct {
 	Kind   string   `json:"kind"`
 	Device string   `json:"device,omitempty"` // camera, screen or window
 	File   string   `json:"file,omitempty"`
-	URL    string   `json:"url,omitempty"`  // web page
+	URL    string   `json:"url,omitempty"`  // web page or signal of the network
 	Port   int      `json:"port,omitempty"` // phone
 	Key    string   `json:"key,omitempty"`  // phone
 	Layout string   `json:"layout,omitempty"`
@@ -101,6 +102,7 @@ var (
 	ErrAddress  = errors.New("address")
 	ErrBusy     = errors.New("busy")
 	ErrNoWay    = errors.New("no connection")
+	ErrJoined   = errors.New("srtla in") // only a server puts together what comes by several connections
 )
 
 func defaults() Settings {
@@ -234,6 +236,11 @@ func (s *Settings) check(t *Take) error {
 	case KindWeb:
 		var err error
 		if t.URL, err = webAddress(t.URL); err != nil {
+			return err
+		}
+	case KindStream:
+		t.URL = strings.TrimSpace(t.URL)
+		if _, err := parseStream(t.URL); err != nil {
 			return err
 		}
 	case KindMix:

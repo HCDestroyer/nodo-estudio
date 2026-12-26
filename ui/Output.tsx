@@ -40,7 +40,7 @@ export function OutputView({ s }: { s: State }) {
           <Card title="Nodo"><NodoPanel s={s} /></Card>
           <Card title="Destino">
             <Field label="Nombre del programa" value={name} onChange={setName} onDone={() => { if (name.trim() && name !== s.name) act("over", { name: name.trim() }).catch(say); }} help="También es el nombre de las grabaciones." testId="program-name" />
-            <Field label="Dirección que te da el servidor" value={address} onChange={setAddress} onDone={saveAddress} placeholder="srtla://servidor:5000?…" testId="address" help={s.nodo?.takes ? "La puso el servidor. Cámbiala solo si desde aquí se llega por otra." : "Sirve la de Nodo (srtla:// o srt://) y la de cualquier plataforma que reciba RTMP (rtmp://servidor/app/clave)."} />
+            <Field label="A dónde sale" value={address} onChange={setAddress} onDone={saveAddress} placeholder="srtla://servidor:5000?…" testId="address" help={s.nodo?.takes ? "La puso el servidor. Cámbiala solo si desde aquí se llega por otra." : "Nodo da una srtla:// o srt://. Las plataformas, una rtmp://servidor/app/clave o HLS (https://….m3u8). En la red local también udp:// y rtp://."} />
             {wrong ? <p role="alert" className="text-sm text-[var(--air-text)]">{wrong}</p> : null}
             <Toggle label="Pasar a la espera si una cámara se cae" help="Si la toma al aire se queda sin imagen, sale la pantalla de espera en vez de cortarse." on={o.emergencyCut} onChange={(emergencyCut) => set({ emergencyCut })} />
           </Card>

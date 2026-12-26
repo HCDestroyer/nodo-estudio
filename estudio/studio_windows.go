@@ -39,6 +39,10 @@ type one struct {
 	meter  *motor.Meter
 	seen   bool // it has had a picture
 	lostAt time.Time
+	// Of a signal of the network: where it was, when it moved, and when it was opened again.
+	at      int64
+	movedAt time.Time
+	again   time.Time
 }
 
 type channel struct {
@@ -384,16 +388,42 @@ func (s *Studio) watch() {
 
 // look sees which takes have a picture. On the engine's thread.
 func (s *Studio) look(now time.Time) {
-	for _, o := range s.open {
+	for id, o := range s.open {
 		if o.src == 0 {
 			continue
 		}
-		if w, _ := o.src.Size(); w > 0 {
+		w, _ := o.src.Size()
+		if t := s.set.take(id); t != nil && t.Kind == KindStream && w > 0 && o.still(now) {
+			w = 0
+		}
+		if w > 0 {
 			o.seen, o.lostAt = true, time.Time{}
 		} else if o.seen && o.lostAt.IsZero() {
 			o.lostAt = now
 		}
 	}
+}
+
+const (
+	stillFor   = 3 * time.Second
+	reopenEach = 8 * time.Second
+)
+
+// still says whether a signal stopped coming. Some, like UDP, just go quiet: the last picture would stay on air. It is
+// opened again now and then, because a few never come back by themselves.
+func (o *one) still(now time.Time) bool {
+	if at := o.src.Time(); at != o.at || o.movedAt.IsZero() {
+		o.at, o.movedAt = at, now
+		return false
+	}
+	if now.Sub(o.movedAt) < stillFor {
+		return false
+	}
+	if now.Sub(o.again) > reopenEach {
+		o.again = now
+		o.src.Restart()
+	}
+	return true
 }
 
 // rescue goes to the waiting screen when what is on air loses its picture.
