@@ -89,6 +89,9 @@ func networks(off []string) []uplink.Path {
 
 // useNetworks takes the networks there are now: a phone may have been plugged in. s.mu is held.
 func (s *Studio) useNetworks(n []uplink.Path) {
+	if s.fixedNets != nil {
+		n = s.fixedNets
+	}
 	s.nets = n
 	if s.warm != nil {
 		if time.Since(s.roadAt) > 5*time.Minute { // the check was left halfway

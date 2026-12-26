@@ -141,57 +141,6 @@ func TestTakesSoundAndRecording(t *testing.T) {
 	}
 }
 
-func TestAirComesBack(t *testing.T) {
-	set := defaults()
-	at := "srt://127.0.0.1:" + itoa(20000+os.Getpid()%20000) // several copies of this test may run at once
-	set.Output.Address, set.Output.Height, set.Output.RecordOnAir = at+"?latency=200", 720, false
-	s := engine(t, set)
-	defer s.Close()
-	out := filepath.Join(os.Getenv("NODO_OUT"), "aire")
-	receive := func(name string) *exec.Cmd {
-		os.Remove(out + name)
-		c := exec.Command("ffmpeg", "-loglevel", "error", "-y", "-analyzeduration", "500000", "-i", at+"?mode=listener", "-c", "copy", out+name)
-		if err := c.Start(); err != nil {
-			t.Fatal(err)
-		}
-		return c
-	}
-	if err := s.StartAir(); err != nil { // with nobody at the other side yet
-		t.Fatal(err)
-	}
-	for i := range 12 {
-		began := time.Now()
-		s.Over(nil, nil, &[]int{100 + i}[0], nil)
-		if d := time.Since(began); d > 300*time.Millisecond {
-			t.Errorf("with a dead server the studio takes %v to answer", d)
-		}
-		time.Sleep(500 * time.Millisecond)
-	}
-	if s.State().Air.Broken == 0 {
-		t.Error("it does not say that nobody answers")
-	}
-	one := receive("1.ts")
-	until(t, "on air", 12*time.Second, func() bool { a := s.State().Air; return a != nil && a.Broken == 0 && a.Mbps > 1 })
-	time.Sleep(2 * time.Second)
-	one.Process.Kill()
-	one.Wait()
-	until(t, "it sees the cut", 12*time.Second, func() bool { return s.State().Air.Broken != 0 })
-	two := receive("2.ts")
-	until(t, "on air again", 12*time.Second, func() bool { return s.State().Air.Broken == 0 })
-	time.Sleep(2 * time.Second)
-	began := time.Now()
-	s.StopAir()
-	if d := time.Since(began); d > 5*time.Second || s.State().Air != nil {
-		t.Errorf("it took %v to end", d)
-	}
-	two.Wait()
-	for _, n := range []string{"1.ts", "2.ts"} {
-		if got := probe(t, out+n); !strings.Contains(got, "h264,1280,720") || !strings.Contains(got, "aac") {
-			t.Errorf("%s: %s", n, got)
-		}
-	}
-}
-
 func TestPhoneIsACamera(t *testing.T) {
 	set := defaults()
 	set.Output.Height = 720

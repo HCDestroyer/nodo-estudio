@@ -58,14 +58,15 @@ type Studio struct {
 	saveErr  error
 	notice   string // something the person should know, by code
 
-	warm   *road // to the server, before the air
-	roadAt time.Time
-	nets   []uplink.Path
-	review Review
-	level  levels
-	sheet  atomic.Pointer[image.RGBA]
-	stop   chan struct{}
-	ended  sync.WaitGroup
+	warm      *road // to the server, before the air
+	roadAt    time.Time
+	nets      []uplink.Path
+	review    Review
+	fixedNets []uplink.Path // the connections of a test
+	level     levels
+	sheet     atomic.Pointer[image.RGBA]
+	stop      chan struct{}
+	ended     sync.WaitGroup
 }
 
 // Channels of the program: the picture, what goes over it, and then the microphones.
@@ -112,7 +113,7 @@ func Open(opt Options) (*Studio, error) {
 		s.cells()
 		e.Sheet(6, func(m *image.RGBA) { s.sheet.Store(m) })
 	})
-	s.nets = networks(set.Output.Off)
+	s.useNetworks(networks(set.Output.Off))
 	s.ended.Add(2)
 	go s.watch()
 	go s.listen()
