@@ -3,7 +3,9 @@
 Programa libre para producir en vivo desde la computadora: cámaras, capturadoras, mezcladores, sonido y teléfonos como
 cámaras, con vista previa y programa.
 
-> **Estado:** la versión 0.5.0 funciona en Windows 10 y 11 de 64 bits, todavía sin publicar.
+> **Estado:** 0.5.0, primera versión pública, para Windows 10 y 11 de 64 bits. Está en
+> [Releases](https://github.com/HCDestroyer/nodo-estudio/releases). Haz un ensayo con tus equipos antes de usarla en un
+> programa importante: las notas de la versión dicen qué falta por probar.
 
 ## Qué hace
 
