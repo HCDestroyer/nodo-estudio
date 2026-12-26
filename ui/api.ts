@@ -1,0 +1,85 @@
+import { useSyncExternalStore } from "react";
+
+export type Kind = "camera" | "phone" | "screen" | "window" | "image" | "video" | "mix" | "wait";
+
+export interface Take {
+  id: string; name: string; kind: Kind; device?: string; file?: string; port?: number; layout?: string; parts?: string[]; loop?: boolean;
+  title?: string; subtitle?: string; sound: boolean; volume: number; muted: boolean;
+}
+export interface Mic { id: string; name: string; device: string; system?: boolean; volume: number; muted: boolean; delayMs: number }
+export interface Output {
+  address: string; kbps: number; height: number; fps: number; recordOnAir: boolean; folder: string; off: string[]; autoQuality: boolean; emergencyCut: boolean;
+}
+export interface Network { id: string; name: string; kind: string; on: boolean; state: string; mbps: number; gives: number; rttMs: number; loss: number }
+export interface Check { id: string; state: "busy" | "ok" | "warn" | "bad"; why?: string; about?: string[]; value?: number }
+export interface Air { since: number; mbps: number; kbps: number; broken: number; why: string; ending: boolean; dropped: number; many: boolean; behindSec: number }
+export interface State {
+  name: string; takes: Take[]; mics: Mic[]; preview: string; program: string; fadeMs: number; caption: boolean; clock: boolean; output: Output;
+  has: Record<string, boolean>; air: Air | null; recording: { since: number; file: string; ending: boolean } | null; networks: Network[];
+  review: { checks: Check[] | null; at: number; running: boolean };
+  encoder: "card" | "processor"; folder: string; freeGB: number; late: number; notice: string; saveError: boolean; restart: boolean; native: boolean;
+}
+export interface Device { id: string; name: string }
+export interface Devices { cameras: Device[]; screens: Device[]; windows: Device[]; mics: Device[]; speakers: Device[] }
+export type Levels = Record<string, number>;
+
+/** What the program answers when it cannot: a code the page puts in words. */
+export class Refused extends Error {}
+
+let state: State | null = null;
+let connected = false;
+let levels: Levels = {};
+const listeners = new Set<() => void>();
+const levelListeners = new Set<(l: Levels) => void>();
+const tell = () => listeners.forEach((f) => f());
+
+export function connect() {
+  const events = new EventSource("api/events");
+  events.addEventListener("state", (e) => {
+    state = JSON.parse((e as MessageEvent<string>).data) as State;
+    connected = true;
+    tell();
+  });
+  events.addEventListener("levels", (e) => {
+    levels = (JSON.parse((e as MessageEvent<string>).data) as Levels | null) ?? {};
+    levelListeners.forEach((f) => f(levels));
+  });
+  events.onerror = () => {
+    connected = false;
+    tell();
+  };
+  return () => events.close();
+}
+
+const subscribe = (f: () => void) => {
+  listeners.add(f);
+  return () => void listeners.delete(f);
+};
+export const useStudio = () => useSyncExternalStore(subscribe, () => state);
+export const useConnected = () => useSyncExternalStore(subscribe, () => connected);
+
+/** Sound levels come ten times a second: they are drawn without React. */
+export function onLevels(f: (l: Levels) => void) {
+  levelListeners.add(f);
+  return () => void levelListeners.delete(f);
+}
+
+async function read<T>(r: Response): Promise<T> {
+  const body = (await r.json().catch(() => null)) as (T & { error?: string }) | null;
+  if (!r.ok) throw new Refused(body?.error ?? "lost");
+  return body as T;
+}
+
+export async function act<T = unknown>(what: string, more: Record<string, unknown> = {}): Promise<T> {
+  let r: Response;
+  try {
+    r = await fetch("api/do", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ do: what, ...more }) });
+  } catch {
+    throw new Refused("lost");
+  }
+  return read<T>(r);
+}
+
+export async function devices(): Promise<Devices> {
+  return read<Devices>(await fetch("api/devices"));
+}

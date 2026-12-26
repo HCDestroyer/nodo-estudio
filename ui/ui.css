@@ -1,0 +1,80 @@
+@import "tailwindcss";
+@import "@heroui/styles";
+
+/* A dark room: the pictures are the brightest thing on the screen. Lime is what is ready or good, red is the air. */
+:root,
+.dark,
+[data-theme="dark"] {
+  --radius: 0.625rem;
+  --background: #0b0c0f;
+  --foreground: #f3f4f6;
+  --surface: #14161a;
+  --surface-secondary: #1f2228;
+  --surface-tertiary: #2b2f37;
+  --overlay: #1a1c21;
+  --field-background: #1f2228;
+  --field-border-width: 1px;
+  --field-border: #3a3f48;
+  --field-border-focus: var(--accent);
+  --default: #262a31;
+  --border: #2b2f37;
+  --separator: #22252b;
+  --muted: #a9b0bb;
+  --accent: #b8ff3d;
+  --accent-foreground: #0b0c0f;
+  --accent-soft-foreground: #b8ff3d;
+  --air: #e5383b;
+  --air-text: #ff7b7d;
+  --amber: #ffc53d;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  overflow-x: hidden;
+}
+
+/* The buttons of the program are pressed in a hurry: big, with their words whole. */
+.big-button {
+  height: auto;
+  white-space: normal;
+}
+
+/* The level of a sound: the colours stay still and a cover uncovers them. */
+.vu {
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: linear-gradient(90deg, #b8ff3d 0 70%, #ffc53d 70% 90%, #e5383b 90%);
+}
+.vu > div {
+  height: 100%;
+  background: #2b2f37;
+  transform-origin: right;
+}
+
+/* Lime is for the one thing to press and for what is ready: the other buttons stay quiet. */
+.button--secondary {
+  --button-fg: var(--foreground);
+  color: var(--foreground);
+}
+
+/* The faders are read next to the meters, which have the colour. */
+.fader .slider__fill {
+  background: #6f7682;
+}
+.fader .slider__track {
+  height: 0.875rem;
+  border-inline-start-color: #6f7682 !important;
+}
+.fader .slider__thumb {
+  background: #6f7682;
+}

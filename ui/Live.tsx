@@ -1,0 +1,83 @@
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@heroui/react";
+import { Ellipsis, Plus, Smartphone, VideoOff } from "lucide-react";
+import { act, type State, type Take } from "./api";
+import { Monitors } from "./Monitors";
+import { useCell } from "./sheet";
+import { Sound } from "./Sound";
+import { TakeEditor } from "./TakeEditor";
+import type { View } from "./Header";
+import { say } from "./words";
+
+function Tile({ s, t, i, onEdit }: { s: State; t: Take; i: number; onEdit: () => void }) {
+  const canvas = useCell(i);
+  const last = useRef(0);
+  const air = t.id === s.program;
+  const ready = t.id === s.preview && !air;
+  const dark = !s.has[t.id];
+  const press = () => {
+    const now = performance.now();
+    const twice = now - last.current < 350;
+    last.current = twice ? 0 : now;
+    if (twice) act("go", { id: t.id }).catch(say);
+    else if (!air) act("prepare", { id: t.id }).catch(say);
+  };
+  const ring = air ? "0 0 0 3px var(--air)" : ready ? "0 0 0 3px var(--accent)" : "0 0 0 1px var(--border)";
+  return (
+    <div className="relative overflow-hidden rounded-[10px] bg-[#181b20]" style={{ boxShadow: ring }} data-testid="take" data-id={t.id} data-name={t.name}>
+      <Button variant="ghost" className="big-button relative block h-auto w-full rounded-none p-0" onPress={press} aria-pressed={ready} aria-label={`${t.name}${air ? ", al aire" : ready ? ", en previa" : ""}`}>
+        <canvas ref={canvas} width={320} height={180} className="block aspect-video w-full bg-black" />
+        {dark ? (
+          <span className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/60 text-[13px] font-normal text-white">
+            {t.kind === "phone" ? <Smartphone size={20} aria-hidden /> : <VideoOff size={20} aria-hidden />}
+            {t.kind === "phone" ? "Esperando al teléfono" : "Sin imagen"}
+          </span>
+        ) : null}
+      </Button>
+      <div className="flex min-h-10 items-center gap-2 pl-2.5 text-sm">
+        {i < 9 ? <kbd className="rounded-[5px] bg-[var(--surface-tertiary)] px-1.5 py-0.5 font-sans text-xs font-semibold text-[#c9ced6]">{i + 1}</kbd> : null}
+        <span className="min-w-0 flex-1 break-words py-1">{t.name}</span>
+        {air || ready ? <span className={`shrink-0 text-xs font-semibold ${air ? "text-[var(--air-text)]" : "text-[var(--accent)]"}`}>{air ? (s.air ? "Al aire" : "Programa") : "Previa"}</span> : null}
+        <Button isIconOnly variant="ghost" size="sm" className="size-10 shrink-0" aria-label={`Ajustar ${t.name}`} onPress={onEdit} data-testid="edit"><Ellipsis size={18} aria-hidden /></Button>
+      </div>
+    </div>
+  );
+}
+
+export function Live({ s, onView }: { s: State; onView: (v: View) => void }) {
+  const [editing, setEditing] = useState("");
+  const takes = useRef(s.takes);
+  takes.current = s.takes;
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const on = e.target as HTMLElement;
+      if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || on.closest("input, textarea, [role=dialog], [role=listbox]")) return;
+      const t = takes.current[Number(e.key) - 1];
+      if (e.key >= "1" && e.key <= "9" && t) act("prepare", { id: t.id }).catch(say);
+      else if (e.key.toLowerCase() === "f") act("go", {}).catch(say);
+      else if (e.key.toLowerCase() === "c") act("go", { cut: true }).catch(say);
+    };
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, []);
+  const editingTake = s.takes.find((t) => t.id === editing);
+  return (
+    <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-5 pt-4">
+      <Monitors s={s} />
+      <div className="flex flex-wrap items-start gap-5">
+        <section aria-labelledby="takes" className="flex min-w-0 flex-[3_1_34rem] flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <h2 id="takes" className="text-base font-semibold">Tomas</h2>
+            <p className="min-w-0 flex-1 basis-56 text-sm text-[var(--muted)]">Un clic prepara, doble clic pasa al aire</p>
+            <Button variant="secondary" onPress={() => onView("add")} isDisabled={s.takes.length >= 16} data-testid="add"><Plus size={16} aria-hidden />Agregar toma</Button>
+          </div>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-3">
+            {s.takes.map((t, i) => <Tile key={t.id} s={s} t={t} i={i} onEdit={() => setEditing(t.id)} />)}
+          </div>
+        </section>
+        <Sound s={s} />
+      </div>
+      {editingTake ? <TakeEditor key={editing} s={s} take={editingTake} onClose={() => setEditing("")} /> : null}
+    </main>
+  );
+}

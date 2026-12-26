@@ -1,0 +1,104 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { Button, Label, Slider, ToggleButton, ToggleButtonGroup } from "@heroui/react";
+import { Cable, FolderOpen, Network as NetworkIcon, Smartphone, Wifi } from "lucide-react";
+import { act, type Output, type State } from "./api";
+import { Code, Field, Toggle } from "./Fields";
+import { mbit, num, say, wordsFor } from "./words";
+
+const ICONS = { wifi: Wifi, cable: Cable, mobile: Smartphone } as const;
+const KIND: Record<string, string> = { wifi: "Wi-Fi", cable: "Cable", mobile: "Datos de un teléfono o módem" };
+
+function Card({ title, help, children }: { title: string; help?: string; children: ReactNode }) {
+  return (
+    <section className="flex min-w-0 flex-[1_1_24rem] flex-col gap-4 rounded-2xl bg-[var(--surface)] p-5">
+      <div><h3 className="text-base font-semibold">{title}</h3>{help ? <p className="pt-1 text-sm text-[var(--muted)]">{help}</p> : null}</div>
+      {children}
+    </section>
+  );
+}
+
+export function OutputView({ s }: { s: State }) {
+  const o = s.output;
+  const [address, setAddress] = useState(o.address);
+  const [name, setName] = useState(s.name);
+  const [wrong, setWrong] = useState("");
+  useEffect(() => setAddress(o.address), [o.address]);
+  const set = (c: Partial<Output>) => act("output", { output: { ...o, ...c } }).catch(say);
+  const saveAddress = () => {
+    if (address.trim() === o.address) return setWrong("");
+    act("output", { output: { ...o, address: address.trim() } }).then(() => setWrong(""), (e) => setWrong(wordsFor(e)));
+  };
+  const many = address.startsWith("srtla://");
+  const size = `${o.height}p${o.fps}`;
+  return (
+    <main className="min-h-0 flex-1 overflow-y-auto p-5">
+      <div className="mx-auto flex max-w-6xl flex-col gap-5">
+        <h2 className="text-xl font-semibold">Salida</h2>
+        <div className="flex flex-wrap items-start gap-5">
+          <Card title="Destino">
+            <Field label="Nombre del programa" value={name} onChange={setName} onDone={() => { if (name.trim() && name !== s.name) act("over", { name: name.trim() }).catch(say); }} help="También es el nombre de las grabaciones." testId="program-name" />
+            <Field label="Dirección que te da el servidor" value={address} onChange={setAddress} onDone={saveAddress} placeholder="srtla://servidor:5000?…" testId="address" help="Sirve la de Nodo (srtla:// o srt://) y la de cualquier plataforma que reciba RTMP (rtmp://servidor/app/clave)." />
+            {wrong ? <p role="alert" className="text-sm text-[var(--air-text)]">{wrong}</p> : null}
+            <Toggle label="Pasar a la espera si una cámara se cae" help="Si la toma al aire se queda sin imagen, sale la pantalla de espera en vez de cortarse." on={o.emergencyCut} onChange={(emergencyCut) => set({ emergencyCut })} />
+          </Card>
+          <Card title="Varias conexiones" help={many || !address ? "La señal se reparte entre todas a la vez. Si una se cae, las demás siguen llevándola." : "Esta dirección usa una sola conexión. Para sumar varias, pide al servidor una que empiece con srtla://."}>
+            {s.networks.length ? (
+              <ul className="divide-y divide-[var(--separator)]">
+                {s.networks.map((n) => {
+                  const Icon = ICONS[n.kind as keyof typeof ICONS] ?? NetworkIcon;
+                  const sending = s.air && n.on && n.state === "live";
+                  const text = !n.on ? "Apagada" : sending ? `${mbit(n.mbps)}, tarda ${num(n.rttMs, 0)} ms${n.loss > 1 ? `, pierde ${num(n.loss)} %` : ""}` : s.air && many && n.state !== "idle" ? "Sin respuesta por aquí" : n.gives ? `Da ${mbit(n.gives)}` : "Lista";
+                  return (
+                    <li key={n.id} className="flex items-center gap-3 py-2">
+                      <Icon size={20} aria-hidden className="shrink-0 text-[var(--muted)]" />
+                      <div className="min-w-0 flex-1">{many || !address
+                        ? <Toggle label={n.name} help={`${KIND[n.kind] ?? "Red"} · ${text}`} on={n.on} onChange={(on) => set({ off: on ? o.off.filter((x) => x !== n.id) : [...o.off, n.id] })} />
+                        : <p className="py-2 text-[15px] font-medium">{n.name}<span className="block text-[13px] font-normal text-[var(--muted)]">{KIND[n.kind] ?? "Red"}</span></p>}</div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : <p>Esta computadora no está en ninguna red.</p>}
+            <p className="text-sm text-[var(--muted)]">Para sumar otra, conecta un cable de red, un módem o un teléfono por USB compartiendo sus datos.</p>
+          </Card>
+          <Card title="Calidad">
+            <ToggleButtonGroup aria-label="Tamaño de la imagen" selectionMode="single" disallowEmptySelection selectedKeys={[size]} isDisabled={Boolean(s.air || s.recording)} className="flex flex-wrap" onSelectionChange={(k) => {
+              const [height, fps] = String([...k][0] ?? size).split("p").map(Number);
+              void set({ height, fps, kbps: height === 720 ? 3500 : fps === 60 ? 8000 : 6000 });
+            }}>
+              {["1080p30", "1080p60", "720p30", "720p60"].map((x) => <ToggleButton key={x} id={x} className="min-h-11">{x.replace("p", "p a ")}</ToggleButton>)}
+            </ToggleButtonGroup>
+            {s.restart ? <p role="status" className="rounded-xl bg-[#2a2310] px-4 py-3 text-sm">El tamaño nuevo se usa al abrir Nodo Estudio otra vez.</p> : null}
+            <Slider key={`${o.kbps}`} defaultValue={o.kbps / 1000} minValue={1} maxValue={15} step={0.5} onChangeEnd={(v) => set({ kbps: Math.round((Array.isArray(v) ? v[0] ?? 6 : v) * 1000) })} className="w-full">
+              <Label className="text-[15px] font-medium">Calidad del envío</Label>
+              <Slider.Output className="text-sm tabular-nums">{({ state }) => mbit(state.values[0] ?? 0)}</Slider.Output>
+              <Slider.Track><Slider.Fill /><Slider.Thumb /></Slider.Track>
+            </Slider>
+            <Toggle label="Bajar sola si el internet no alcanza" help={many || !address ? "Baja para no cortarse y vuelve a subir cuando hay lugar." : "Solo con una dirección srtla://."} on={o.autoQuality} onChange={(autoQuality) => set({ autoQuality })} />
+          </Card>
+          <Card title="Grabación" help="Se graba aparte, con buena calidad aunque el internet falle.">
+            <Toggle label="Grabar siempre que salgas al aire" on={o.recordOnAir} onChange={(recordOnAir) => set({ recordOnAir })} />
+            <div className="flex flex-col gap-1 text-sm"><span className="text-[var(--muted)]">Carpeta, con {num(s.freeGB, 0)} GB libres</span><span className="break-all">{s.folder}</span></div>
+            <div className="flex flex-wrap gap-3">
+              <Button variant="secondary" onPress={() => act("openFolder").catch(say)}><FolderOpen size={18} aria-hidden />Abrir</Button>
+              <Button variant="secondary" isDisabled={Boolean(s.recording)} onPress={() => act<{ path: string }>("pick", { kind: "folder" }).then(({ path }) => { if (path) void set({ folder: path }); }, say)}>Cambiar carpeta</Button>
+            </div>
+          </Card>
+          <RemoteCard />
+        </div>
+      </div>
+    </main>
+  );
+}
+
+/** The page for a phone: it opens a port of this computer, so it is off until someone asks for it. */
+function RemoteCard() {
+  const [url, setUrl] = useState("");
+  const turn = (on: boolean) => act<{ url: string }>("remote", { on }).then((r) => setUrl(r.url), say);
+  return (
+    <Card title="Mando desde el teléfono" help="Cambia de toma desde un teléfono que esté en la misma red. Solo puede manejar el programa: no ve la dirección ni las claves.">
+      <Toggle label="Encender el mando" on={Boolean(url)} onChange={turn} testId="remote" />
+      {url ? <><Code text={url} label="Código para abrir el mando" /><p className="text-sm text-[var(--muted)]">Escanéalo con la cámara del teléfono. Al apagar el mando, el código deja de servir.</p></> : null}
+    </Card>
+  );
+}

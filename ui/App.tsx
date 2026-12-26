@@ -1,0 +1,52 @@
+import { useEffect, useState } from "react";
+import { Button, Spinner, Toast } from "@heroui/react";
+import { act, connect, useConnected, useStudio } from "./api";
+import { AddTake } from "./AddTake";
+import { Header, type View } from "./Header";
+import { Live } from "./Live";
+import { OutputView } from "./Output";
+import { Remote } from "./Remote";
+import { Review } from "./Review";
+import { say } from "./words";
+
+const NOTICES: Record<string, string> = {
+  recording: "La grabación se detuvo o no pudo empezar. Revisa que haya espacio en el disco y que la carpeta exista.",
+};
+
+export function App() {
+  const s = useStudio();
+  const connected = useConnected();
+  const [view, setView] = useState<View>("live");
+  const phone = location.hash === "#mando";
+  useEffect(connect, []);
+  if (!s) {
+    return (
+      <div className="grid h-full place-items-center p-6 text-center">
+        <div className="flex flex-col items-center gap-4"><Spinner /><p>Abriendo el estudio</p></div>
+      </div>
+    );
+  }
+  const lost = s.notice.startsWith("lost:") ? s.takes.find((t) => t.id === s.notice.slice(5))?.name ?? "" : "";
+  const notice = lost ? `«${lost}» se quedó sin imagen. Pasó la pantalla de espera para no cortar la transmisión.` : NOTICES[s.notice];
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      {connected ? null : <p role="alert" className="bg-[var(--amber)] px-5 py-2 text-sm font-medium text-black">Sin conexión con Nodo Estudio. Volverá sola.</p>}
+      {phone ? <Remote s={s} /> : (
+        <>
+          <Header s={s} view={view} onView={setView} />
+          {notice ? (
+            <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--separator)] bg-[#2a2310] px-5 py-2 text-sm">
+              <p className="min-w-0 flex-1 basis-72">{notice}</p>
+              <Button size="sm" variant="secondary" onPress={() => act("dismiss").catch(say)}>Entendido</Button>
+            </div>
+          ) : null}
+          {view === "live" ? <Live s={s} onView={setView} /> : null}
+          {view === "add" ? <AddTake s={s} onDone={() => setView("live")} /> : null}
+          {view === "output" ? <OutputView s={s} /> : null}
+          {view === "review" ? <Review s={s} onView={setView} /> : null}
+        </>
+      )}
+      <Toast.Provider placement="bottom" />
+    </div>
+  );
+}

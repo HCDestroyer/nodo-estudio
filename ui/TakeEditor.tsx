@@ -1,0 +1,54 @@
+import { useState } from "react";
+import { Button } from "@heroui/react";
+import { ArrowLeft, ArrowRight, Trash2 } from "lucide-react";
+import { act, type State, type Take } from "./api";
+import { Ask, Dialog } from "./Dialog";
+import { Field, Toggle } from "./Fields";
+import { PhoneGuide } from "./PhoneGuide";
+import { say } from "./words";
+
+/** Everything about a take: its name, what is written over it, its sound and its place. */
+export function TakeEditor({ s, take, onClose }: { s: State; take: Take; onClose: () => void }) {
+  const [t, setT] = useState(take);
+  const [removing, setRemoving] = useState(false);
+  const set = (c: Partial<Take>) => setT((x) => ({ ...x, ...c }));
+  const users = s.takes.filter((x) => x.kind === "mix" && x.parts?.includes(take.id));
+  const air = s.program === take.id || users.some((u) => u.id === s.program);
+  const hasSound = ["camera", "phone", "video", "window"].includes(take.kind);
+  const at = s.takes.findIndex((x) => x.id === take.id);
+  const move = (by: number) => {
+    const ids = s.takes.map((x) => x.id);
+    ids.splice(at, 1);
+    ids.splice(at + by, 0, take.id);
+    act("order", { ids }).catch(say);
+  };
+  const save = () => act("changeTake", { take: { ...t, volume: take.volume, muted: take.muted } }).then(onClose, say);
+  return (
+    <>
+      <Dialog open={!removing} onClose={onClose} title={take.name} footer={(
+        <>
+          {take.kind === "wait" ? null : <Button variant="ghost" className="mr-auto" isDisabled={air} onPress={() => setRemoving(true)} data-testid="remove"><Trash2 size={18} aria-hidden />Quitar</Button>}
+          <Button variant="secondary" onPress={onClose}>Volver</Button>
+          <Button onPress={save} isDisabled={!t.name.trim()} data-testid="save">Guardar</Button>
+        </>
+      )}>
+        <div className="flex flex-col gap-5">
+          <Field label="Nombre de la toma" value={t.name} onChange={(name) => set({ name })} testId="take-name" />
+          <Field label="Rótulo: nombre" value={t.title ?? ""} onChange={(title) => set({ title })} placeholder="Lucía Marroquín" help="Sale sobre la imagen cuando esta toma está al aire." testId="take-title" />
+          <Field label="Rótulo: segunda línea" value={t.subtitle ?? ""} onChange={(subtitle) => set({ subtitle })} placeholder="Conductora" />
+          {hasSound ? <Toggle label="Usar su sonido" help="Se oye solo mientras la toma está al aire." on={t.sound} onChange={(sound) => set({ sound })} testId="take-sound" /> : null}
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="min-w-0 flex-1 basis-40 text-[15px] font-medium">Lugar: {at + 1} de {s.takes.length}</span>
+            <Button variant="secondary" isIconOnly className="size-11" isDisabled={at === 0} aria-label="Mover antes" onPress={() => move(-1)}><ArrowLeft size={18} aria-hidden /></Button>
+            <Button variant="secondary" isIconOnly className="size-11" isDisabled={at === s.takes.length - 1} aria-label="Mover después" onPress={() => move(1)}><ArrowRight size={18} aria-hidden /></Button>
+          </div>
+          {take.kind === "phone" ? <PhoneGuide s={s} id={take.id} /> : null}
+          {air ? <p className="text-sm text-[var(--muted)]">Está al aire: para quitarla, pasa antes a otra toma.</p> : null}
+        </div>
+      </Dialog>
+      <Ask open={removing} onClose={() => setRemoving(false)} title={`¿Quitar «${take.name}»?`} yes="Quitar" danger onYes={() => act("removeTake", { id: take.id }).then(onClose, say)}>
+        <p>{users.length ? `También se quitará ${users.map((u) => `«${u.name}»`).join(" y ")}, que la usa.` : "Puedes agregarla otra vez cuando quieras."}</p>
+      </Ask>
+    </>
+  );
+}

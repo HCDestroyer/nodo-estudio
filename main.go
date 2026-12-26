@@ -1,0 +1,126 @@
+//go:build windows
+
+// Command nodo-estudio is a live studio for one computer.
+//
+//	nodo-estudio                      open its window
+//	nodo-estudio serve -listen addr   only its page, for a browser of this computer
+//	nodo-estudio version
+//
+// It must be in the engine's bin/64bit: the video library looks for its helpers next to the program.
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"regexp"
+	"time"
+
+	"nodo/estudio/estudio"
+	"nodo/estudio/web"
+)
+
+var version = "dev"
+
+func main() {
+	if len(os.Args) < 2 {
+		window()
+		return
+	}
+	switch os.Args[1] {
+	case "serve":
+		serve(os.Args[2:])
+	case "version":
+		fmt.Println(version)
+	default:
+		fmt.Fprintln(os.Stderr, "usage: nodo-estudio [serve | version]")
+		os.Exit(2)
+	}
+}
+
+// home is where the settings, the engine's things and the log go.
+func home() string {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		dir = "."
+	}
+	return filepath.Join(dir, "NodoEstudio")
+}
+
+// root is the engine's folder: this program is in its bin/64bit.
+func root() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Dir(filepath.Dir(filepath.Dir(exe))), nil
+}
+
+func open(dir string) (*estudio.Studio, error) {
+	r, err := root()
+	if err != nil {
+		return nil, err
+	}
+	return estudio.Open(estudio.Options{Root: r, Data: filepath.Join(dir, "motor"), Settings: filepath.Join(dir, "estudio.json"), Log: func(s string) { log.Print(s) }})
+}
+
+// secret is what a log must not keep: people send it when something fails.
+var secret = regexp.MustCompile(`(?i)(passphrase|streamid|key|pass)=[^&\s"']+`)
+
+type quiet struct{ w io.Writer }
+
+func (q quiet) Write(b []byte) (int, error) {
+	_, err := q.w.Write(secret.ReplaceAll(b, []byte("$1=…")))
+	return len(b), err
+}
+
+// logTo keeps this run's log and the one before.
+func logTo(dir string) {
+	if os.MkdirAll(dir, 0o700) != nil {
+		return
+	}
+	file := filepath.Join(dir, "registro.txt")
+	_ = os.Rename(file, filepath.Join(dir, "registro-anterior.txt"))
+	if f, err := os.OpenFile(file, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); err == nil {
+		log.SetOutput(quiet{f})
+	}
+	log.Printf("Nodo Estudio %s", version)
+}
+
+func newServer(h http.Handler) *http.Server {
+	return &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
+}
+
+func serve(args []string) {
+	fs := flag.NewFlagSet("serve", flag.ExitOnError)
+	dir := fs.String("dir", home(), "where the settings are")
+	at := fs.String("listen", "127.0.0.1:0", "address of the page (only this computer can open it)")
+	_ = fs.Parse(args)
+	logTo(*dir)
+	s, err := open(*dir)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "nodo-estudio:", err)
+		os.Exit(1)
+	}
+	defer s.Close()
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer cancel()
+	ln, err := net.Listen("tcp", *at)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "nodo-estudio:", err)
+		return
+	}
+	v := estudio.NewServer(s, web.UI(), nil)
+	defer v.Close()
+	srv := newServer(v)
+	defer context.AfterFunc(ctx, func() { srv.Close() })()
+	fmt.Println(v.Enter(ln.Addr().String()))
+	_ = srv.Serve(ln)
+}

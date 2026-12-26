@@ -1,0 +1,71 @@
+import { useEffect, useState } from "react";
+import { Button } from "@heroui/react";
+import { AlertTriangle, Check, Circle } from "lucide-react";
+import { act, type State } from "./api";
+import { Ask } from "./Dialog";
+import { clock, health, say } from "./words";
+
+export type View = "live" | "output" | "add" | "review";
+
+/** Seconds since a moment, going on by themselves. */
+export function Since({ at }: { at: number }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(t);
+  }, []);
+  return <span className="tabular-nums">{clock(now / 1000 - at)}</span>;
+}
+
+export function Mark() {
+  return <img src="./favicon.svg" alt="" width={28} height={28} />;
+}
+
+export function HealthLine({ s }: { s: State }) {
+  const h = health(s);
+  const Icon = h.tone === "good" ? Check : AlertTriangle;
+  const tone = h.tone === "good" ? "text-[var(--accent)]" : h.tone === "warn" ? "text-[var(--amber)]" : "text-[var(--air-text)]";
+  return (
+    <p role="status" className="flex min-w-0 items-center gap-2 text-sm text-[var(--muted)]" data-testid="health" data-tone={h.tone}>
+      <Icon size={16} aria-hidden className={`shrink-0 ${tone}`} />
+      <span className="min-w-0">{h.text}</span>
+    </p>
+  );
+}
+
+export function Header({ s, view, onView }: { s: State; view: View; onView: (v: View) => void }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const run = (what: string) => {
+    setBusy(true);
+    act(what).catch(say).finally(() => setBusy(false));
+  };
+  const tab = (v: View, label: string, on: boolean) => (
+    <Button variant={on ? "secondary" : "ghost"} aria-current={on ? "page" : undefined} onPress={() => onView(v)}>{label}</Button>
+  );
+  return (
+    <header className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 border-b border-[var(--separator)] px-5 py-2.5">
+      <div className="flex min-w-0 items-center gap-2.5"><Mark /><h1 className="min-w-0 break-words text-base font-semibold">{s.name}</h1></div>
+      <nav aria-label="Secciones" className="flex gap-1">
+        {tab("live", "En vivo", view === "live" || view === "add")}
+        {tab("output", "Salida", view === "output" || view === "review")}
+      </nav>
+      <div className="flex min-w-0 flex-1 basis-56 justify-end"><HealthLine s={s} /></div>
+      <Button variant="secondary" isDisabled={busy || s.recording?.ending} onPress={() => run(s.recording ? "stopRecording" : "startRecording")} data-testid="record">
+        <Circle size={14} aria-hidden className={s.recording ? "fill-[var(--air)] text-[var(--air)]" : ""} />
+        {s.recording ? <span>Detener grabación <Since at={s.recording.since} /></span> : "Grabar"}
+      </Button>
+      {s.air ? (
+        <div className="flex items-center gap-4">
+          <strong className="font-semibold text-[var(--air-text)]">Al aire <Since at={s.air.since} /></strong>
+          <Button className="bg-[#cf2a2e] text-white" isDisabled={s.air.ending} onPress={() => setAsking(true)} data-testid="end">{s.air.ending ? "Terminando" : "Terminar"}</Button>
+        </div>
+      ) : (
+        <Button onPress={() => { onView("review"); act("check").catch(say); }} data-testid="to-air">Salir al aire</Button>
+      )}
+      <Ask open={asking} onClose={() => setAsking(false)} title="¿Terminar la transmisión?" yes="Terminar" danger onYes={() => run("stopAir")}>
+        <p>Quien la esté viendo dejará de recibirla.{s.recording ? " La grabación sigue hasta que la detengas." : ""}</p>
+      </Ask>
+    </header>
+  );
+}

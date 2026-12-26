@@ -43,6 +43,8 @@ type Studio struct {
 	opt Options
 	e   *motor.Engine
 
+	video motor.Video
+
 	mu       sync.Mutex // before the engine's thread, never after
 	set      Settings
 	open     map[string]*one
@@ -89,7 +91,7 @@ func Open(opt Options) (*Studio, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Studio{opt: opt, e: e, set: set, open: map[string]*one{}, mics: map[string]*channel{}, monitors: map[string]*motor.Monitor{}, stop: make(chan struct{})}
+	s := &Studio{opt: opt, e: e, video: motor.Video{Width: h * 16 / 9, Height: h, FPS: set.Output.FPS}, set: set, open: map[string]*one{}, mics: map[string]*channel{}, monitors: map[string]*motor.Monitor{}, stop: make(chan struct{})}
 	s.encoder = pickEncoder(e.Encoders())
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -120,10 +122,8 @@ func Open(opt Options) (*Studio, error) {
 	return s, nil
 }
 
-func (s *Studio) size() motor.Video {
-	h := s.set.Output.Height
-	return motor.Video{Width: h * 16 / 9, Height: h, FPS: s.set.Output.FPS}
-}
+// size of the picture. It is the one the engine started with: the settings may ask for another for the next start.
+func (s *Studio) size() motor.Video { return s.video }
 
 // Close ends the air, the recording and the engine.
 func (s *Studio) Close() {

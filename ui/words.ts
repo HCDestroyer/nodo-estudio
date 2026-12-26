@@ -1,0 +1,94 @@
+import { toast } from "@heroui/react";
+import type { Check, State } from "./api";
+
+export const num = (v: number, digits = 1) => v.toLocaleString("es", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+export const mbit = (v: number) => `${num(v)} Mbit/s`;
+
+export function clock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const two = (n: number) => String(n).padStart(2, "0");
+  const h = Math.floor(s / 3600);
+  return `${h ? `${h}:` : ""}${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
+}
+
+const ERRORS: Record<string, string> = {
+  "on air": "Está al aire: pasa antes a otra toma.",
+  "not found": "Ya no está. Puede que lo hayan quitado o movido.",
+  full: "Ya hay 16. Quita uno para agregar otro.",
+  invalid: "Falta algún dato o no es válido.",
+  "cannot open": "No se pudo abrir. Mira si otro programa lo está usando.",
+  address: "Esa dirección no es válida. Cópiala completa del servidor: empieza con srtla://, srt:// o rtmp://.",
+  busy: "Ya está en uso.",
+  "no connection": "Esta computadora no está en ninguna red.",
+  lost: "Nodo Estudio no responde.",
+};
+export const wordsFor = (e: unknown) => ERRORS[e instanceof Error ? e.message : String(e)] ?? "No se pudo hacer. Inténtalo otra vez.";
+export const say = (e: unknown) => void toast.danger(wordsFor(e));
+
+const WHY: Record<string, string> = {
+  password: "El servidor no acepta la clave de la dirección.",
+  refused: "El servidor no acepta esta señal.",
+  name: "No se encuentra el servidor: revisa la dirección o el internet.",
+  silent: "El servidor no contesta.",
+  cut: "Se cortó la conexión con el servidor.",
+};
+
+export interface Health { tone: "good" | "warn" | "bad"; text: string }
+
+/** One line that says whether something needs care, and what. */
+export function health(s: State): Health {
+  const a = s.air;
+  if (a?.ending) return { tone: "good", text: "Terminando de enviar" };
+  if (a?.broken) return { tone: "bad", text: `${WHY[a.why] ?? "La señal no está llegando."} Reintentando.` };
+  if (s.late > 5) return { tone: "warn", text: "Esta computadora no alcanza a dibujar todo" };
+  if (a) {
+    const live = s.networks.filter((n) => n.on && n.state === "live").length;
+    if (!a.mbps) return { tone: "warn", text: "Conectando con el servidor" };
+    if (a.kbps < s.output.kbps * 0.7) return { tone: "warn", text: `Internet justo: la calidad bajó a ${mbit(a.kbps / 1000)}` };
+    return { tone: "good", text: `Todo bien: ${mbit(a.mbps)}${a.many ? ` por ${live === 1 ? "1 conexión" : `${live} conexiones`}` : ""}` };
+  }
+  if (s.saveError) return { tone: "warn", text: "No se pueden guardar los cambios en este disco" };
+  if (!s.output.address) return { tone: "warn", text: "Falta decir a dónde sale" };
+  return { tone: "good", text: "Listo para salir" };
+}
+
+const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${num(n, 0)} ${many}`);
+const list = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`);
+
+/** What each check found, in words, and what to do about it. */
+export function checkWords(c: Check, s: State): { title: string; text: string; fix?: "live" | "output" | "sound" | "add" } {
+  const names = list((c.about ?? []).map((id) => s.takes.find((t) => t.id === id)?.name ?? s.mics.find((m) => m.id === id)?.name ?? "").filter(Boolean));
+  const v = c.value ?? 0;
+  const busy = c.state === "busy";
+  switch (c.id) {
+    case "cameras":
+      if (c.why === "none") return { title: "Tomas", text: "Solo está la pantalla de espera.", fix: "add" };
+      return { title: "Tomas", text: c.why === "dark" ? `Sin imagen: ${names}.` : `${plural(v, "toma", "tomas")} con imagen.`, fix: c.why ? "live" : undefined };
+    case "sound":
+      if (c.why === "none") return { title: "Sonido", text: "No hay ningún sonido encendido.", fix: "sound" };
+      if (c.why === "silent") return { title: "Sonido", text: "No se ha oído nada en los últimos segundos. Habla al micrófono y revisa otra vez.", fix: "live" };
+      if (c.why === "loud") return { title: "Sonido", text: `Demasiado fuerte, se oirá distorsionado: ${names}.`, fix: "live" };
+      return { title: "Sonido", text: "Se oye bien." };
+    case "server":
+      if (busy) return { title: "Destino", text: "Llamando al servidor." };
+      if (c.why === "none") return { title: "Destino", text: "Falta la dirección que te da el servidor.", fix: "output" };
+      if (c.why === "address") return { title: "Destino", text: "La dirección no es válida.", fix: "output" };
+      if (c.why === "unknown") return { title: "Destino", text: "Este servidor solo contesta al salir al aire: no se puede comprobar antes." };
+      if (c.state === "bad") return { title: "Destino", text: "El servidor no contesta. Revisa la dirección y el internet.", fix: "output" };
+      return { title: "Destino", text: `El servidor contesta. Sale en ${s.output.height}p a ${s.output.fps} cuadros.` };
+    case "connections":
+      if (busy) return { title: "Conexiones", text: "Midiendo cuánto dan." };
+      if (c.why === "none") return { title: "Conexiones", text: "No hay ninguna conexión encendida.", fix: "output" };
+      if (c.why === "tight") return { title: "Conexiones", text: `Dan ${mbit(v)}, justo para la calidad elegida. Agrega otra o baja la calidad.`, fix: "output" };
+      if (c.why === "unknown") return { title: "Conexiones", text: `${plural(v, "conexión lista", "conexiones listas")}.` };
+      return { title: "Conexiones", text: `Dan ${mbit(v)} entre todas: hay de sobra.` };
+    case "card":
+      if (c.why === "processor") return { title: "Tarjeta de video", text: "No hay una que comprima video: lo hará el procesador." };
+      if (c.why === "busy") return { title: "Tarjeta de video", text: "Está muy ocupada. Cierra otros programas o usa 720p." };
+      return { title: "Tarjeta de video", text: "Lista y con margen." };
+    default:
+      if (c.why === "off") return { title: "Grabación", text: "No se grabará al salir al aire.", fix: "output" };
+      if (c.why === "full") return { title: "Grabación", text: "El disco está lleno: no se podrá grabar.", fix: "output" };
+      return { title: "Grabación", text: `Caben unas ${num(v)} horas más.`, fix: c.why === "tight" ? "output" : undefined };
+  }
+}

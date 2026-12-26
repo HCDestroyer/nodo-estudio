@@ -23,7 +23,7 @@ func (s *Studio) openTake(t Take) {
 	case KindWait:
 		o.src = motor.NewSource("color_source_v3", t.ID, motor.Settings{"color": 0xff0f0c0b, "width": v.Width, "height": v.Height})
 		o.scene.Add(o.src, full, false)
-		words := textSource("Volvemos en un momento", v.Height/18, 0xf6f4f3, false)
+		words := textSource("Volvemos en un momento", v.Height/12, 0xf6f4f3, false)
 		o.extra = append(o.extra, words)
 		w, h := words.Size()
 		o.scene.Add(words, motor.Rect{X: float32(v.Width-w) / 2, Y: float32(v.Height-h) / 2, W: float32(w), H: float32(h)}, false)

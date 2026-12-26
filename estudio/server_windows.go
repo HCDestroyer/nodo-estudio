@@ -253,6 +253,7 @@ func (v *Server) events(w http.ResponseWriter, r *http.Request) {
 	for i := 0; ; i++ {
 		if i%2 == 0 {
 			st := v.s.State()
+			st.Native = v.desk != nil
 			if v.phone {
 				st = st.forPhone()
 			}

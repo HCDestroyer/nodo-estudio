@@ -199,7 +199,7 @@ func (s *Studio) checkCard() Check {
 	if s.encoder == "obs_x264" {
 		c.State, c.Why = CheckWarn, "processor"
 	}
-	if h := s.e.Health(); h.FrameMs > 800/float64(s.set.Output.FPS) {
+	if h := s.e.Health(); h.FrameMs > 800/float64(s.video.FPS) {
 		c.State, c.Why = CheckWarn, "busy"
 	}
 	return c

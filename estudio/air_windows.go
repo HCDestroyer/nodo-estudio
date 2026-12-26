@@ -402,10 +402,10 @@ func (s *Studio) startRecording() error {
 
 func (s *Studio) recordKbps() int {
 	k := 12000
-	if s.set.Output.Height == 720 {
+	if s.video.Height == 720 {
 		k = 7000
 	}
-	if s.set.Output.FPS == 60 {
+	if s.video.FPS == 60 {
 		k = k * 3 / 2
 	}
 	return k
