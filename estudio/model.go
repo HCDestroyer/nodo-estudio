@@ -95,7 +95,7 @@ type Settings struct {
 	Program  string    `json:"program"`
 	FadeMs   int       `json:"fadeMs"`
 	Graphics []Graphic `json:"graphics"`
-	Designs  []Graphic `json:"designs,omitempty"` // kept to be used again in any panel
+	Designs  []Graphic `json:"designs"` // kept to be used again in any panel
 	Output   Output    `json:"output"`
 	Nodo     NodoLink  `json:"nodo"`
 	Auto     Auto      `json:"auto"`
@@ -168,6 +168,9 @@ func (s *Settings) repair() {
 	}
 	if s.Graphics == nil {
 		s.Graphics = []Graphic{}
+	}
+	if s.Designs == nil {
+		s.Designs = []Graphic{}
 	}
 	for i := range s.Graphics {
 		if s.Graphics[i].Items == nil {

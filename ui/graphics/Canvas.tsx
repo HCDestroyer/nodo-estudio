@@ -41,3 +41,22 @@ export function CanvasView({ g, files, part = "all", still, program }: { g: Grap
     </div>
   );
 }
+
+/** The size of a layer in a picture of 1920 by 1080. */
+export const px = (l: Pick<CanvasLayer, "w" | "h">) => `${Math.round(l.w * 19.2)} × ${Math.round(l.h * 10.8)}`;
+export const layerName = (l: CanvasLayer) => l.name || (l.kind === "text" && l.text ? l.text : LAYER_NAMES[l.kind]);
+
+/** Where the pictures that are missing will go. On air nothing is seen there. */
+export function EmptyPlaces({ g, words }: { g: Graphic; words?: boolean }) {
+  const layers = g.layers ?? [];
+  const at = layers.findIndex((l) => l.kind === "program" && !l.hidden);
+  const program = layers[at];
+  return layers.filter((l) => l.kind === "media" && !l.items.length && !l.hidden).map((l) => {
+    const below = program && layers.indexOf(l) < at && l.w > 99 && l.h > 99; // its words where the program does not cover them
+    return (
+      <div key={l.id} className="pointer-events-none absolute border border-dashed border-white/60" style={{ left: `${l.x}%`, top: `${l.y}%`, width: `${l.w}%`, height: `${l.h}%` }}>
+        {words ? <div className={`grid w-full place-content-center overflow-hidden p-1 text-center text-[clamp(10px,2.1cqh,14px)] leading-tight text-white ${below ? "absolute bottom-0" : "h-full bg-black/35"}`} style={below ? { height: `${Math.max(8, 100 - program.y - program.h)}%` } : undefined}><strong className="break-words">{layerName(l)}</strong><span>{px(l)}</span></div> : null}
+      </div>
+    );
+  });
+}

@@ -10,7 +10,7 @@ import { Colour, Items, Range, seconds } from "./Pieces";
 import { Places, Stage } from "./Stage";
 import { covers, FONTS, kindName, MOTIONS, sample, STYLES } from "./styles";
 
-function Choice({ label, value, options, onChange }: { label: string; value: string; options: { id: string; name: string }[]; onChange: (v: string) => void }) {
+export function Choice({ label, value, options, onChange }: { label: string; value: string; options: { id: string; name: string }[]; onChange: (v: string) => void }) {
   return (
     <div className="flex flex-col gap-2">
       <span className="text-sm font-medium">{label}</span>

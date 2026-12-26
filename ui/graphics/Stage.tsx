@@ -2,6 +2,8 @@ import { useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { Button } from "@heroui/react";
 import type { State } from "../api";
 import { useCell } from "../sheet";
+import { CanvasView, EmptyPlaces } from "./Canvas";
+import { holdsProgram } from "./designs";
 import { GraphicView, type Graphic } from "./Graphic";
 
 const FILES = "api/file/";
@@ -70,5 +72,13 @@ export function Places({ g, onMove }: { g: Graphic; onMove: (p: { x: number; y: 
 
 /** A small one, still. */
 export function Thumb({ g, className = "" }: { g: Graphic; className?: string }) {
+  if (g.kind === "canvas") {
+    return (
+      <div className={`g-stage aspect-video w-full ${holdsProgram(g) ? "bg-black" : "bg-[linear-gradient(160deg,#39424f,#171b21_70%)]"} ${className}`}>
+        <CanvasView g={g} files={FILES} still program={() => <div className="grid h-full w-full place-items-center bg-[linear-gradient(160deg,#39424f,#171b21_70%)] text-[7cqh] text-white">Tu programa</div>} />
+        <EmptyPlaces g={g} />
+      </div>
+    );
+  }
   return <div className={`g-stage aspect-video w-full bg-[linear-gradient(160deg,#39424f,#171b21_70%)] ${className}`}><GraphicView g={g} files={FILES} still /></div>;
 }

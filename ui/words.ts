@@ -33,6 +33,7 @@ const ERRORS: Record<string, string> = {
 };
 export const wordsFor = (e: unknown) => ERRORS[e instanceof Error ? e.message : String(e)] ?? "No se pudo hacer. Inténtalo otra vez.";
 export const say = (e: unknown) => void toast.danger(wordsFor(e));
+export const tell = (text: string) => void toast.success(text);
 
 const WHY: Record<string, string> = {
   password: "El servidor no acepta la clave de la dirección.",
