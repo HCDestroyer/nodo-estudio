@@ -69,23 +69,35 @@ func openRoad(t target) (*road, error) {
 func (r *road) close() { r.cancel(); <-r.done }
 
 // networks of this computer that can be used, with whether the person wants them.
-func networks(off []string) []uplink.Path {
+func networks(o Output) (ways []uplink.Path, lost []string) {
 	all, err := uplink.Interfaces()
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	out := []uplink.Path{}
 	for _, i := range all {
 		if i.Virtual || !i.Gateway && i.Kind != uplink.KindMobile {
 			continue
 		}
-		use := uplink.UseNormal
-		if slices.Contains(off, i.ID) {
-			use = uplink.UseOff
+		lost = append(lost, i.Lost()...)
+		out = append(out, i.Path(o.use(i.ID)))
+		for _, x := range i.Others() {
+			p := x.Path(uplink.UseOff) // they may share the way: only those that are asked for
+			if slices.Contains(o.More, x.ID) {
+				p.Use = uplink.UseNormal
+			}
+			out = append(out, p)
 		}
-		out = append(out, i.Path(use))
 	}
-	return out
+	return out, lost
+}
+
+// use says whether a connection is wanted.
+func (o *Output) use(id string) string {
+	if slices.Contains(o.Off, id) {
+		return uplink.UseOff
+	}
+	return uplink.UseNormal
 }
 
 // useNetworks takes the networks there are now: a phone may have been plugged in. s.mu is held.
@@ -145,6 +157,11 @@ func (s *Studio) airSettings(kbps int) motor.Settings {
 func (s *Studio) StartAir() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.cut = Doing{}
+	return s.startAir()
+}
+
+func (s *Studio) startAir() error {
 	if s.air != nil {
 		return ErrBusy
 	}
@@ -196,6 +213,7 @@ func (s *Studio) StartAir() error {
 	a.out.SetReconnect(0, 1) // this program tries again by itself, for as long as it takes
 	a.open(a.since)
 	s.nodo.onAir()
+	s.doing(func(d *Doing) { d.Air = true })
 	if s.set.Output.RecordOnAir && s.rec == nil {
 		if err := s.startRecording(); err != nil {
 			s.notice = "recording"
@@ -251,6 +269,7 @@ func (s *Studio) wait(done func() bool) {
 func (s *Studio) finishAir() {
 	a := s.air
 	s.air = nil
+	s.doing(func(d *Doing) { d.Air = false })
 	s.leaving.Add(1)
 	go func() {
 		defer s.leaving.Done()
@@ -424,6 +443,7 @@ func (s *Studio) startRecording() error {
 		s.finishRecording()
 		return ErrOpen
 	}
+	s.doing(func(d *Doing) { d.Record = true })
 	return nil
 }
 
@@ -492,6 +512,7 @@ func (s *Studio) followRecording(r *recording, now time.Time) {
 func (s *Studio) finishRecording() {
 	r := s.rec
 	s.rec = nil
+	s.doing(func(d *Doing) { d.Record = false })
 	s.e.Do(func() {
 		if r.out != nil {
 			r.out.Release()

@@ -141,6 +141,7 @@ func (s *Studio) startPilot(mode string) error {
 		p.list, p.since = a.Channel.now(time.Now())
 	}
 	a.On = mode == PilotChannel
+	s.set.Doing.Cameras = mode == PilotCameras
 	s.keep()
 	return nil
 }

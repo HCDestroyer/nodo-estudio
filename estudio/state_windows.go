@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"image"
 	"image/jpeg"
+	"log"
 	"math"
 	"slices"
+	"strings"
 
 	"golang.org/x/sys/windows"
 
@@ -20,6 +22,8 @@ type State struct {
 	Air       *AirState       `json:"air"`
 	Nodo      *NodoState      `json:"nodo"` // in the place of the settings', that have the key
 	Panels    []PanelInfo     `json:"panels"`
+	Cut       bool            `json:"cut"`      // the last run was cut while on air or recording
+	LostNets  []string        `json:"lostNets"` // addresses that another router gave, of no use
 	Pilot     *PilotState     `json:"pilot"`
 	Mixer     *MixerState     `json:"mixer"` // the ATEM
 	Recording *RecState       `json:"recording"`
@@ -63,6 +67,7 @@ type Network struct {
 	ID    string  `json:"id"`
 	Name  string  `json:"name"`
 	Kind  string  `json:"kind"`
+	Extra bool    `json:"extra"` // one more address of a card that is there already
 	On    bool    `json:"on"`
 	State string  `json:"state"`
 	Mbps  float64 `json:"mbps"`
@@ -83,6 +88,7 @@ func (s *Studio) State() State {
 	st.Settings.Nodo = NodoLink{}
 	st.Mixer = s.desk.state(s.set.deskTake())
 	st.Panels = s.panelList()
+	st.Cut, st.LostNets = s.cut.any() && s.air == nil && s.rec == nil, s.lostNets
 	st.Pilot = s.pilot.state(&s.set.Auto.Channel)
 	st.Warming = !s.noWeb && !s.layer.drawn
 	st.Graphics = slices.Clone(s.set.Graphics)
@@ -93,6 +99,9 @@ func (s *Studio) State() State {
 	}
 	if st.Output.Off = slices.Clone(st.Output.Off); st.Output.Off == nil {
 		st.Output.Off = []string{}
+	}
+	if st.Output.More = slices.Clone(st.Output.More); st.Output.More == nil {
+		st.Output.More = []string{}
 	}
 	if s.encoder == "obs_x264" {
 		st.Encoder = "processor"
@@ -119,7 +128,7 @@ func (s *Studio) State() State {
 		}
 	}
 	for _, n := range s.nets {
-		x := Network{ID: n.ID, Name: n.Name, Kind: n.Kind, On: n.Use != uplink.UseOff, State: uplink.StateIdle}
+		x := Network{Extra: strings.HasSuffix(n.ID, " "+n.Key), ID: n.ID, Name: n.Name, Kind: n.Kind, On: n.Use != uplink.UseOff, State: uplink.StateIdle}
 		for _, l := range links {
 			if l.ID == n.ID {
 				x.State, x.Mbps, x.RTTMs, x.Loss = l.State, round1(l.Mbps), math.Round(l.RTTMs), round1(l.LossPct)
@@ -198,12 +207,15 @@ func (s *Studio) SetOutput(o Output) error {
 		a.kbps, a.care = o.Kbps, care{}
 		a.video.Update(s.airSettings(o.Kbps))
 	}
-	s.set.Output = o
-	for i := range s.nets {
-		s.nets[i].Use = uplink.UseNormal
-		if slices.Contains(o.Off, s.nets[i].ID) {
-			s.nets[i].Use = uplink.UseOff
+	if o.Startup != s.set.Output.Startup && s.opt.Startup != nil {
+		if err := s.opt.Startup(o.Startup); err != nil {
+			log.Printf("startup: %v", err)
+			return ErrOpen
 		}
+	}
+	s.set.Output = o
+	if s.fixedNets == nil {
+		s.nets, s.lostNets = networks(o)
 	}
 	s.useNetworks(slices.Clone(s.nets))
 	s.review = Review{}

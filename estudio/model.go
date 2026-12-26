@@ -41,6 +41,7 @@ type Take struct {
 	Device string   `json:"device,omitempty"` // camera, screen or window
 	File   string   `json:"file,omitempty"`
 	URL    string   `json:"url,omitempty"`  // web page or signal of the network
+	Zoom   int      `json:"zoom,omitempty"` // web page: percent, 0 is as it comes
 	Port   int      `json:"port,omitempty"` // phone
 	Key    string   `json:"key,omitempty"`  // phone
 	Layout string   `json:"layout,omitempty"`
@@ -77,7 +78,9 @@ type Output struct {
 	FPS          int      `json:"fps"`
 	RecordOnAir  bool     `json:"recordOnAir"`
 	Folder       string   `json:"folder"`
-	Off          []string `json:"off"` // connections that are not used
+	Off          []string `json:"off"`     // connections that are not used
+	More         []string `json:"more"`    // other addresses of a card that are used too
+	Startup      bool     `json:"startup"` // when Windows starts, it opens and goes on with what was cut
 	AutoQuality  bool     `json:"autoQuality"`
 	EmergencyCut bool     `json:"emergencyCut"`
 }
@@ -95,6 +98,7 @@ type Settings struct {
 	Output   Output    `json:"output"`
 	Nodo     NodoLink  `json:"nodo"`
 	Auto     Auto      `json:"auto"`
+	Doing    Doing     `json:"doing"`
 }
 
 var (
@@ -254,6 +258,9 @@ func (s *Settings) check(t *Take) error {
 		var err error
 		if t.URL, err = webAddress(t.URL); err != nil {
 			return err
+		}
+		if t.Zoom != 0 && (t.Zoom < 25 || t.Zoom > 400) {
+			return ErrInvalid
 		}
 	case KindStream:
 		t.URL = strings.TrimSpace(t.URL)

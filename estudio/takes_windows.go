@@ -51,7 +51,7 @@ func (s *Studio) input(t Take) (string, motor.Settings) {
 	case KindImage:
 		return "image_source", motor.Settings{"file": filepath.ToSlash(t.File)}
 	case KindWeb:
-		return webPage(t.URL, s.size(), "")
+		return s.webTake(t)
 	case KindSaver:
 		if s.noWeb {
 			return "color_source_v3", motor.Settings{"color": 0xff0f0c0b, "width": s.size().Width, "height": s.size().Height}
@@ -118,6 +118,9 @@ func (s *Studio) closeTake(id string) {
 		return
 	}
 	delete(s.open, id)
+	if o.src != 0 && s.using.src == o.src {
+		s.endUse(true)
+	}
 	if o.meter != nil {
 		o.meter.Close()
 	}
@@ -208,9 +211,12 @@ func (s *Studio) ChangeTake(n Take) error {
 	next := *t
 	next.Name, next.Title, next.Subtitle, next.Sound, next.Volume, next.Muted, next.Loop = n.Name, n.Title, n.Subtitle, n.Sound, n.Volume, n.Muted, n.Loop
 	next.Mixer, next.Group = n.Mixer, n.Group
-	moved := t.Kind == KindStream && n.URL != "" && n.URL != t.URL
+	moved := (t.Kind == KindStream || t.Kind == KindWeb) && n.URL != "" && n.URL != t.URL
 	if moved {
 		next.URL = n.URL
+	}
+	if t.Kind == KindWeb && n.Zoom != t.Zoom {
+		next.Zoom, moved = n.Zoom, true
 	}
 	var old []Item
 	if t.Kind == KindSaver && n.Saver != nil {
@@ -244,7 +250,8 @@ func (s *Studio) ChangeTake(n Take) error {
 		}
 		if o := s.open[n.ID]; o != nil {
 			if moved {
-				o.src.Update(next.streamSettings())
+				_, set := s.input(next)
+				o.src.Update(set)
 			}
 			if loops || heard {
 				_, set := s.input(next)

@@ -61,6 +61,11 @@ const (
 
 // window opens the studio in its own window: its page, served on 127.0.0.1, in WebView2, with the monitors over it.
 func window() {
+	dir := home()
+	again := len(os.Args) > 1 && (os.Args[1] == back || os.Args[1] == atStart)
+	if len(os.Args) > 1 && os.Args[1] == atStart && !estudio.WasLive(filepath.Join(dir, "estudio.json")) {
+		return // Windows started, and there is nothing to go on with
+	}
 	name, _ := windows.UTF16PtrFromString(`Local\NodoEstudio`)
 	if _, err := windows.CreateMutex(nil, false, name); err == windows.ERROR_ALREADY_EXISTS {
 		title, _ := windows.UTF16PtrFromString(windowTitle)
@@ -71,7 +76,6 @@ func window() {
 		}
 		return
 	}
-	dir := home()
 	logTo(dir)
 	// With the computer busy, the program on air goes before the rest.
 	if err := windows.SetPriorityClass(windows.CurrentProcess(), windows.ABOVE_NORMAL_PRIORITY_CLASS); err != nil {
@@ -98,7 +102,7 @@ func window() {
 	procShowWindow.Call(h, swMaximize)
 
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &running{}
+	r := &running{again: again}
 	done := make(chan struct{})
 	go func() { // the window is there from the first moment; the engine takes a few seconds
 		defer close(done)
@@ -110,6 +114,7 @@ func window() {
 	procShowWindow.Call(h, 0)
 	<-done
 	r.close()
+	r.g.leave()
 }
 
 // running is the studio once the engine is open.
@@ -119,6 +124,9 @@ type running struct {
 	d   *desk
 	v   *estudio.Server
 	srv *http.Server
+	g   *guardian
+	// again: it was opened to go on with what was cut.
+	again bool
 }
 
 func (r *running) start(ctx context.Context, w webview2.WebView, h uintptr, dir string) {
@@ -134,6 +142,10 @@ func (r *running) start(ctx context.Context, w webview2.WebView, h uintptr, dir 
 	r.mu.Lock()
 	r.s = s
 	r.mu.Unlock()
+	r.g = watched(ctx, s)
+	if r.again {
+		go func() { _ = s.ComeBack() }()
+	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		fail("No hay un puerto libre en esta computadora.", err)
@@ -156,6 +168,9 @@ func (r *running) start(ctx context.Context, w webview2.WebView, h uintptr, dir 
 	go func() { _ = srv.Serve(ln) }()
 	go keepAwake(ctx, s.Live)
 	page := v.Enter(ln.Addr().String())
+	if tellPage != "" {
+		_ = os.WriteFile(filepath.Join(dir, tellPage), []byte(page), 0o600)
+	}
 	w.Dispatch(func() { w.Navigate(page) })
 	go watchPage(ctx, w, v, page)
 }

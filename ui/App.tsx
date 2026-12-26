@@ -13,6 +13,8 @@ import { AutoView } from "./auto/AutoView";
 import { say } from "./words";
 
 const NOTICES: Record<string, string> = {
+  back: "Nodo Estudio se cerró de golpe y ya volvió donde estaba. Revisa que todo se vea bien.",
+  "back failed": "Nodo Estudio se cerró de golpe y no pudo volver al aire. Revisa a dónde sale y toca «Salir al aire».",
   recording: "La grabación se detuvo o no pudo empezar. Revisa que haya espacio en el disco y que la carpeta exista.",
 };
 
@@ -37,6 +39,15 @@ export function App() {
       {phone ? <Remote s={s} /> : (
         <>
           <Header s={s} view={view} onView={setView} />
+          {s.cut ? (
+            <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--separator)] bg-[#2a2310] px-5 py-2 text-sm" data-testid="was-cut">
+              <p className="min-w-0 flex-1 basis-72">La última vez se cortó mientras transmitías o grababas.</p>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="secondary" onPress={() => act("leaveCut").catch(say)}>Dejarlo así</Button>
+                <Button size="sm" onPress={() => act("comeBack").catch(say)} data-testid="come-back">Seguir donde iba</Button>
+              </div>
+            </div>
+          ) : null}
           {notice ? (
             <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--separator)] bg-[#2a2310] px-5 py-2 text-sm">
               <p className="min-w-0 flex-1 basis-72">{notice}</p>

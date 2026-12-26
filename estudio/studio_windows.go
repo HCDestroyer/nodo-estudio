@@ -28,7 +28,9 @@ type Options struct {
 	UI       fs.FS  // the page, which also draws the graphics
 	Log      func(string)
 	// USB talks with an ATEM plugged to this computer; nil when there is no way.
-	USB func(ctx context.Context, orders <-chan mixer.Order, tell func(mixer.State)) error
+	// Startup makes Windows open the program when it starts, or not.
+	Startup func(on bool) error
+	USB     func(ctx context.Context, orders <-chan mixer.Order, tell func(mixer.State)) error
 }
 
 // one is a take that is open.
@@ -62,10 +64,15 @@ type Studio struct {
 	mu        sync.Mutex // before the engine's thread, never after
 	set       Settings
 	open      map[string]*one
+	using     using // the page someone is using
+	again     bool
 	mics      map[string]*channel
 	fade      motor.Transition
 	layer     layer
 	pace      pace
+	lostNets  []string // addresses of no use
+	cut       Doing    // what the last run left without ending
+	beats     atomic.Uint64
 	pilot     pilot
 	panels    map[string]*Panel // those that are not open
 	lostPanel bool              // one could not be read
@@ -135,7 +142,12 @@ func Open(opt Options) (*Studio, error) {
 		e.Sheet(6, func(m *image.RGBA) { s.sheet.Store(m) })
 	})
 	s.openLayer()
-	s.useNetworks(networks(set.Output.Off))
+	ways, lost := networks(set.Output)
+	s.lostNets = lost
+	s.useNetworks(ways)
+	if s.cut = set.Doing; !s.cut.any() {
+		s.cut = Doing{}
+	}
 	if set.Auto.On {
 		_ = s.startPilot(PilotChannel)
 	}
@@ -391,13 +403,16 @@ func (s *Studio) watch() {
 		case now = <-t.C:
 		}
 		var nets []uplink.Path
+		var lost []string
 		if i%16 == 0 { // it may take a while: not with the studio waiting
 			s.mu.Lock()
-			off := slices.Clone(s.set.Output.Off)
+			o := s.set.Output
+			o.Off, o.More = slices.Clone(o.Off), slices.Clone(o.More)
 			s.mu.Unlock()
-			nets = networks(off)
+			nets, lost = networks(o)
 		}
 		s.mu.Lock()
+		s.endUse(false)
 		h := s.e.Health()
 		s.pace.look(now, h.Frames, h.Lagged)
 		if i%4 == 0 {
@@ -408,10 +423,12 @@ func (s *Studio) watch() {
 			s.tendGraphics(now)
 		}
 		if nets != nil {
+			s.lostNets = lost
 			s.useNetworks(nets)
 		}
 		s.follow(now)
 		s.mu.Unlock()
+		s.beats.Add(1)
 	}
 }
 

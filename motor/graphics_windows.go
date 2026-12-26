@@ -54,7 +54,7 @@ func (e *Engine) Sheet(perSecond int, fn func(*image.RGBA)) {
 	}
 	g.mu.Unlock()
 	if g.tickCb == 0 {
-		g.tickCb = windows.NewCallback(func(_, _ uintptr) uintptr { e.tick(); return 0 })
+		g.tickCb = windows.NewCallback(func(_, _ uintptr) uintptr { e.tick(); e.tickLook(); return 0 })
 		call("obs_add_tick_callback", g.tickCb, 0)
 	}
 }
@@ -211,4 +211,8 @@ func (e *Engine) stopGraphics() {
 		call("gs_stagesurface_destroy", g.stage)
 		call("obs_leave_graphics")
 	}
+	e.Look(0, 0, 0, nil)
+	call("obs_enter_graphics")
+	e.freeLook()
+	call("obs_leave_graphics")
 }

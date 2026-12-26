@@ -130,6 +130,19 @@ func (v *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.Set("Content-Type", "image/jpeg")
 		h.Set("Cache-Control", "no-store")
 		_, _ = w.Write(b)
+	case "GET /api/page.jpg":
+		if v.phone {
+			http.NotFound(w, r)
+			return
+		}
+		b, err := v.s.PagePicture(r.URL.Query().Get("id"))
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		h.Set("Content-Type", "image/jpeg")
+		h.Set("Cache-Control", "no-store")
+		_, _ = w.Write(b)
 	case "GET /api/devices":
 		if v.phone {
 			http.NotFound(w, r)
@@ -187,6 +200,7 @@ type deed struct {
 	More     string          `json:"more"`
 	Input    int             `json:"input"`
 	Key      *string         `json:"key"`
+	Touches  []Touch         `json:"touches"`
 	Monitors map[string]Spot `json:"monitors"`
 }
 
@@ -246,6 +260,8 @@ func (v *Server) do(d deed) (any, error) {
 		return nil, s.ChangeMic(d.Mic)
 	case "removeMic":
 		return nil, s.RemoveMic(d.ID)
+	case "touchPage":
+		return nil, s.TouchPage(d.ID, d.Touches)
 	case "media":
 		return s.AddMedia(d.Files)
 	case "closing":
@@ -289,6 +305,11 @@ func (v *Server) do(d deed) (any, error) {
 		return nil, s.StartRecording()
 	case "stopRecording":
 		return map[string]string{"file": s.StopRecording()}, nil
+	case "comeBack":
+		return nil, s.ComeBack()
+	case "leaveCut":
+		s.LeaveCut()
+		return nil, nil
 	case "dismiss":
 		s.Dismiss()
 		return nil, nil
@@ -427,7 +448,8 @@ func (m *Remote) set(on bool) (map[string]string, error) {
 
 // lan is the address of this computer that phones of the same network reach.
 func lan() string {
-	for _, n := range networks(nil) {
+	ways, _ := networks(Output{})
+	for _, n := range ways {
 		if n.Kind != "mobile" {
 			return n.Key
 		}

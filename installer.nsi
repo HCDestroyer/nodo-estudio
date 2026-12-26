@@ -171,4 +171,5 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\Nodo Estudio.lnk"
   Delete "$DESKTOP\Nodo Estudio.lnk"
   DeleteRegKey HKCU "${UNINST}"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "NodoEstudio"
 SectionEnd

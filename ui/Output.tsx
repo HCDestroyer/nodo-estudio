@@ -43,6 +43,7 @@ export function OutputView({ s }: { s: State }) {
             <Field label="A dónde sale" value={address} onChange={setAddress} onDone={saveAddress} placeholder="srtla://servidor:5000?…" testId="address" help={s.nodo?.takes ? "La puso el servidor. Cámbiala solo si desde aquí se llega por otra." : "Nodo da una srtla:// o srt://. Las plataformas, una rtmp://servidor/app/clave o HLS (https://….m3u8). En la red local también udp:// y rtp://."} />
             {wrong ? <p role="alert" className="text-sm text-[var(--air-text)]">{wrong}</p> : null}
             <Toggle label="Pasar a la espera si una cámara se cae" help="Si la toma al aire se queda sin imagen, sale la pantalla de espera en vez de cortarse." on={o.emergencyCut} onChange={(emergencyCut) => set({ emergencyCut })} />
+            <Toggle label="Seguir al aire si la computadora se reinicia" help="Al entrar a Windows se abre solo y sigue donde iba. Si lo terminas tú, no vuelve." on={o.startup} onChange={(startup) => set({ startup })} testId="startup" />
           </Card>
           <Card title="Varias conexiones" help={oneOnly ? undefined : many || !address ? "La señal se reparte entre todas a la vez. Si una se cae, las demás siguen llevándola." : "Esta dirección usa una sola conexión. Para sumar varias, pide al servidor una que empiece con srtla://."}>
             {oneOnly ? <p role="status" className="rounded-xl bg-[#2a2310] px-4 py-3 text-sm">El servidor recibe esta señal por una sola conexión. Si se cae pasa a otra, con un corte de unos segundos. Para sumar varias a la vez hace falta la licencia, que se pone en el panel.</p> : null}
@@ -56,13 +57,15 @@ export function OutputView({ s }: { s: State }) {
                     <li key={n.id} className="flex items-center gap-3 py-2">
                       <Icon size={20} aria-hidden className="shrink-0 text-[var(--muted)]" />
                       <div className="min-w-0 flex-1">{many || !address
-                        ? <Toggle label={n.name} help={`${KIND[n.kind] ?? "Red"} · ${text}`} on={n.on} onChange={(on) => set({ off: on ? o.off.filter((x) => x !== n.id) : [...o.off, n.id] })} />
+                        ? <Toggle label={n.name} help={`${KIND[n.kind] ?? "Red"} · ${text}`} on={n.on} onChange={(on) => set(n.extra ? { more: on ? [...o.more, n.id] : o.more.filter((x) => x !== n.id) } : { off: on ? o.off.filter((x) => x !== n.id) : [...o.off, n.id] })} />
                         : <p className="py-2 text-[15px] font-medium">{n.name}<span className="block text-[13px] font-normal text-[var(--muted)]">{KIND[n.kind] ?? "Red"}</span></p>}</div>
                     </li>
                   );
                 })}
               </ul>
             ) : <p>Esta computadora no está en ninguna red.</p>}
+            {s.networks.some((n) => n.extra) ? <p className="text-sm text-[var(--muted)]">Una tarjeta con varias IP sale siempre por el mismo router. Enciéndelas solo si ese router manda cada IP por un proveedor distinto.</p> : null}
+            {s.lostNets?.length ? <p role="status" className="rounded-xl bg-[#2a2310] px-4 py-3 text-sm">{s.lostNets.join(", ")} {s.lostNets.length > 1 ? "son" : "es"} de otro router, y Windows usa uno solo por tarjeta. Para aprovecharlo, conéctalo con otro adaptador de red.</p> : null}
             <p className="text-sm text-[var(--muted)]">Para sumar otra, conecta un cable de red, un módem o un teléfono por USB compartiendo sus datos.</p>
           </Card>
           <Card title="Calidad">

@@ -6,7 +6,7 @@ import type { Saver } from "./SaverView";
 export type Kind = "camera" | "phone" | "screen" | "window" | "image" | "video" | "mix" | "web" | "stream" | "saver" | "wait";
 
 export interface Take {
-  id: string; name: string; kind: Kind; device?: string; file?: string; url?: string; port?: number; layout?: string; parts?: string[]; loop?: boolean;
+  id: string; name: string; kind: Kind; device?: string; file?: string; url?: string; port?: number; layout?: string; parts?: string[]; loop?: boolean; zoom?: number;
   title?: string; subtitle?: string; sound: boolean; volume: number; muted: boolean; mixer?: Mixer; saver?: Saver; group?: string;
 }
 /** The ATEM that sends a camera. */
@@ -15,9 +15,9 @@ export interface MixerInput { id: number; name: string; camera: boolean; kind?: 
 export interface MixerState { take: string; by: "usb" | "net"; on: boolean; why: string; model: string; inputs: MixerInput[]; program: number; preview: number; moving: boolean }
 export interface Mic { id: string; name: string; device: string; system?: boolean; volume: number; muted: boolean; delayMs: number }
 export interface Output {
-  address: string; kbps: number; height: number; fps: number; recordOnAir: boolean; folder: string; off: string[]; autoQuality: boolean; emergencyCut: boolean;
+  address: string; kbps: number; height: number; fps: number; recordOnAir: boolean; folder: string; off: string[]; more: string[]; startup: boolean; autoQuality: boolean; emergencyCut: boolean;
 }
-export interface Network { id: string; name: string; kind: string; on: boolean; state: string; mbps: number; gives: number; rttMs: number; loss: number }
+export interface Network { id: string; extra: boolean; name: string; kind: string; on: boolean; state: string; mbps: number; gives: number; rttMs: number; loss: number }
 export interface Check { id: string; state: "busy" | "ok" | "warn" | "bad"; why?: string; about?: string[]; value?: number }
 export interface Air { since: number; mbps: number; kbps: number; broken: number; why: string; ending: boolean; dropped: number; many: boolean; behindSec: number }
 export interface NodoTarget { id: string; name: string; platform: string; off: boolean; words: boolean; title: string; state: string; error: string; viewers: number; counted: boolean; watch: string; own: boolean; url: string; hasKey: boolean }
@@ -28,6 +28,7 @@ export interface NodoState {
 }
 export interface Panel { id: string; name: string; takes: number; used: number; open: boolean }
 export interface State {
+  cut: boolean; lostNets: string[] | null;
   panel: string; panels: Panel[]; auto: Auto; pilot: Pilot | null;
   name: string; takes: Take[]; mics: Mic[]; preview: string; program: string; fadeMs: number; graphics: Graphic[]; output: Output;
   has: Record<string, boolean>; air: Air | null; nodo: NodoState | null; mixer: MixerState | null; recording: { since: number; file: string; ending: boolean } | null; networks: Network[];

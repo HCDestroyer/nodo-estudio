@@ -32,6 +32,9 @@ import (
 
 var version = "dev"
 
+// tellPage, only in a build for tests, is the file where the window says the address of its page.
+var tellPage string
+
 func main() {
 	if len(os.Args) < 2 {
 		window()
@@ -40,6 +43,10 @@ func main() {
 	switch os.Args[1] {
 	case "serve":
 		serve(os.Args[2:])
+	case "guard": // looks after the one that opened it
+		guard(os.Args[2:])
+	case back, atStart:
+		window()
 	case "atem": // the mixer by USB, in a process of its own
 		mixer.Serve(os.Stdin, os.Stdout, mixer.USB)
 	case "version":
@@ -73,7 +80,7 @@ func open(dir string) (*estudio.Studio, error) {
 	if err != nil {
 		return nil, err
 	}
-	return estudio.Open(estudio.Options{Root: r, Data: filepath.Join(dir, "motor"), Settings: filepath.Join(dir, "estudio.json"), USB: mixer.Child(usb), Version: version, UI: web.UI(), Log: func(s string) { log.Print(s) }})
+	return estudio.Open(estudio.Options{Root: r, Data: filepath.Join(dir, "motor"), Settings: filepath.Join(dir, "estudio.json"), USB: mixer.Child(usb), Startup: startup, Version: version, UI: web.UI(), Log: func(s string) { log.Print(s) }})
 }
 
 func usb(ctx context.Context) *exec.Cmd {

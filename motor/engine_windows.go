@@ -30,6 +30,7 @@ type Engine struct {
 	jobs   chan func()
 	done   chan struct{}
 	graph  graphics
+	look   look
 	meters meters
 	Failed []string // modules that did not load
 }
