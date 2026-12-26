@@ -67,7 +67,7 @@ export function health(s: State): Health {
   const a = s.air;
   if (a?.ending) return { tone: "good", text: "Terminando de enviar" };
   if (a?.broken) return { tone: "bad", text: `${WHY[a.why] ?? "La señal no está llegando."} Reintentando.` };
-  if (s.late > 5) return { tone: "warn", text: "Esta computadora no alcanza a dibujar todo" };
+  if (s.late > 5) return { tone: "warn", text: s.output.light ? "Esta computadora no alcanza a dibujar todo: cierra otros programas" : "Esta computadora no alcanza a dibujar todo: usa el modo ligero, en Salida" };
   if (a) {
     const live = s.networks.filter((n) => n.on && n.state === "live").length;
     if (!a.mbps) return { tone: "warn", text: "Conectando con el servidor" };

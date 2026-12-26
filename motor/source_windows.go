@@ -171,6 +171,17 @@ func (s Scene) Add(src Source, r Rect, fill bool) Item {
 	return Item(it)
 }
 
+// Ways of drawing a picture that is not of the size of its place.
+const (
+	ScaleFast    = 0 // by the card, between the four nearest points
+	ScaleBicubic = 2
+	ScaleLanczos = 4
+	ScaleArea    = 5
+)
+
+// SetScale says how it is drawn when its size is not that of its place.
+func (i Item) SetScale(how int) { call("obs_sceneitem_set_scale_filter", uintptr(i), uintptr(how)) }
+
 func (i Item) SetVisible(v bool) { call("obs_sceneitem_set_visible", uintptr(i), flag(v)) }
 func (i Item) Remove()           { call("obs_sceneitem_remove", uintptr(i)) }
 

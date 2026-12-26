@@ -2,11 +2,19 @@ package estudio
 
 import (
 	"bytes"
+	"fmt"
+	"image"
 	"image/jpeg"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
+	"regexp"
+	"slices"
+	"strconv"
 	"testing"
 	"time"
+
+	"nodo/estudio/motor"
 )
 
 // A web page is a take: it is drawn, and what it leaves empty is transparent over the rest.
@@ -23,7 +31,7 @@ func TestWebPageIsATake(t *testing.T) {
 		t.Fatal(err)
 	}
 	green := func() bool {
-		m := s.sheet.Load()
+		m := s.looked()
 		if m == nil || !s.State().Has[k.ID] {
 			return false
 		}
@@ -137,5 +145,100 @@ func TestAPageIsUsed(t *testing.T) {
 	}
 	if _, err := s.PagePicture(k.ID); err == nil {
 		t.Error("a page that is gone has a picture")
+	}
+}
+
+// looked is the sheet as a page sees it: the small pictures are only made while someone looks.
+func (s *Studio) looked() *image.RGBA {
+	s.small.asked.Store(time.Now().UnixMilli())
+	return s.sheet.Load()
+}
+
+// loud is the mean loudness of a recording between two moments, in dB.
+func loud(t *testing.T, file string, from, long float64) float64 {
+	t.Helper()
+	b, err := exec.Command("ffmpeg", "-hide_banner", "-ss", fmt.Sprint(from), "-t", fmt.Sprint(long), "-i", file, "-vn", "-af", "volumedetect", "-f", "null", "-").CombinedOutput()
+	m := regexp.MustCompile(`mean_volume: (-?[\d.]+|-inf) dB`).FindSubmatch(b)
+	if err != nil || m == nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	v, err := strconv.ParseFloat(string(m[1]), 64)
+	if err != nil {
+		return -120
+	}
+	return v
+}
+
+// The sound of a page is that of any take: heard while it is on air, with its volume, and only if it was asked for.
+func TestSoundOfAPage(t *testing.T) {
+	page := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		w.Write([]byte(`<body style="background:#0c0"><script>const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();g.gain.value=.5;o.connect(g).connect(a.destination);o.start()</script>`))
+	}))
+	defer page.Close()
+	s := engine(t, defaults())
+	defer s.Close()
+	k, err := s.AddTake(Take{Name: "web", Kind: KindWeb, URL: page.URL, Sound: true, Volume: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	until(t, "its picture and its sound", 20*time.Second, func() bool {
+		m := s.looked()
+		if m == nil {
+			return false
+		}
+		_, g, _, _ := m.At(40, 90).RGBA()
+		db, there := s.Levels()[k.ID]
+		return there && db > -20 && g > 0x8000
+	})
+	if err := s.StartRecording(); err != nil {
+		t.Fatal(err)
+	}
+	began := time.Now()
+	time.Sleep(1500 * time.Millisecond)
+	_ = s.Go(k.ID, true)
+	on := time.Since(began).Seconds()
+	time.Sleep(2 * time.Second)
+	next := s.State().Takes[slices.IndexFunc(s.State().Takes, func(x Take) bool { return x.ID == k.ID })]
+	next.Sound = false
+	if err := s.ChangeTake(next); err != nil {
+		t.Fatal(err)
+	}
+	off := time.Since(began).Seconds()
+	time.Sleep(2 * time.Second)
+	file := s.StopRecording()
+	before, during, after := loud(t, file, .2, 1), loud(t, file, on+.5, 1), loud(t, file, off+.7, 1)
+	t.Logf("before %.0f dB, on air %.0f dB, without it %.0f dB", before, during, after)
+	if before > -60 || during < -15 || after > -60 {
+		t.Error("it is heard when it should not, or the other way around")
+	}
+}
+
+// The small pictures stop when nobody looks at them, and come back at once.
+func TestSmallPicturesOnlyWhenLookedAt(t *testing.T) {
+	s := engine(t, defaults())
+	defer s.Close()
+	until(t, "the first", 5*time.Second, func() bool { return s.Sheet() != nil })
+	time.Sleep(5 * time.Second)
+	last := s.sheet.Load()
+	time.Sleep(1500 * time.Millisecond)
+	if s.sheet.Load() != last {
+		t.Error("they go on with nobody looking")
+	}
+	s.Sheet()
+	until(t, "they come back", 1800*time.Millisecond, func() bool { return s.sheet.Load() != last })
+	if b, c := s.Sheet(), s.Sheet(); len(b) == 0 || len(b) != len(c) {
+		t.Error("the picture for the pages")
+	}
+}
+
+func TestWayTo(t *testing.T) {
+	for _, c := range []struct {
+		w, h int
+		want int
+	}{{1920, 1080, 0}, {2560, 1440, motor.ScaleBicubic}, {1366, 768, motor.ScaleBicubic}, {3840, 2160, motor.ScaleArea}, {0, 0, 0}, {1080, 1080, 0}, {1200, 1920, motor.ScaleArea}} {
+		if got := wayTo(c.w, c.h, 1920, 1080); got != c.want {
+			t.Errorf("%dx%d: %d", c.w, c.h, got)
+		}
 	}
 }

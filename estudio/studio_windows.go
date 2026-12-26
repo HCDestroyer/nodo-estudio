@@ -35,6 +35,8 @@ type Options struct {
 
 // one is a take that is open.
 type one struct {
+	item   motor.Item   // where its picture goes in the scene
+	how    int          // the way it is drawn
 	src    motor.Source // its own picture; 0 in a mix
 	extra  []motor.Source
 	scene  motor.Scene
@@ -103,6 +105,7 @@ type Studio struct {
 	reel      reel
 	pressed   map[string]bool // buttons that are still doing their things
 	sheet     atomic.Pointer[image.RGBA]
+	small     small
 	stop      chan struct{}
 	ended     sync.WaitGroup
 }
@@ -134,6 +137,8 @@ func Open(opt Options) (*Studio, error) {
 	s.encoder = pickEncoder(e.Encoders())
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.small.rate = sheetsEach
+	s.small.asked.Store(time.Now().UnixMilli())
 	s.loadPanels()
 	s.listenLayer()
 	e.Do(func() {
@@ -144,7 +149,7 @@ func Open(opt Options) (*Studio, error) {
 			s.fade.Cut(o.scene.Source())
 		}
 		s.cells()
-		e.Sheet(6, func(m *image.RGBA) { s.sheet.Store(m) })
+		e.Sheet(sheetsEach, func(m *image.RGBA) { s.sheet.Store(m) })
 	})
 	s.tidyReplays()
 	s.openLayer()
@@ -438,6 +443,7 @@ func (s *Studio) watch() {
 		}
 		s.follow(now)
 		if i%4 == 0 {
+			s.tendSheet(now)
 			s.tendRings(now)
 		}
 		s.mu.Unlock()
@@ -467,6 +473,7 @@ func (s *Studio) look(now time.Time) {
 				o.src.Update(set)
 			}
 			o.seen, o.lostAt = true, time.Time{}
+			s.sharpen(o)
 		} else if o.seen && o.lostAt.IsZero() {
 			o.lostAt = now
 		}

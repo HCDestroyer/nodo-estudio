@@ -69,12 +69,13 @@ export function OutputView({ s }: { s: State }) {
             <p className="text-sm text-[var(--muted)]">Para sumar otra, conecta un cable de red, un módem o un teléfono por USB compartiendo sus datos.</p>
           </Card>
           <Card title="Calidad">
-            <ToggleButtonGroup aria-label="Tamaño de la imagen" selectionMode="single" disallowEmptySelection selectedKeys={[size]} isDisabled={Boolean(s.air || s.recording)} className="flex flex-wrap" onSelectionChange={(k) => {
+            <ToggleButtonGroup aria-label="Tamaño de la imagen" selectionMode="single" disallowEmptySelection selectedKeys={[size]} isDisabled={Boolean(s.air || s.recording || o.light)} className="flex flex-wrap" onSelectionChange={(k) => {
               const [height, fps] = String([...k][0] ?? size).split("p").map(Number);
               void set({ height, fps, kbps: height === 720 ? 3500 : fps === 60 ? 8000 : 6000 });
             }}>
               {["1080p30", "1080p60", "720p30", "720p60"].map((x) => <ToggleButton key={x} id={x} className="min-h-11">{x.replace("p", "p a ")}</ToggleButton>)}
             </ToggleButtonGroup>
+            <Toggle label="Modo ligero" help="Para una computadora modesta: 720p a 30 cuadros y menos trabajo en pantalla." on={o.light} onChange={(light) => { if (!s.air && !s.recording) void set({ light }); }} testId="light" />
             {s.restart ? <p role="status" className="rounded-xl bg-[#2a2310] px-4 py-3 text-sm">El tamaño nuevo se usa al abrir Nodo Estudio otra vez.</p> : null}
             <Slider key={`${o.kbps}`} defaultValue={o.kbps / 1000} minValue={1} maxValue={15} step={0.5} onChangeEnd={(v) => set({ kbps: Math.round((Array.isArray(v) ? v[0] ?? 6 : v) * 1000) })} className="w-full">
               <Label className="text-[15px] font-medium">Calidad del envío</Label>

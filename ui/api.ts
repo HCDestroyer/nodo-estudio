@@ -17,7 +17,7 @@ export interface MixerInput { id: number; name: string; camera: boolean; kind?: 
 export interface MixerState { take: string; by: "usb" | "net"; on: boolean; why: string; model: string; inputs: MixerInput[]; program: number; preview: number; moving: boolean }
 export interface Mic { id: string; name: string; device: string; system?: boolean; volume: number; muted: boolean; delayMs: number }
 export interface Output {
-  address: string; kbps: number; height: number; fps: number; recordOnAir: boolean; folder: string; off: string[]; more: string[]; startup: boolean; autoQuality: boolean; emergencyCut: boolean;
+  address: string; kbps: number; height: number; fps: number; recordOnAir: boolean; folder: string; off: string[]; more: string[]; startup: boolean; autoQuality: boolean; light: boolean; emergencyCut: boolean;
 }
 export interface Network { id: string; extra: boolean; name: string; kind: string; on: boolean; state: string; mbps: number; gives: number; rttMs: number; loss: number }
 export interface Check { id: string; state: "busy" | "ok" | "warn" | "bad"; why?: string; about?: string[]; value?: number }

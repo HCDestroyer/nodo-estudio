@@ -31,7 +31,7 @@ func (s *Studio) openTake(t Take) {
 	default:
 		kind, set := s.input(t)
 		o.src = motor.NewSource(kind, t.ID, set)
-		o.scene.Add(o.src, full, false)
+		o.item = o.scene.Add(o.src, full, false)
 	}
 	o.src.Keep(true)
 	s.soundOf(o, t)
@@ -104,7 +104,10 @@ func (s *Studio) fillMix(o *one, t Take) {
 			continue
 		}
 		whole := t.Layout == "corner" && i == 0
-		o.scene.Add(p.scene.Source(), motor.Rect{X: r.X * k, Y: r.Y * k, W: r.W * k, H: r.H * k}, !whole)
+		it := o.scene.Add(p.scene.Source(), motor.Rect{X: r.X * k, Y: r.Y * k, W: r.W * k, H: r.H * k}, !whole)
+		if v := s.size(); !s.set.Output.Light {
+			it.SetScale(wayTo(v.Width, v.Height, r.W*k, r.H*k))
+		}
 	}
 }
 

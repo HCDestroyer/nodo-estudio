@@ -137,7 +137,11 @@ func (s *Studio) takeRoad(t target) (*road, error) {
 }
 
 // pickEncoder chooses the graphics card's encoder, or the processor's when there is none.
+// NODO_PROCESADOR=1 leaves the card alone: for a card whose own encoder fails.
 func pickEncoder(have []string) string {
+	if os.Getenv("NODO_PROCESADOR") == "1" {
+		return "obs_x264"
+	}
 	for _, id := range []string{"obs_nvenc_h264_tex", "h264_texture_amf", "obs_qsv11_v2", "obs_x264"} {
 		if slices.Contains(have, id) {
 			return id
@@ -146,10 +150,18 @@ func pickEncoder(have []string) string {
 	return "obs_x264"
 }
 
+// preset of the encoder of the processor.
+func (s *Studio) preset() string {
+	if s.set.Output.Light {
+		return "superfast"
+	}
+	return "veryfast"
+}
+
 func (s *Studio) airSettings(kbps int) motor.Settings {
 	set := motor.Settings{"bitrate": kbps, "rate_control": "CBR", "keyint_sec": 2, "bf": 0, "repeat_headers": true}
 	if s.encoder == "obs_x264" {
-		set["preset"], set["tune"] = "veryfast", "zerolatency"
+		set["preset"], set["tune"] = s.preset(), "zerolatency"
 	}
 	return set
 }
@@ -437,7 +449,7 @@ func (s *Studio) startRecording() error {
 		// It has its own encoder, so that a bad connection does not spoil the file.
 		set := motor.Settings{"rate_control": "VBR", "bitrate": s.recordKbps(), "max_bitrate": s.recordKbps() * 3 / 2, "keyint_sec": 2}
 		if s.encoder == "obs_x264" {
-			set["preset"] = "veryfast"
+			set["preset"] = s.preset()
 		}
 		r.video = motor.NewVideoEncoder(s.encoder, "recording", set)
 		r.audio = motor.NewAudioEncoder("recording sound", 192)

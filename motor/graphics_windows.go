@@ -45,7 +45,7 @@ func (e *Engine) Sheet(perSecond int, fn func(*image.RGBA)) {
 		}
 	}()
 	g.mu.Lock()
-	g.every = max(1, e.cfg.Video.FPS/max(1, perSecond))
+	g.every = e.each(perSecond)
 	g.onSheet = func(s *image.RGBA) {
 		select {
 		case sheets <- s:
@@ -57,6 +57,20 @@ func (e *Engine) Sheet(perSecond int, fn func(*image.RGBA)) {
 		g.tickCb = windows.NewCallback(func(_, _ uintptr) uintptr { e.tick(); e.tickLook(); e.tickMove(); return 0 })
 		call("obs_add_tick_callback", g.tickCb, 0)
 	}
+}
+
+func (e *Engine) each(perSecond int) int {
+	if perSecond <= 0 {
+		return 0
+	}
+	return max(1, e.cfg.Video.FPS/perSecond)
+}
+
+// SheetRate changes how many sheets come each second; with 0 none does, until it is asked for again.
+func (e *Engine) SheetRate(perSecond int) {
+	e.graph.mu.Lock()
+	e.graph.every = e.each(perSecond)
+	e.graph.mu.Unlock()
 }
 
 // SetCells says which source goes in each cell. Any thread; the sources must outlive the change (see Settle).
@@ -79,7 +93,7 @@ func (e *Engine) tick() {
 	g.frame++
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if g.onSheet == nil || g.frame%g.every != 0 && !g.staged {
+	if g.onSheet == nil || (g.every == 0 || g.frame%g.every != 0) && !g.staged {
 		return
 	}
 	call("obs_enter_graphics")
@@ -89,9 +103,10 @@ func (e *Engine) tick() {
 		var ptr uintptr
 		var line uint32
 		if yes("gs_stagesurface_map", g.stage, uintptr(unsafe.Pointer(&ptr)), uintptr(unsafe.Pointer(&line))) {
-			img := image.NewRGBA(image.Rect(0, 0, sheetW, sheetH))
+			high := min((len(g.cells)+SheetCols-1)/SheetCols, SheetRows) * CellH // only the rows that are used
+			img := image.NewRGBA(image.Rect(0, 0, sheetW, high))
 			src := unsafe.Slice(*(**byte)(unsafe.Pointer(&ptr)), int(line)*sheetH)
-			for y := range sheetH {
+			for y := range high {
 				copy(img.Pix[y*img.Stride:(y+1)*img.Stride], src[y*int(line):])
 			}
 			call("gs_stagesurface_unmap", g.stage)

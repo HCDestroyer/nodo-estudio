@@ -1,9 +1,6 @@
 package estudio
 
 import (
-	"bytes"
-	"image"
-	"image/jpeg"
 	"log"
 	"math"
 	"slices"
@@ -12,7 +9,6 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"nodo/estudio/motor"
 	"nodo/estudio/uplink"
 )
 
@@ -177,23 +173,6 @@ func (s *Studio) Live() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.air != nil || s.rec != nil
-}
-
-// Sheet is the small pictures of every take, in the order of the takes, SheetCols in a row, as JPEG. nil before the first.
-func (s *Studio) Sheet() []byte {
-	m := s.sheet.Load()
-	if m == nil {
-		return nil
-	}
-	s.mu.Lock()
-	rows := (len(s.set.Takes) + 1 + motor.SheetCols - 1) / motor.SheetCols
-	s.mu.Unlock()
-	part := m.SubImage(image.Rect(0, 0, m.Rect.Dx(), max(1, rows)*motor.CellH))
-	var b bytes.Buffer
-	if jpeg.Encode(&b, part, &jpeg.Options{Quality: 72}) != nil {
-		return nil
-	}
-	return b.Bytes()
 }
 
 // SetOutput changes where the program goes and how. The size of the picture changes at the next start.

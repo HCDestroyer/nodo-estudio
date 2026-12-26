@@ -64,7 +64,7 @@ func until(t *testing.T, what string, most time.Duration, f func() bool) {
 }
 
 func snap(t *testing.T, s *Studio, name string) {
-	if m := s.sheet.Load(); m != nil {
+	if m := s.looked(); m != nil {
 		f, _ := os.Create(filepath.Join(os.Getenv("NODO_OUT"), name+".png"))
 		png.Encode(f, m)
 		f.Close()
@@ -186,7 +186,7 @@ func TestPhoneIsACamera(t *testing.T) {
 	for i := range 2 {
 		c := send(link["url"])
 		until(t, "the phone's picture", 8*time.Second, func() bool { return s.State().Has[p.ID] })
-		until(t, "the phone's sound", 4*time.Second, func() bool { return s.Levels()[p.ID] > -30 })
+		until(t, "the phone's sound", 4*time.Second, func() bool { v := s.Levels()[p.ID]; return v > -30 && v < 0 })
 		if i == 0 {
 			snap(t, s, "telefono")
 		}
