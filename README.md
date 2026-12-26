@@ -20,6 +20,7 @@ varias conexiones, seguir al aire si la computadora se apaga y repartir la seña
 ## Documentos
 
 - [Arquitectura](docs/arquitectura.md)
+- [Elección del motor](docs/motor.md)
 - [Etapas](docs/etapas.md)
 - [Créditos y avisos](NOTICE.md)
 
