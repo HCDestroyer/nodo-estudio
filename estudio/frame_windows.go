@@ -31,6 +31,16 @@ func (s *Studio) tendFrame(now time.Time) {
 	g := s.set.framed(now, s.shown)
 	if g == nil {
 		f.want = ""
+		if z, ok := s.hole(); ok { // a page of ReelStore has a hole for the program
+			at := motor.Rect{X: float32(z.X), Y: float32(z.Y), W: float32(z.W), H: float32(z.H)}
+			if !f.in || f.at != at {
+				s.moveInto(at, true)
+			}
+			if f.src != 0 && now.Sub(f.opened) > 2*time.Second {
+				s.e.Do(s.closeFrame)
+			}
+			return
+		}
 		if f.in {
 			f.in, f.left = false, now
 			s.e.Move(s.stage.program, s.whole(), false, moveMs)
@@ -72,11 +82,15 @@ func (s *Studio) tendFrame(now time.Time) {
 		at = motor.Rect{X: at.X + (at.W-side)/2, Y: at.Y + (at.H-side)/2, W: side, H: side}
 	}
 	if !f.in || f.at != at {
-		f.in, f.at = true, at
-		v := s.size()
-		w, h := float32(v.Width)/100, float32(v.Height)/100
-		s.e.Move(s.stage.program, motor.Rect{X: at.X * w, Y: at.Y * h, W: at.W * w, H: at.H * h}, fill, moveMs)
+		s.moveInto(at, fill)
 	}
+}
+
+func (s *Studio) moveInto(at motor.Rect, fill bool) {
+	s.frame.in, s.frame.at = true, at
+	v := s.size()
+	w, h := float32(v.Width)/100, float32(v.Height)/100
+	s.e.Move(s.stage.program, motor.Rect{X: at.X * w, Y: at.Y * h, W: at.W * w, H: at.H * h}, fill, moveMs)
 }
 
 func (s *Studio) whole() motor.Rect {

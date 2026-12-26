@@ -2,6 +2,7 @@ package estudio
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -28,6 +29,11 @@ type Score struct {
 	Period int    `json:"period"`
 	Added  int    `json:"added"` // minutes the referee adds
 	Timed  bool   `json:"timed"` // the time is seen
+	// The sponsors, that are the pictures of the graphic.
+	AdWay   string `json:"adWay"`   // below, side, turn (in the place of the score now and then) or none
+	AdEvery int    `json:"adEvery"` // minutes, for turn
+	AdGoal  bool   `json:"adGoal"`  // one comes when a team scores
+	AdWord  string `json:"adWord"`  // over it: Patrocina
 }
 
 // Watch is a stopwatch. It is kept as the moment it began, so it goes on by itself even if the program falls.
@@ -103,6 +109,13 @@ func (g *Graphic) checkScore(dir string) error {
 	}
 	c := *g.Score
 	c.Period, c.Added = clamp(c.Period, 0, 30), clamp(c.Added, 0, 30)
+	if !slices.Contains([]string{"below", "side", "turn"}, c.AdWay) {
+		c.AdWay = ""
+	}
+	c.AdEvery = clamp(c.AdEvery, 1, 60)
+	if c.AdWord = strings.TrimSpace(c.AdWord); len(c.AdWord) > 60 {
+		return ErrInvalid
+	}
 	g.Score = &c
 	if err := c.Home.check(dir); err != nil {
 		return err
@@ -129,6 +142,9 @@ func (g *Graphic) keepScore(old *Graphic) {
 
 // play changes how the game goes. n is how much, or which; sec is the time a period begins with, or less than 0.
 func (g *Graphic) play(what string, n, sec int, now time.Time) error {
+	if what == "page" || what == "turn" {
+		return g.turnPage(n, what == "turn")
+	}
 	if g.Watch == nil {
 		return ErrNotFound
 	}

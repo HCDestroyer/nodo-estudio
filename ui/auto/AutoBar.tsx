@@ -18,7 +18,8 @@ const hourOf = (at: number) => new Date(at * 1000).toLocaleTimeString("es", { ho
 /** What the studio does by itself, now and next, and the buttons to stop it or to start it. */
 export function AutoBar({ s, onOpen }: { s: State; onOpen?: () => void }) {
   const p = s.pilot;
-  const cameras = s.auto.cameras.steps.length > 1;
+  const c = s.auto.cameras;
+  const cameras = c.way === "voice" ? c.voices.length + (c.wide ? 1 : 0) > 1 : c.steps.length > 1;
   const channel = s.auto.channel.lists.some((l) => l.items.length);
   const ads = s.auto.ads.items.length > 0;
   const name = (take: string, file: string) => s.takes.find((t) => t.id === take)?.name ?? file;
@@ -28,13 +29,13 @@ export function AutoBar({ s, onOpen }: { s: State; onOpen?: () => void }) {
     if (!cameras && !channel && !ads) return null;
     return (
       <section aria-label="Automático" className="flex flex-wrap items-center gap-3" data-testid="auto-bar">
-        {cameras ? <Button variant="secondary" onPress={run("pilot", { kind: "cameras" })} data-testid="cameras-on"><Repeat size={17} aria-hidden />Cambiar cámaras solo</Button> : null}
+        {cameras ? <Button variant="secondary" onPress={run("pilot", { kind: "cameras" })} data-testid="cameras-on"><Repeat size={17} aria-hidden />{c.way === "beat" ? "Cámaras con la música" : c.way === "voice" ? "Seguir a quien habla" : "Cambiar cámaras solo"}</Button> : null}
         {channel ? <Button variant="secondary" onPress={run("pilot", { kind: "channel" })} data-testid="channel-on"><Play size={17} aria-hidden />Poner el canal</Button> : null}
         {pause}
       </section>
     );
   }
-  const what = p.ads ? "Publicidad" : p.mode === "channel" ? `Canal${p.list ? `: ${p.list}` : ""}` : "Cambio de cámaras";
+  const what = p.ads ? "Publicidad" : p.mode === "channel" ? `Canal${p.list ? `: ${p.list}` : ""}` : c.way === "beat" ? "Cámaras con la música" : c.way === "voice" ? "La cámara sigue a quien habla" : "Cambio de cámaras";
   const next = name(p.nextTake, p.next);
   const now = name(p.take, p.name);
   return (

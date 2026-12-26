@@ -4,6 +4,7 @@ import { act, connect, useConnected, useStudio } from "./api";
 import { AddTake } from "./AddTake";
 import { Closing } from "./Closing";
 import { Library } from "./graphics/Library";
+import { PrompterScreen } from "./Prompter";
 import { skew } from "./graphics/game";
 import { Header, type View } from "./Header";
 import { Live } from "./Live";
@@ -38,6 +39,7 @@ export function App() {
   }
   const lost = s.notice.startsWith("lost:") ? s.takes.find((t) => t.id === s.notice.slice(5))?.name ?? "" : "";
   const notice = lost ? `«${lost}» se quedó sin imagen. Pasó la pantalla de espera para no cortar la transmisión.` : NOTICES[s.notice];
+  if (location.hash === "#apuntador") return <PrompterScreen s={s} />;
   return (
     <div className="flex h-full min-h-0 flex-col">
       {connected ? null : <p role="alert" className="bg-[var(--amber)] px-5 py-2 text-sm font-medium text-black">Sin conexión con Nodo Estudio. Volverá sola.</p>}

@@ -101,6 +101,9 @@ type Settings struct {
 	Nodo     NodoLink  `json:"nodo"`
 	Auto     Auto      `json:"auto"`
 	Replay   Replay    `json:"replay"`
+	Prompter Prompter  `json:"prompter"`
+	Buttons  []Button  `json:"buttons"`
+	Reel     string    `json:"reel"` // the link that controls an overlay of ReelStore
 	Doing    Doing     `json:"doing"`
 }
 
@@ -124,7 +127,8 @@ func defaults() Settings {
 		Output: Output{Kbps: 6000, Height: 1080, FPS: 30, RecordOnAir: true, AutoQuality: true, EmergencyCut: true}}
 	s.Replay = firstReplay()
 	s.Auto.Channel.Exact, s.Auto.Ads.Count = true, 1
-	_ = s.Auto.check(nil)
+	s.Prompter, s.Buttons = firstPrompter(), []Button{}
+	_ = s.checkAuto()
 	return s
 }
 
@@ -165,9 +169,18 @@ func (s *Settings) repair() {
 		s.Name = d.Name
 	}
 	s.Output.repair()
-	if s.Auto.check(func(id string) bool { return s.take(id) != nil }) != nil {
+	if s.checkAuto() != nil {
 		s.Auto = Auto{}
-		_ = s.Auto.check(nil)
+		_ = s.checkAuto()
+	}
+	if s.Prompter.Size == 0 {
+		s.Prompter = d.Prompter
+	}
+	s.Prompter.check()
+	if b, err := checkButtons(s.Buttons); err == nil {
+		s.Buttons = b
+	} else {
+		s.Buttons = []Button{}
 	}
 	if s.Graphics == nil {
 		s.Graphics = []Graphic{}
@@ -221,6 +234,12 @@ func save(path string, s any) error {
 		return err
 	}
 	return os.Rename(f.Name(), path)
+}
+
+func (s *Settings) checkAuto() error {
+	return s.Auto.check(func(id string) bool { return s.take(id) != nil }, func(id string) bool {
+		return slices.ContainsFunc(s.Mics, func(m Mic) bool { return m.ID == id })
+	})
 }
 
 func (s *Settings) take(id string) *Take {

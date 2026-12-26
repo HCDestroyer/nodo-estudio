@@ -35,28 +35,30 @@ type Item struct {
 // Graphic is one of the library. Its place is the share of the free room that is left at its left and above it: 0 is
 // against the edge, 100 against the other and 50 in the middle, whatever its size, so it never leaves the picture.
 type Graphic struct {
-	ID       string  `json:"id"`
-	Name     string  `json:"name"`
-	Kind     string  `json:"kind"`
-	On       bool    `json:"on"`
-	Style    string  `json:"style"`
-	Title    string  `json:"title"`
-	Subtitle string  `json:"subtitle"`
-	Follow   bool    `json:"follow"` // a lower third with the words of the take on air
-	Color    string  `json:"color"`
-	Light    bool    `json:"light"`
-	Font     string  `json:"font"`
-	X        float64 `json:"x"`
-	Y        float64 `json:"y"`
-	Size     int     `json:"size"`    // words: 100 is as designed. Pictures and pages: share of the width
-	Motion   string  `json:"motion"`  // how it comes and goes
-	Seconds  int     `json:"seconds"` // it goes by itself; 0 stays
-	EveryMin int     `json:"everyMin"`
-	Items    []Item  `json:"items"`
-	URL      string  `json:"url"`
-	Layers   []Layer `json:"layers,omitempty"` // of a design
-	Score    *Score  `json:"score,omitempty"`
-	Watch    *Watch  `json:"watch,omitempty"`
+	ID       string   `json:"id"`
+	Name     string   `json:"name"`
+	Kind     string   `json:"kind"`
+	On       bool     `json:"on"`
+	Style    string   `json:"style"`
+	Title    string   `json:"title"`
+	Subtitle string   `json:"subtitle"`
+	Follow   bool     `json:"follow"` // a lower third with the words of the take on air
+	Color    string   `json:"color"`
+	Light    bool     `json:"light"`
+	Font     string   `json:"font"`
+	X        float64  `json:"x"`
+	Y        float64  `json:"y"`
+	Size     int      `json:"size"`    // words: 100 is as designed. Pictures and pages: share of the width
+	Motion   string   `json:"motion"`  // how it comes and goes
+	Seconds  int      `json:"seconds"` // it goes by itself; 0 stays
+	EveryMin int      `json:"everyMin"`
+	Items    []Item   `json:"items"`
+	URL      string   `json:"url"`
+	Layers   []Layer  `json:"layers,omitempty"` // of a design
+	Score    *Score   `json:"score,omitempty"`
+	Watch    *Watch   `json:"watch,omitempty"`
+	Pages    []string `json:"pages,omitempty"` // of the words of a song
+	Page     int      `json:"page,omitempty"`
 }
 
 var (
@@ -110,7 +112,7 @@ func (g *Graphic) check(dir string) error {
 	g.Follow = g.Follow && g.Kind == GraphicLower
 	low, high := 5, 100
 	switch g.Kind {
-	case GraphicLower, GraphicTicker, GraphicClock, GraphicScore, GraphicTimer:
+	case GraphicLower, GraphicTicker, GraphicClock, GraphicScore, GraphicTimer, GraphicWords:
 		low, high = 50, 200
 	case GraphicLogo, GraphicAds:
 		if len(g.Items) == 0 || len(g.Items) > 60 || g.Kind == GraphicLogo && len(g.Items) != 1 {
@@ -134,8 +136,11 @@ func (g *Graphic) check(dir string) error {
 	if err := g.checkScore(dir); err != nil {
 		return err
 	}
+	if err := g.checkPages(); err != nil {
+		return err
+	}
 	g.Size = clamp(g.Size, low, high)
-	if g.Kind != GraphicLogo && g.Kind != GraphicAds || g.Items == nil {
+	if g.Kind != GraphicLogo && g.Kind != GraphicAds && g.Kind != GraphicScore || g.Items == nil || len(g.Items) > 60 {
 		g.Items = []Item{}
 	}
 	return checkItems(g.Items, dir)

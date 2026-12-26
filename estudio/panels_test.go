@@ -39,10 +39,10 @@ func TestPanels(t *testing.T) {
 	_ = s.Go(img.ID, true)
 	first := s.State().Panel
 
-	if err := s.NewPanel("  ", false); err == nil {
+	if err := s.NewPanel("  ", false, nil); err == nil {
 		t.Error("a panel without a name")
 	}
-	if err := s.NewPanel("Deportes", false); err != nil {
+	if err := s.NewPanel("Deportes", false, nil); err != nil {
 		t.Fatal(err)
 	}
 	st := s.State()
@@ -62,7 +62,7 @@ func TestPanels(t *testing.T) {
 	if err := s.OpenPanel(first); err != ErrOnAir {
 		t.Error("it was changed while recording")
 	}
-	if err := s.NewPanel("Deportes 2", true); err != nil || s.State().Recording == nil || len(s.State().Takes) != 2 {
+	if err := s.NewPanel("Deportes 2", true, nil); err != nil || s.State().Recording == nil || len(s.State().Takes) != 2 {
 		t.Error("the copy", err)
 	}
 	s.StopRecording()

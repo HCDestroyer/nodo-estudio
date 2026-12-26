@@ -23,6 +23,9 @@ type Panel struct {
 	Graphics []Graphic `json:"graphics"`
 	Auto     Auto      `json:"auto"`
 	Replay   Replay    `json:"replay"`
+	Prompter Prompter  `json:"prompter"`
+	Buttons  []Button  `json:"buttons"`
+	Reel     string    `json:"reel"`
 	Used     time.Time `json:"used"`
 }
 
@@ -88,7 +91,7 @@ func (s *Studio) inUse(file string) bool {
 }
 
 func (s *Settings) panel() Panel {
-	return Panel{ID: s.Panel, Name: s.Name, Takes: slices.Clone(s.Takes), Mics: slices.Clone(s.Mics), Preview: s.Preview, FadeMs: s.FadeMs, Graphics: slices.Clone(s.Graphics), Auto: s.Auto, Replay: s.Replay, Used: time.Now()}
+	return Panel{ID: s.Panel, Name: s.Name, Takes: slices.Clone(s.Takes), Mics: slices.Clone(s.Mics), Preview: s.Preview, FadeMs: s.FadeMs, Graphics: slices.Clone(s.Graphics), Auto: s.Auto, Replay: s.Replay, Prompter: s.Prompter, Buttons: s.Buttons, Reel: s.Reel, Used: time.Now()}
 }
 
 func (s *Studio) writePanel(p Panel) error {
@@ -96,7 +99,7 @@ func (s *Studio) writePanel(p Panel) error {
 }
 
 // NewPanel keeps the open one and opens another: a copy of it, or an empty one.
-func (s *Studio) NewPanel(name string, same bool) error {
+func (s *Studio) NewPanel(name string, same bool, setup *Setup) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if name = strings.TrimSpace(name); name == "" || len(name) > 80 {
@@ -108,6 +111,11 @@ func (s *Studio) NewPanel(name string, same bool) error {
 	if s.air != nil && !same || s.rec != nil && !same {
 		return ErrOnAir
 	}
+	d := defaults()
+	p := d.panel()
+	if err := setup.into(&p, s.graphicsDir()); err != nil {
+		return err
+	}
 	old := s.set.panel()
 	if err := s.writePanel(old); err != nil {
 		return ErrOpen
@@ -118,8 +126,6 @@ func (s *Studio) NewPanel(name string, same bool) error {
 		s.keep()
 		return nil
 	}
-	d := defaults()
-	p := d.panel()
 	p.ID, p.Name = random(8), name
 	s.usePanel(p)
 	return nil
@@ -190,7 +196,7 @@ func (s *Studio) usePanel(p Panel) {
 	})
 	clear(s.pilot.closing)
 	next := s.set
-	next.Panel, next.Name, next.Takes, next.Mics, next.Preview, next.Program, next.FadeMs, next.Graphics, next.Auto, next.Replay = p.ID, p.Name, slices.Clone(p.Takes), slices.Clone(p.Mics), p.Preview, "wait", p.FadeMs, slices.Clone(p.Graphics), p.Auto, p.Replay
+	next.Panel, next.Name, next.Takes, next.Mics, next.Preview, next.Program, next.FadeMs, next.Graphics, next.Auto, next.Replay, next.Prompter, next.Buttons, next.Reel = p.ID, p.Name, slices.Clone(p.Takes), slices.Clone(p.Mics), p.Preview, "wait", p.FadeMs, slices.Clone(p.Graphics), p.Auto, p.Replay, p.Prompter, p.Buttons, p.Reel
 	next.repair()
 	next.Auto.On = false // a channel does not begin just because its panel is opened
 	s.set = next

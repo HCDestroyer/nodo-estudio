@@ -9,6 +9,7 @@ import type { Graphic, Item } from "./Graphic";
 import { Colour, Items, Range, seconds } from "./Pieces";
 import { ScoreFields } from "./ScoreFields";
 import { Places, Stage } from "./Stage";
+import { WordsField } from "./WordsField";
 import { covers, FONTS, kindName, MOTIONS, sample, STYLES } from "./styles";
 
 export function Choice({ label, value, options, onChange }: { label: string; value: string; options: { id: string; name: string }[]; onChange: (v: string) => void }) {
@@ -32,12 +33,12 @@ export function Editor({ s, first, onDone }: { s: State; first: Graphic; onDone:
   const [removing, setRemoving] = useState(false);
   const [others, setOthers] = useState(true);
   const set = (c: Partial<Graphic>) => setG((x) => ({ ...x, ...c }));
-  const words = g.kind === "score" || g.kind === "timer" || g.kind === "lower" || g.kind === "ticker" || g.kind === "clock";
+  const words = g.kind === "score" || g.kind === "timer" || g.kind === "words" || g.kind === "lower" || g.kind === "ticker" || g.kind === "clock";
   const files = g.kind === "logo" || g.kind === "ads";
   const program = s.takes.find((t) => t.id === s.program);
   const seen = sample(g.follow ? { ...g, title: program?.title ?? "", subtitle: program?.subtitle ?? "" } : g);
   const name = g.name.trim() || (g.score && (g.score.home.name || g.score.away.name) ? `${g.score.home.name || "Local"} – ${g.score.away.name || "Visita"}` : "") || (g.kind === "lower" && !g.follow ? g.title.trim() : "") || g.items[0]?.name || kindName(g.kind);
-  const missing = files ? !g.items.length : g.kind === "web" ? !g.url.trim() : g.kind === "ticker" ? !g.title.trim() : g.kind === "lower" ? !g.follow && !g.title.trim() : false;
+  const missing = files ? !g.items.length : g.kind === "web" ? !g.url.trim() : g.kind === "ticker" ? !g.title.trim() : g.kind === "words" ? !g.pages?.length : g.kind === "lower" ? !g.follow && !g.title.trim() : false;
   const bring = async () => {
     try {
       const paths = await pick(g.kind === "logo" ? "logo" : "ads");
@@ -76,7 +77,7 @@ export function Editor({ s, first, onDone }: { s: State; first: Graphic; onDone:
         <div className="flex min-w-0 flex-[3_1_30rem] flex-col gap-4">
           <Stage s={s} g={seen} others={others ? around : []} onMove={set} />
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            {g.kind === "ticker" ? null : <Places g={g} onMove={set} />}
+            {g.kind === "ticker" || g.kind === "words" ? null : <Places g={g} onMove={set} />}
             <div className="flex min-w-0 flex-1 basis-60 flex-col gap-3">
               <p className="text-sm text-[var(--muted)]">Arrástralo a donde quieras, elige un lugar o muévelo con las flechas.</p>
               {around.length ? <Toggle label="Ver también los que están puestos" on={others} onChange={setOthers} /> : null}
@@ -96,6 +97,7 @@ export function Editor({ s, first, onDone }: { s: State; first: Graphic; onDone:
             {g.kind === "web" ? <Field label="Dirección" value={g.url} onChange={(url) => set({ url })} placeholder="https://" help="Lo que la página deje transparente deja ver la imagen. Aquí se ve solo su lugar." testId="g-url" /> : null}
             {g.kind === "ads" && g.items.length ? <Items items={g.items} onChange={(items) => set({ items })} /> : null}
             {g.kind === "score" || g.kind === "timer" ? <ScoreFields g={g} onChange={set} /> : null}
+            {g.kind === "words" ? <WordsField pages={g.pages ?? []} onChange={(pages) => set({ pages, page: 0 })} /> : null}
             {files ? <div><Button variant="secondary" onPress={bring} data-testid="bring"><ImagePlus size={18} aria-hidden />{g.kind === "ads" ? "Agregar imágenes y videos" : g.items.length ? "Cambiar imagen" : "Elegir imagen"}</Button></div> : null}
             <Field label="Nombre en la biblioteca" value={g.name} onChange={(v) => set({ name: v })} placeholder={name} testId="g-name" />
           </Part>

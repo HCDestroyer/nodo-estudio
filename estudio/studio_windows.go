@@ -100,6 +100,8 @@ type Studio struct {
 	review    Review
 	fixedNets []uplink.Path // the connections of a test
 	level     levels
+	reel      reel
+	pressed   map[string]bool // buttons that are still doing their things
 	sheet     atomic.Pointer[image.RGBA]
 	stop      chan struct{}
 	ended     sync.WaitGroup
@@ -155,7 +157,9 @@ func Open(opt Options) (*Studio, error) {
 	if set.Auto.On {
 		_ = s.startPilot(PilotChannel)
 	}
-	s.ended.Add(5)
+	s.reel.soon = make(chan struct{}, 1)
+	s.ended.Add(6)
+	go s.followReel()
 	go s.fly()
 	go func() { defer s.ended.Done(); s.desk.run(s.stop) }()
 	go func() { defer s.ended.Done(); s.nodo.run(s.stop) }()

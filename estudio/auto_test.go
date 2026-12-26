@@ -47,7 +47,7 @@ func TestCheckAuto(t *testing.T) {
 		Channel: Channel{List: "gone", Lists: []List{{ID: "l", Name: " Día ", Items: []Entry{{File: `C:\v\uno.MP4`, Seconds: 9}, {File: `C:\v\foto.png`}, {Take: "a"}, {Take: "gone"}}}},
 			Blocks: []Block{{Days: []int{5, 1, 1, 9}, At: "20:00", List: "l"}, {Days: []int{1}, At: "07:30"}, {At: "08:00", List: "l"}, {Days: []int{1}, At: "09:00", List: "gone"}}},
 		Ads: Ads{Items: []Entry{{File: `C:\v\ad.mp4`}, {Take: "a", Seconds: 3}}, Count: 0}}
-	if err := a.check(has); err != nil {
+	if err := a.check(has, has); err != nil {
 		t.Fatal(err)
 	}
 	if n := a.Cameras.Steps; len(n) != 2 || n[0].Seconds != 1 || n[1].Seconds != 7 {
@@ -65,7 +65,7 @@ func TestCheckAuto(t *testing.T) {
 	}
 	for _, bad := range []Auto{{Ads: Ads{Items: []Entry{{File: "uno.mp4"}}}}, {Ads: Ads{Items: []Entry{{File: `C:\x.exe`}}}}, {Channel: Channel{Blocks: []Block{{Days: []int{1}, At: "24:00"}}}},
 		{Channel: Channel{Lists: []List{{Name: ""}}}}, {Channel: Channel{Lists: []List{{ID: "x", Name: "a"}, {ID: "x", Name: "b"}}}}} {
-		if bad.check(has) == nil {
+		if bad.check(has, has) == nil {
 			t.Errorf("%+v was taken", bad)
 		}
 	}

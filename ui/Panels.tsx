@@ -4,6 +4,8 @@ import { Copy, FilePlus2, Trash2 } from "lucide-react";
 import { act, type Panel, type State } from "./api";
 import { Ask, Dialog } from "./Dialog";
 import { Field } from "./Fields";
+import { Choice } from "./graphics/Editor";
+import { MODES } from "./modes";
 import { say } from "./words";
 
 const day = new Intl.DateTimeFormat("es", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -12,6 +14,8 @@ const day = new Intl.DateTimeFormat("es", { day: "numeric", month: "long", hour:
 export function Panels({ s, open, onClose }: { s: State; open: boolean; onClose: () => void }) {
   const [name, setName] = useState("");
   const [mine, setMine] = useState<string | null>(null);
+  const [mode, setMode] = useState("");
+  const chosen = MODES.find((m) => m.id === mode);
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState<Panel | null>(null);
   const busyNow = Boolean(s.air || s.recording);
@@ -43,9 +47,11 @@ export function Panels({ s, open, onClose }: { s: State; open: boolean; onClose:
           ) : null}
           <section className="flex flex-col gap-3">
             <h3 className="font-semibold">Crear otro</h3>
-            <Field label="Nombre" value={name} onChange={setName} placeholder="Noticiero de la noche" testId="panel-new-name" />
+            <Field label="Nombre" value={name} onChange={setName} placeholder={chosen?.name ?? "Noticiero de la noche"} testId="panel-new-name" />
+            <Choice label="Para qué" value={mode} options={[{ id: "", name: "Vacío" }, ...MODES]} onChange={setMode} />
+            {chosen ? <p className="text-sm">{chosen.about}. <span className="text-[var(--muted)]">{chosen.then}</span></p> : null}
             <div className="flex flex-wrap gap-3">
-              <Button variant="secondary" isDisabled={busy || busyNow || !name.trim()} onPress={() => run("newPanel", { text: name })} data-testid="panel-new"><FilePlus2 size={18} aria-hidden />Empezar vacío</Button>
+              <Button variant="secondary" isDisabled={busy || busyNow || !(name.trim() || chosen)} onPress={() => run("newPanel", { text: name.trim() || chosen?.name, setup: chosen?.make() })} data-testid="panel-new"><FilePlus2 size={18} aria-hidden />Crear</Button>
               <Button variant="secondary" isDisabled={busy || !name.trim()} onPress={() => run("newPanel", { text: name, on: true })} data-testid="panel-copy"><Copy size={18} aria-hidden />Copiar este</Button>
             </div>
             <p className="text-sm text-[var(--muted)]">El que tienes abierto queda guardado. A dónde sale la transmisión es igual en todos.</p>

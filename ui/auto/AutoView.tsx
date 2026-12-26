@@ -3,6 +3,7 @@ import { Button } from "@heroui/react";
 import { FilmIcon } from "lucide-react";
 import { act, type State } from "../api";
 import { Toggle } from "../Fields";
+import { Choice } from "../graphics/Editor";
 import { Range } from "../graphics/Pieces";
 import { say } from "../words";
 import { AutoBar } from "./AutoBar";
@@ -37,6 +38,23 @@ const Part = ({ title, help, children }: { title: string; help: string; children
   </section>
 );
 
+const WAYS = [{ id: "time", name: "Con el tiempo de cada una" }, { id: "beat", name: "Con la música" }, { id: "voice", name: "Según quién habla" }];
+
+/** Which camera shows who speaks in each microphone. */
+function Voices({ s, c, onChange }: { s: State; c: Auto["cameras"]; onChange: (c: Partial<Auto["cameras"]>) => void }) {
+  const takes = s.takes.filter((t) => t.kind !== "wait").map((t) => ({ id: t.id, name: t.name }));
+  const mics = s.mics.filter((m) => !m.system);
+  if (!mics.length || !takes.length) return <p className="text-sm">Agrega una cámara por persona, y en «Sonido» un micrófono para cada una.</p>;
+  const none = { id: "none", name: "Ninguna" };
+  const put = (mic: string, take: string) => onChange({ voices: [...c.voices.filter((v) => v.mic !== mic), ...(take === "none" ? [] : [{ mic, take }])] });
+  return (
+    <div className="flex flex-col gap-4" data-testid="voices">
+      {mics.map((m) => <Choice key={m.id} label={`Cuando habla ${m.name}`} value={c.voices.find((v) => v.mic === m.id)?.take ?? "none"} options={[...takes, none]} onChange={(t) => put(m.id, t)} />)}
+      <Choice label="Cuando hablan todos, o nadie" value={c.wide || "none"} options={[...takes, { id: "none", name: "La que esté" }]} onChange={(t) => onChange({ wide: t === "none" ? "" : t })} />
+    </div>
+  );
+}
+
 export function AutoView({ s }: { s: State }) {
   const [a, change] = useAuto(s.auto);
   const cameras = (x: Partial<Auto["cameras"]>) => change((o) => ({ ...o, cameras: { ...o.cameras, ...x } }));
@@ -46,10 +64,14 @@ export function AutoView({ s }: { s: State }) {
       <div className="mx-auto flex max-w-5xl flex-col gap-5">
         <h2 className="text-xl font-semibold">Automático</h2>
         <AutoBar s={s} />
-        <Part title="Cambio de cámaras" help="Pasa de una toma a otra con el tiempo de cada una. Se salta las que no tengan imagen. Si cambias a mano, se detiene hasta que le digas que siga.">
+        <Part title="Cambio de cámaras" help="Pasa de una toma a otra: con el tiempo de cada una, con la música o según quién habla. Se salta las que no tengan imagen. Si cambias a mano, se detiene hasta que le digas que siga.">
+          <Choice label="Cuándo cambia" value={a.cameras.way || "time"} options={WAYS} onChange={(w) => cameras({ way: w === "time" ? "" : (w as Auto["cameras"]["way"]) })} />
+          {a.cameras.way ? <Range label="Cada cámara se queda al menos" value={a.cameras.leastSec} min={1} max={30} unit={(v) => `${v} s`} onChange={(leastSec) => cameras({ leastSec })} /> : null}
+          {a.cameras.way === "voice" ? <Voices s={s} c={a.cameras} onChange={cameras} /> : <>
           {a.cameras.steps.length ? <Rows items={a.cameras.steps} takes={s.takes} most={600} onChange={(steps) => cameras({ steps })} /> : null}
           <TakePicker takes={s.takes.filter((t) => t.kind !== "wait")} label={a.cameras.steps.length ? "Agrega otra" : "Toca las tomas en el orden en que van a salir"} onPick={(take) => change((o) => ({ ...o, cameras: { ...o.cameras, steps: [...o.cameras.steps, { take, seconds: 8 }] } }))} />
           {a.cameras.steps.length ? <div><Toggle label="En orden al azar" on={a.cameras.random} onChange={(random) => cameras({ random })} /><Toggle label="Cortar en vez de fundir" on={a.cameras.cut} onChange={(cut) => cameras({ cut })} /></div> : null}
+          </>}
         </Part>
         <Part title="Canal" help="Pasa listas de videos, imágenes y tomas todo el día, cada una a su hora. Los archivos se usan desde su carpeta: no los muevas ni los borres.">
           <ChannelPart s={s} a={a} change={change} />

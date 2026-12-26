@@ -7,7 +7,7 @@ import { say } from "../words";
 import { Choice } from "./Editor";
 import type { Graphic, Item } from "./Graphic";
 import { said, sportOf, SPORTS, typed, watchOf, type Score, type Team } from "./game";
-import { Colour } from "./Pieces";
+import { Colour, Items, Range } from "./Pieces";
 
 function TeamFields({ title, t, onChange }: { title: string; t: Team; onChange: (t: Team) => void }) {
   const bring = async () => {
@@ -34,6 +34,8 @@ function TeamFields({ title, t, onChange }: { title: string; t: Team; onChange: 
   );
 }
 
+const WAYS = [{ id: "below", name: "Debajo" }, { id: "side", name: "Al lado" }, { id: "turn", name: "Por turnos, en su lugar" }, { id: "none", name: "Solo al anotar" }];
+
 /** Minutes and seconds, as they are written. */
 export function TimeField({ label, value, onChange, testId }: { label: string; value: number; onChange: (sec: number) => void; testId?: string }) {
   const [text, setText] = useState(said(value));
@@ -52,6 +54,14 @@ export function ScoreFields({ g, onChange }: { g: Graphic; onChange: (c: Partial
     </>
   );
   if (!c) return <><Field label="Texto" value={g.title} onChange={(title) => onChange({ title })} placeholder="Empezamos en" help="Va encima del tiempo. Puede ir vacío." testId="g-title" />{time}</>;
+  const sponsors = async () => {
+    try {
+      const paths = await pick("ads");
+      if (paths.length) onChange({ items: [...g.items, ...(await act<Item[]>("media", { files: paths }))], ...(g.items.length || c.adWay ? {} : { score: { ...c, adWay: "below" } }) });
+    } catch (e) {
+      say(e);
+    }
+  };
   const set = (x: Partial<Score>) => onChange({ score: { ...c, ...x } });
   return (
     <>
@@ -60,6 +70,19 @@ export function ScoreFields({ g, onChange }: { g: Graphic; onChange: (c: Partial
       <TeamFields title="Visita" t={c.away} onChange={(away) => set({ away })} />
       <Toggle label="Mostrar el tiempo" on={c.timed} onChange={(timed) => set({ timed })} />
       {c.timed ? time : null}
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-2 text-sm font-semibold">Publicidad en el marcador</legend>
+        {g.items.length ? <Items items={g.items} onChange={(items) => onChange({ items })} /> : null}
+        <div><Button variant="secondary" onPress={sponsors} data-testid="sponsors"><ImagePlus size={18} aria-hidden />Agregar patrocinadores</Button></div>
+        {g.items.length ? (
+          <>
+            <Choice label="Dónde salen" value={c.adWay || "none"} options={WAYS} onChange={(v) => set({ adWay: v === "none" ? "" : (v as Score["adWay"]) })} />
+            {c.adWay === "turn" ? <Range label="Tapan el marcador" value={c.adEvery} min={1} max={30} unit={(v) => `Cada ${v} min`} onChange={(adEvery) => set({ adEvery })} /> : null}
+            <Toggle label="Uno aparece con cada anotación" help="Baja del marcador unos segundos cuando un equipo suma." on={c.adGoal} onChange={(adGoal) => set({ adGoal })} testId="ad-goal" />
+            <Field label="Palabra junto al logo" value={c.adWord} onChange={(adWord) => set({ adWord })} placeholder="Patrocina" help="Puede ir vacía." />
+          </>
+        ) : null}
+      </fieldset>
     </>
   );
 }

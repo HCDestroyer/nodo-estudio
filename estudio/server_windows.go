@@ -198,7 +198,11 @@ type deed struct {
 	Last     int             `json:"last"`
 	Speed    int             `json:"speed"`
 	N        int             `json:"n"`
+	Setup    *Setup          `json:"setup"`
+	Prompter Prompter        `json:"prompter"`
 	Sec      int             `json:"sec"`
+	Buttons  []Button        `json:"buttons"`
+	URL      string          `json:"url"`
 	Mic      Mic             `json:"mic"`
 	Output   Output          `json:"output"`
 	Auto     Auto            `json:"auto"`
@@ -244,6 +248,10 @@ func (v *Server) do(d deed) (any, error) {
 		return nil, s.Play(d.ID, d.Kind, d.N, d.Sec)
 	case "now":
 		return time.Now().UnixMilli(), nil
+	case "prompt":
+		return nil, s.Prompt(d.Kind, d.N)
+	case "press":
+		return nil, s.Press(d.ID)
 	case "again":
 		return nil, s.Again(d.ID, d.Last, d.Speed)
 	case "playClip":
@@ -265,7 +273,7 @@ func (v *Server) do(d deed) (any, error) {
 	case "removeTake":
 		return nil, s.RemoveTake(d.ID)
 	case "newPanel":
-		return nil, s.NewPanel(d.Text, d.On)
+		return nil, s.NewPanel(d.Text, d.On, d.Setup)
 	case "openPanel":
 		return nil, s.OpenPanel(d.ID)
 	case "removePanel":
@@ -280,6 +288,14 @@ func (v *Server) do(d deed) (any, error) {
 		return nil, s.ChangeMic(d.Mic)
 	case "removeMic":
 		return nil, s.RemoveMic(d.ID)
+	case "setPrompter":
+		s.SetPrompter(d.Prompter)
+		return nil, nil
+	case "setButtons":
+		return nil, s.SetButtons(d.Buttons, d.URL)
+	case "reelButtons":
+		b, base, err := ReelButtons(d.URL)
+		return map[string]any{"buttons": b, "reel": base}, err
 	case "setReplay":
 		return nil, s.SetReplay(d.Replay)
 	case "keepClip":
@@ -428,8 +444,12 @@ func (s State) forPhone() State {
 			t.Mixer = &Mixer{By: t.Mixer.By, Names: t.Mixer.Names}
 		}
 	}
+	s.Reel = ""
+	for i, b := range s.Buttons { // what they do stays here
+		s.Buttons[i] = Button{ID: b.ID, Name: b.Name, Color: b.Color, Steps: []Step{}}
+	}
 	for i, g := range s.Graphics {
-		s.Graphics[i] = Graphic{ID: g.ID, Name: g.Name, Kind: g.Kind, On: g.On, Items: []Item{}}
+		s.Graphics[i] = Graphic{ID: g.ID, Name: g.Name, Kind: g.Kind, On: g.On, Items: []Item{}, Score: g.Score, Watch: g.Watch, Pages: g.Pages, Page: g.Page}
 	}
 	for i := range s.Mics {
 		s.Mics[i].Device = ""

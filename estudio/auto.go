@@ -18,9 +18,13 @@ type Entry struct {
 
 // Cameras changes from one take to another.
 type Cameras struct {
-	Steps  []Entry `json:"steps"`
-	Random bool    `json:"random"`
-	Cut    bool    `json:"cut"`
+	Steps    []Entry `json:"steps"`
+	Random   bool    `json:"random"`
+	Cut      bool    `json:"cut"`
+	Way      string  `json:"way"`
+	Voices   []Voice `json:"voices"`
+	Wide     string  `json:"wide"`     // where everyone is seen
+	LeastSec int     `json:"leastSec"` // with the music or the voices: how long each one stays, at least
 }
 
 // List is what a channel plays, in its order and again from the beginning.
@@ -97,7 +101,7 @@ func (e Entry) check(open bool) (Entry, bool) {
 }
 
 // check tidies it all. What names a take or a list that is gone is left out.
-func (a *Auto) check(has func(take string) bool) error {
+func (a *Auto) check(has, mic func(id string) bool) error {
 	tidy := func(in []Entry, open, takes bool, most int) ([]Entry, error) {
 		out := []Entry{}
 		if len(in) > most {
@@ -120,6 +124,7 @@ func (a *Auto) check(has func(take string) bool) error {
 		return err
 	}
 	a.Cameras.Steps = slices.DeleteFunc(a.Cameras.Steps, func(e Entry) bool { return e.Take == "" })
+	a.Cameras.checkWay(has, mic)
 	if a.Ads.Items, err = tidy(a.Ads.Items, false, false, 200); err != nil {
 		return err
 	}

@@ -1,12 +1,17 @@
+import { useState } from "react";
 import { Button } from "@heroui/react";
+import { X } from "lucide-react";
 import { act, type State, type Take } from "./api";
 import { HealthLine, Since } from "./Header";
 import { GraphicSwitches } from "./graphics/Switches";
+import { Buttons } from "./Buttons";
 import { MixerPanel } from "./Mixer";
 import { AutoBar } from "./auto/AutoBar";
+import { PrompterBar, PrompterScreen } from "./Prompter";
 import { ReplayBar } from "./Replay";
 import { ScoreControls } from "./ScoreControls";
 import { useCell } from "./sheet";
+import { WordsControls } from "./WordsControls";
 import { say } from "./words";
 
 function Tile({ s, t, i }: { s: State; t: Take; i: number }) {
@@ -27,6 +32,8 @@ export function Remote({ s }: { s: State }) {
   const at = s.takes.findIndex((t) => t.id === s.program);
   const canvas = useCell(at < 0 ? s.takes.length : at);
   const same = s.preview === s.program;
+  const [reading, setReading] = useState(false);
+  if (reading) return <div className="relative h-full"><PrompterScreen s={s} /><Button isIconOnly variant="secondary" className="absolute bottom-4 right-4 size-12 opacity-60" aria-label="Volver al mando" onPress={() => setReading(false)}><X size={20} aria-hidden /></Button></div>;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3">
@@ -38,7 +45,10 @@ export function Remote({ s }: { s: State }) {
         {s.air ? <HealthLine s={{ ...s, output: { ...s.output, kbps: s.air.kbps } }} /> : null}
         <AutoBar s={s} />
         <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3">{s.takes.map((t, i) => <Tile key={t.id} s={s} t={t} i={i} />)}</div>
+        <Buttons s={s} phone />
         <ScoreControls s={s} />
+        <WordsControls s={s} />
+        {s.prompter.show ? <><PrompterBar s={s} phone /><Button variant="secondary" className="min-h-12 shrink-0" onPress={() => setReading(true)}>Apuntador en toda la pantalla</Button></> : null}
         <ReplayBar s={s} phone />
         <MixerPanel s={s} />
         <GraphicSwitches s={s} />

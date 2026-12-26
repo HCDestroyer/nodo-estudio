@@ -314,7 +314,7 @@ func (s *Studio) RemoveTake(id string) error {
 	if s.set.take(s.set.Preview) == nil {
 		s.set.Preview = "wait"
 	}
-	_ = s.set.Auto.check(func(id string) bool { return s.set.take(id) != nil })
+	_ = s.set.checkAuto()
 	s.set.Replay.check(s.set.moves)
 	s.tendRings(time.Now())
 	if p := &s.pilot; p.next != nil && p.next.Take == id {

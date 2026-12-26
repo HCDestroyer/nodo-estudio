@@ -4,12 +4,12 @@ import { CanvasView, type CanvasLayer } from "./Canvas";
 import { ScoreView, TimerView } from "./Score";
 import type { Score, Watch } from "./game";
 
-export type GraphicKind = "lower" | "logo" | "ads" | "ticker" | "clock" | "web" | "canvas" | "score" | "timer";
+export type GraphicKind = "lower" | "logo" | "ads" | "ticker" | "clock" | "web" | "canvas" | "score" | "timer" | "words";
 export type Motion = "fade" | "slide-left" | "slide-up" | "zoom" | "none";
 export interface Item { file: string; name: string; video: boolean; seconds: number }
 export interface Graphic {
   id: string; name: string; kind: GraphicKind; on: boolean; style: string; title: string; subtitle: string; follow: boolean;
-  color: string; light: boolean; font: string; x: number; y: number; size: number; motion: Motion; seconds: number; everyMin: number; items: Item[]; url: string; layers?: CanvasLayer[]; score?: Score; watch?: Watch;
+  color: string; light: boolean; font: string; x: number; y: number; size: number; motion: Motion; seconds: number; everyMin: number; items: Item[]; url: string; layers?: CanvasLayer[]; score?: Score; watch?: Watch; pages?: string[]; page?: number;
 }
 
 /** Black or white, whichever is read over a colour. */
@@ -99,7 +99,9 @@ function Body({ g, files, still }: { g: Graphic; files: string; still?: boolean 
     case "clock":
       return <div className={`g-clock g-c-${g.style}`}><Clock /></div>;
     case "score":
-      return <ScoreView g={g} files={files} />;
+      return <ScoreView g={g} files={files} still={still} />;
+    case "words":
+      return <div className={`g-words g-w-${g.style}`}><span key={g.page} className="g-page">{g.pages?.[g.page ?? 0]}</span></div>;
     case "timer":
       return <TimerView g={g} />;
     case "web":
@@ -111,9 +113,9 @@ function Body({ g, files, still }: { g: Graphic; files: string; still?: boolean 
 
 /** Where it is: a share of the room that is left, so it is always inside. */
 export function placeOf(g: Graphic): CSSProperties {
-  const whole = g.kind === "ticker";
+  const whole = g.kind === "ticker" || g.kind === "words";
   const x = whole ? 50 : g.x;
-  const words = g.kind === "lower" || g.kind === "clock" || g.kind === "score" || g.kind === "timer" || whole;
+  const words = g.kind === "lower" || g.kind === "clock" || g.kind === "score" || g.kind === "timer" || g.kind === "words" || whole;
   return {
     left: `${x}%`, top: `${g.y}%`, transform: `translate(${-x}%, ${-g.y}%)`,
     width: words ? (whole ? "100%" : "max-content") : `${g.size}%`,

@@ -3,8 +3,10 @@ import { Button, SearchField } from "@heroui/react";
 import { Ellipsis, Plus, Smartphone, VideoOff } from "lucide-react";
 import { act, type State, type Take } from "./api";
 import { NodoLine } from "./Nodo";
+import { Buttons } from "./Buttons";
 import { MixerPanel, useTwice } from "./Mixer";
 import { Monitors } from "./Monitors";
+import { PrompterBar } from "./Prompter";
 import { mainReplay, ReplayBar } from "./Replay";
 import { useCell } from "./sheet";
 import { ScoreControls } from "./ScoreControls";
@@ -13,6 +15,7 @@ import { TakeEditor } from "./TakeEditor";
 import type { View } from "./Header";
 import { AutoBar } from "./auto/AutoBar";
 import { groupsOf, plain } from "./groups";
+import { WordsControls } from "./WordsControls";
 import { say } from "./words";
 
 function Tile({ s, t, i, n, onEdit }: { s: State; t: Take; i: number; n: number; onEdit: () => void }) {
@@ -98,8 +101,11 @@ export function Live({ s, onView }: { s: State; onView: (v: View) => void }) {
           <div className="grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-3">
             {seen.map((t, n) => <Tile key={t.id} s={s} t={t} n={n} i={s.takes.indexOf(t)} onEdit={() => setEditing(t.id)} />)}
           </div>
+          <Buttons s={s} />
           <ScoreControls s={s} />
+          <WordsControls s={s} />
           <ReplayBar s={s} />
+          <PrompterBar s={s} />
           <MixerPanel s={s} />
         </section>
         <Sound s={s} onGraphics={() => onView("graphics")} />

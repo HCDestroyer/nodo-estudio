@@ -3,7 +3,7 @@ export interface Entry { take?: string; file?: string; name?: string; seconds: n
 export interface List { id: string; name: string; random: boolean; items: Entry[] }
 export interface Block { days: number[]; at: string; list: string }
 export interface Auto {
-  cameras: { steps: Entry[]; random: boolean; cut: boolean };
+  cameras: { steps: Entry[]; random: boolean; cut: boolean; way: "" | "beat" | "voice"; voices: { mic: string; take: string }[]; wide: string; leastSec: number };
   channel: { lists: List[]; list: string; blocks: Block[]; exact: boolean; fade: boolean };
   ads: { items: Entry[]; everyMin: number; count: number };
   on: boolean;

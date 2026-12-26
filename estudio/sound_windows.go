@@ -92,6 +92,7 @@ func (s *Studio) RemoveMic(id string) error {
 		return ErrNotFound
 	}
 	s.set.Mics = slices.DeleteFunc(s.set.Mics, func(m Mic) bool { return m.ID == id })
+	_ = s.set.checkAuto()
 	s.e.Do(func() { s.closeMic(id) })
 	s.keep()
 	return nil

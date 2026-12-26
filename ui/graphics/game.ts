@@ -4,7 +4,7 @@ import type { Item } from "./Graphic";
 export const skew = { ms: 0 };
 
 export interface Team { name: string; color: string; points: number; extra: number; logo?: Item }
-export interface Score { sport: string; home: Team; away: Team; period: number; added: number; timed: boolean }
+export interface Score { sport: string; home: Team; away: Team; period: number; added: number; timed: boolean; adWay: "" | "below" | "side" | "turn"; adEvery: number; adGoal: boolean; adWord: string }
 /** A stopwatch, kept as the moment it began (as in estudio/score.go). */
 export interface Watch { on: boolean; ms: number; at: number; down: boolean; length: number }
 
@@ -24,7 +24,7 @@ export const sportOf = (id: string): Sport => SPORTS.find((s) => s.id === id) ??
 export const watchOf = (s: Sport): Watch => ({ on: false, ms: 0, at: 0, down: s.down, length: s.length });
 
 export const firstScore = (): Score => ({
-  sport: SPORTS[0].id, home: { name: "", color: "#1f6feb", points: 0, extra: 0 }, away: { name: "", color: "#e5383b", points: 0, extra: 0 }, period: 0, added: 0, timed: true,
+  sport: SPORTS[0].id, home: { name: "", color: "#1f6feb", points: 0, extra: 0 }, away: { name: "", color: "#e5383b", points: 0, extra: 0 }, period: 0, added: 0, timed: true, adWay: "", adEvery: 5, adGoal: false, adWord: "",
 });
 
 /** What a stopwatch says, in seconds: one that counts down says 0 only at the very end. */

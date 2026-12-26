@@ -55,6 +55,8 @@ type pilot struct {
 	looked  time.Time // the last time it looked for what comes
 	slow    bool      // the disk of the last file does not answer
 	skipped string
+	ear     ear
+	cue     string // what it heard: who speaks, or a beat
 	closing map[string]time.Time
 }
 
@@ -73,14 +75,15 @@ type PilotState struct {
 	Skipped string `json:"skipped"` // the last file that could not be played
 }
 
-func (p *pilot) state(c *Channel) *PilotState {
+func (p *pilot) state(a *Auto) *PilotState {
+	c := &a.Channel
 	if p.mode == "" && p.ads == 0 && (p.now == nil || !p.now.ad) {
 		return nil
 	}
 	st := &PilotState{Mode: p.mode, Held: p.held, Skipped: p.skipped}
 	if n := p.now; n != nil && !p.held {
 		st.Take, st.Name, st.Ads = n.Take, n.Name, n.ad
-		if !n.ends.IsZero() {
+		if !n.ends.IsZero() && (n.ad || p.mode != PilotCameras || a.Cameras.Way == WayTime) {
 			st.Ends = n.ends.UnixMilli()
 		}
 	}
@@ -102,11 +105,13 @@ func (p *pilot) state(c *Channel) *PilotState {
 func (s *Studio) SetAuto(a Auto) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := a.check(func(id string) bool { return s.set.take(id) != nil }); err != nil {
+	next := s.set
+	next.Auto = a
+	if err := next.checkAuto(); err != nil {
 		return err
 	}
-	a.On = s.set.Auto.On
-	s.set.Auto = a
+	next.Auto.On = s.set.Auto.On
+	s.set.Auto = next.Auto
 	s.pilot.order = nil
 	s.dropNext()
 	s.keep()
@@ -125,7 +130,7 @@ func (s *Studio) startPilot(mode string) error {
 	switch mode {
 	case "":
 	case PilotCameras:
-		if len(a.Cameras.Steps) < 2 {
+		if !a.Cameras.ready() {
 			return ErrEmpty
 		}
 	case PilotChannel:
@@ -136,6 +141,7 @@ func (s *Studio) startPilot(mode string) error {
 		return ErrInvalid
 	}
 	s.stopPilot()
+	p.ear, p.cue = ear{}, ""
 	p.mode, p.at, p.adsDone, p.skipped = mode, -1, time.Now(), ""
 	if mode == PilotChannel {
 		p.list, p.since = a.Channel.now(time.Now())
@@ -341,6 +347,9 @@ func (s *Studio) steer(now time.Time) {
 	if p.held || p.mode == "" && p.now == nil && p.ads == 0 || s.waitsReplay(now) {
 		return
 	}
+	if s.hears(now) {
+		return
+	}
 	if p.mode == PilotChannel {
 		c := &s.set.Auto.Channel
 		if list, since := c.now(now); list != p.list || !since.Equal(p.since) {
@@ -492,6 +501,18 @@ func (s *Studio) choose(when time.Time) *playing {
 	}
 	p.ads = 0
 	if p.back != nil {
+		return nil
+	}
+	if c := &s.set.Auto.Cameras; p.mode == PilotCameras && c.Way == WayVoice { // only at the beginning
+		first := []string{c.Wide}
+		for _, v := range c.Voices {
+			first = append(first, v.Take)
+		}
+		for _, id := range first {
+			if e := (Entry{Take: id}); id != "" && s.there(e) {
+				return &playing{Entry: e}
+			}
+		}
 		return nil
 	}
 	items, chance := s.entries()
@@ -661,7 +682,11 @@ func (s *Studio) advance(now time.Time) {
 	}
 	p.now, p.next, p.due, p.looked = n, nil, false, time.Time{}
 	n.began = now
-	if n.Seconds > 0 {
+	if way := s.set.Auto.Cameras.Way; p.mode == PilotCameras && way != WayTime && !n.ad {
+		if way == WayBeat {
+			n.ends = now.Add(beatMost)
+		}
+	} else if n.Seconds > 0 {
 		n.ends = now.Add(time.Duration(n.Seconds) * time.Second)
 	}
 	if !n.video() || was == nil || was.ends.IsZero() || now.Sub(was.began) > 2*time.Second {
