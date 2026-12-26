@@ -1,6 +1,7 @@
 package estudio
 
 import (
+	"math"
 	"sync"
 	"time"
 
@@ -18,6 +19,8 @@ type levels struct {
 const (
 	audible = -55
 	tooLoud = -1
+	// levelsFall is how many times the same levels are sent: a meter of the page falls 30 dB a second, from 0 to -60.
+	levelsFall = 25
 )
 
 // listen measures ten times a second. It never waits for the studio: with the studio busy, that measure is missed.
@@ -51,7 +54,7 @@ func (s *Studio) listen() {
 		s.level.mu.Lock()
 		for id, m := range meters {
 			v := m.Peak()
-			got[id] = v
+			got[id] = float32(math.Round(float64(max(v, -100)*10)) / 10)
 			if v > audible {
 				s.level.heard[id] = now
 			}

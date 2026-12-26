@@ -193,20 +193,21 @@ func (r *running) close() {
 // on it.
 func watchPage(ctx context.Context, w webview2.WebView, v *estudio.Server, page string) {
 	began := time.Now()
-	for gone, tried := -30, false; ctx.Err() == nil; time.Sleep(time.Second) { // the first time ever takes longer
+	most := 20
+	for gone, tried := -20, false; ctx.Err() == nil; time.Sleep(time.Second) { // the first time ever takes longer
 		if gone++; v.Watched() {
 			if gone < 0 {
 				log.Printf("page ready in %.1f s", time.Since(began).Seconds())
 			}
-			gone, tried = 0, false
+			gone, tried, most = 0, false, 3
 		}
-		if gone < 8 {
+		if gone < most {
 			continue
 		}
 		if gone = 0; !tried {
 			log.Print("the page went away: opening it again")
 			w.Dispatch(func() { w.Navigate(page) })
-			tried = true
+			tried, most = true, 15 // a slow computer takes its time; the browser is the last thing to try
 			continue
 		}
 		log.Print("the window lost its page: opening it in the browser")

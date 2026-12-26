@@ -27,6 +27,7 @@ type layer struct {
 	draws  atomic.Bool // it has painted since it began to listen
 	since  time.Time   // listening since
 	seen   time.Time   // the last time it was listening
+	was    bool        // it has listened since it was opened
 	drawn  bool        // it is over the picture
 	webs   map[string]motor.Source
 	scene  motor.Scene // of the web pages that are on
@@ -176,7 +177,7 @@ func (s *Studio) tendGraphics(now time.Time) {
 		l.since = time.Time{}
 		l.draws.Store(false)
 	} else {
-		l.seen = now
+		l.seen, l.was = now, true
 		if l.since.IsZero() {
 			l.since = now
 		}
@@ -192,7 +193,12 @@ func (s *Studio) tendGraphics(now time.Time) {
 			}
 		})
 	}
-	if now.Sub(l.seen) > 8*time.Second {
+	most := 8 * time.Second // to open for the first time, on a slow computer
+	if l.was {
+		most = 1500 * time.Millisecond // it was there: it died, and people see the picture without its graphics
+	}
+	if now.Sub(l.seen) > most {
+		l.was = false
 		log.Print("the page of the graphics went away: opening it again")
 		s.e.Do(func() {
 			l.src.Keep(false)
@@ -268,6 +274,7 @@ func (s *Studio) layerEvents(w http.ResponseWriter, r *http.Request) {
 	t := time.NewTicker(50 * time.Millisecond)
 	defer t.Stop()
 	var last []byte
+	_, _ = w.Write([]byte("retry: 300\n\n")) // a page that lost its line calls again before it is taken for dead
 	for i := 0; ; i++ {
 		now := time.Now()
 		s.mu.Lock()

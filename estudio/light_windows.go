@@ -64,6 +64,7 @@ func (s *Studio) tendSheet(now time.Time) {
 	if s.set.Output.Light || s.pace.late() > 2 {
 		rate = sheetsLight
 	}
+	s.easy.Store(rate == sheetsLight)
 	if now.UnixMilli()-s.small.asked.Load() > sheetWait.Milliseconds() {
 		rate = 0
 	}

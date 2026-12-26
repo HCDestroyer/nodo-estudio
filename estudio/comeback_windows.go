@@ -18,7 +18,7 @@ func (d Doing) any() bool { return d.Air || d.Record }
 // WasLive tells whether the settings of a file say that it was on air or recording when it ended.
 func WasLive(path string) bool {
 	s, err := Load(path)
-	return err == nil && s.Doing.any()
+	return err == nil && s.Doing.any() // a copy never goes live by itself
 }
 
 // doing writes down a change of it. s.mu is held.

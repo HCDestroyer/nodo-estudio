@@ -2,6 +2,7 @@ package estudio
 
 import (
 	"context"
+	"errors"
 	"image"
 	"io/fs"
 	"log"
@@ -94,7 +95,9 @@ type Studio struct {
 	encoder   string
 	monitors  map[string]*motor.Monitor
 	saveErr   error
-	notice    string // something the person should know, by code
+	easy      atomic.Bool // the page has to cost as little as it can
+	copied    time.Time   // when the last copy of the settings was made
+	notice    string      // something the person should know, by code
 
 	warm      *road // to the server, before the air
 	roadAt    time.Time
@@ -125,6 +128,7 @@ func Open(opt Options) (*Studio, error) {
 	set, err := Load(opt.Settings)
 	if err != nil {
 		log.Printf("settings: %v", err)
+		putAside(opt.Settings)
 	}
 	h := set.Output.Height
 	e, err := motor.Open(motor.Config{Root: opt.Root, Config: opt.Data, Log: opt.Log, Video: motor.Video{Width: h * 16 / 9, Height: h, FPS: set.Output.FPS}})
@@ -140,7 +144,17 @@ func Open(opt Options) (*Studio, error) {
 	defer s.mu.Unlock()
 	s.small.rate = sheetsEach
 	s.small.asked.Store(time.Now().UnixMilli())
+	switch {
+	case errors.Is(err, errOld):
+		s.notice = "settings"
+		s.keep()
+	case err != nil:
+		s.notice = "settings lost"
+	default:
+		s.keepCopy(time.Now())
+	}
 	s.loadPanels()
+	s.lostPanel = s.lostPanel || err != nil // what the damaged file used is not to be deleted
 	s.listenLayer()
 	e.Do(func() {
 		s.fade = motor.NewFade(s.size())
@@ -254,6 +268,17 @@ func (s *Studio) End() {
 func (s *Studio) keep() {
 	if s.saveErr = save(s.opt.Settings, s.set); s.saveErr != nil {
 		log.Printf("saving: %v", s.saveErr)
+		return
+	}
+	if now := time.Now(); now.Sub(s.copied) > copyEach {
+		s.keepCopy(now)
+	}
+}
+
+func (s *Studio) keepCopy(now time.Time) {
+	s.copied = now
+	if err := saveCopy(s.opt.Settings, s.set); err != nil {
+		log.Printf("copy of the settings: %v", err)
 	}
 }
 

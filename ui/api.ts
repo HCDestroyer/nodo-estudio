@@ -88,6 +88,13 @@ export function onLevels(f: (l: Levels) => void) {
   return () => void levelListeners.delete(f);
 }
 
+/** Waits for the next levels, or for so many milliseconds: in silence they do not come. */
+export const nextLevels = (ms: number) => new Promise<void>((ok) => {
+  const done = () => { clearTimeout(t); stop(); ok(); };
+  const t = setTimeout(done, ms);
+  const stop = onLevels(done);
+});
+
 async function read<T>(r: Response): Promise<T> {
   const body = (await r.json().catch(() => null)) as (T & { error?: string }) | null;
   if (!r.ok) throw new Refused(body?.error ?? "lost");

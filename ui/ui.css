@@ -59,6 +59,7 @@ body {
   height: 100%;
   background: #2b2f37;
   transform-origin: right;
+  will-change: transform; /* moved by the card, without painting it again */
 }
 
 /* Lime is for the one thing to press and for what is ready: the other buttons stay quiet. */

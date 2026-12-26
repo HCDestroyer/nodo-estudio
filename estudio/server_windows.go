@@ -388,7 +388,8 @@ func (v *Server) do(d deed) (any, error) {
 	return nil, errUnknown
 }
 
-// events sends the state when it changes and the sound levels ten times a second.
+// events sends the state when it changes and the sound levels ten times a second. When these stop changing it goes on for a
+// while, until the meters of the page have fallen, and then only now and then, to know the page is still there.
 func (v *Server) events(w http.ResponseWriter, r *http.Request) {
 	v.pages.Add(1)
 	defer v.pages.Add(-1)
@@ -400,7 +401,9 @@ func (v *Server) events(w http.ResponseWriter, r *http.Request) {
 		_, err := w.Write([]byte("event: " + name + "\ndata: " + string(b) + "\n\n"))
 		return err == nil && c.Flush() == nil
 	}
-	var last []byte
+	_, _ = w.Write([]byte("retry: 500\n\n"))
+	var last, heard []byte
+	same := 0
 	t := time.NewTicker(100 * time.Millisecond)
 	defer t.Stop()
 	for i := 0; ; i++ {
@@ -421,17 +424,34 @@ func (v *Server) events(w http.ResponseWriter, r *http.Request) {
 				last = b
 			}
 		}
+		if i%2 == 1 && v.s.easy.Load() { // on a computer short of strength the meters move five times a second
+			if !v.rest(r, t) {
+				return
+			}
+			continue
+		}
 		b, _ := json.Marshal(v.s.Levels())
-		if !send("levels", b) {
+		if same++; !bytes.Equal(b, heard) {
+			same, heard = 0, b
+		}
+		if (same < levelsFall || same%10 == 0) && !send("levels", b) {
 			return
 		}
-		select {
-		case <-r.Context().Done():
+		if !v.rest(r, t) {
 			return
-		case <-v.s.stop:
-			return
-		case <-t.C:
 		}
+	}
+}
+
+// rest waits for the next turn; false when there is nobody to send to any more.
+func (v *Server) rest(r *http.Request, t *time.Ticker) bool {
+	select {
+	case <-r.Context().Done():
+		return false
+	case <-v.s.stop:
+		return false
+	case <-t.C:
+		return true
 	}
 }
 

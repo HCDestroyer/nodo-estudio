@@ -8,17 +8,27 @@ import { say } from "./words";
 
 const FLOOR = -60;
 
-/** The meter of a sound, drawn without React: it moves ten times a second. */
+/** The meter of a sound, drawn without React: it moves up to ten times a second, and its number, which nobody could read so fast, three. */
 export function Meter({ id, off }: { id: string; off?: boolean }) {
   const cover = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     let shown = FLOOR;
+    let read = 0;
+    let last = performance.now();
+    let bar = "";
+    let text = "";
     return onLevels((l) => {
+      const now = performance.now();
       const v = off ? FLOOR : l[id] ?? FLOOR;
-      shown = Math.max(v, shown - 3); // it falls slowly, to be read
-      if (cover.current) cover.current.style.transform = `scaleX(${1 - Math.min(1, Math.max(0, 1 - shown / FLOOR))})`;
-      if (words.current) words.current.textContent = off ? "Silenciado" : shown <= FLOOR ? "−∞ dB" : `${Math.round(shown) > 0 ? "+" : shown < -0.5 ? "−" : ""}${Math.abs(Math.round(shown))} dB`;
+      shown = Math.max(v, shown - Math.min(12, (now - last) * 0.03)); // it falls slowly, to be read
+      const b = `scaleX(${(1 - Math.min(1, Math.max(0, 1 - shown / FLOOR))).toFixed(3)})`;
+      if (cover.current && b !== bar) cover.current.style.transform = bar = b;
+      last = now;
+      if (now - read < 290) return;
+      read = now;
+      const w = off ? "Silenciado" : shown <= FLOOR ? "−∞ dB" : `${Math.round(shown) > 0 ? "+" : shown < -0.5 ? "−" : ""}${Math.abs(Math.round(shown))} dB`;
+      if (words.current && w !== text) words.current.textContent = text = w;
     });
   }, [id, off]);
   return (

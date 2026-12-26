@@ -3,7 +3,6 @@ package estudio
 
 import (
 	"crypto/rand"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -133,23 +132,6 @@ func defaults() Settings {
 	return s
 }
 
-// Load reads the settings; with no file, the first ones.
-func Load(path string) (Settings, error) {
-	s := defaults()
-	b, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return s, nil
-	}
-	if err != nil {
-		return s, err
-	}
-	if err := json.Unmarshal(b, &s); err != nil {
-		return defaults(), err
-	}
-	s.repair()
-	return s, nil
-}
-
 // repair leaves settings the studio can work with, whatever the file said.
 func (s *Settings) repair() {
 	d := defaults()
@@ -211,33 +193,6 @@ func (o *Output) repair() {
 		o.Height, o.FPS, o.Kbps = 720, 30, min(o.Kbps, 4000)
 	}
 	o.Kbps = min(max(o.Kbps, 800), 20000)
-}
-
-// save writes the settings so that a power cut leaves the old file or the new one, never half of it.
-func save(path string, s any) error {
-	b, err := json.MarshalIndent(s, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	f, err := os.CreateTemp(filepath.Dir(path), "estudio-*.tmp")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	_, err = f.Write(b)
-	if err == nil {
-		err = f.Sync()
-	}
-	if e := f.Close(); err == nil {
-		err = e
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(f.Name(), path)
 }
 
 func (s *Settings) checkAuto() error {

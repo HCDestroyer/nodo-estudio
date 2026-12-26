@@ -18,6 +18,8 @@ import { say } from "./words";
 const NOTICES: Record<string, string> = {
   back: "Nodo Estudio se cerró de golpe y ya volvió donde estaba. Revisa que todo se vea bien.",
   "back failed": "Nodo Estudio se cerró de golpe y no pudo volver al aire. Revisa a dónde sale y toca «Salir al aire».",
+  settings: "El archivo de ajustes estaba dañado. Se recuperó la última copia: revisa que las tomas, los gráficos y la salida estén como los dejaste.",
+  "settings lost": "El archivo de ajustes estaba dañado y no había copia. El estudio empezó de cero; el archivo dañado se guardó aparte.",
   recording: "La grabación se detuvo o no pudo empezar. Revisa que haya espacio en el disco y que la carpeta exista.",
 };
 
