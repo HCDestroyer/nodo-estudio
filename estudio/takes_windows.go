@@ -122,6 +122,15 @@ func (s *Studio) closeTake(id string) {
 	}
 }
 
+// useDesk talks with the mixer of the takes, if there is one.
+func (s *Studio) useDesk() {
+	if t := s.set.deskTake(); t != nil {
+		s.desk.use(t.Mixer)
+	} else {
+		s.desk.use(nil)
+	}
+}
+
 // AddTake opens a new take and leaves it in the preview.
 func (s *Studio) AddTake(t Take) (Take, error) {
 	s.mu.Lock()
@@ -152,6 +161,7 @@ func (s *Studio) AddTake(t Take) (Take, error) {
 	}
 	s.set.Takes = slices.Insert(s.set.Takes, at, t)
 	s.set.Preview = t.ID
+	s.useDesk()
 	s.e.Do(func() { s.openTake(t); s.cells() })
 	s.show()
 	s.keep()
@@ -178,6 +188,7 @@ func (s *Studio) ChangeTake(n Take) error {
 	}
 	next := *t
 	next.Name, next.Title, next.Subtitle, next.Sound, next.Volume, next.Muted, next.Loop = n.Name, n.Title, n.Subtitle, n.Sound, n.Volume, n.Muted, n.Loop
+	next.Mixer = n.Mixer
 	again := t.Kind == KindMix && n.Layout != "" && (n.Layout != t.Layout || !slices.Equal(n.Parts, t.Parts))
 	if again {
 		next.Layout, next.Parts = n.Layout, n.Parts
@@ -191,6 +202,7 @@ func (s *Studio) ChangeTake(n Take) error {
 		}
 	}
 	*t = next
+	s.useDesk()
 	s.e.Do(func() {
 		if again {
 			s.reopen(next)
@@ -256,6 +268,7 @@ func (s *Studio) RemoveTake(id string) error {
 		}
 		s.closeTake(id)
 	})
+	s.useDesk()
 	s.keep()
 	return nil
 }

@@ -241,7 +241,7 @@ func (s *Studio) layerEvents(w http.ResponseWriter, r *http.Request) {
 	for i := 0; ; i++ {
 		now := time.Now()
 		s.mu.Lock()
-		g := s.set.drawn(now, s.aired, s.shown)
+		g := s.set.drawn(now, s.aired, s.desk.chosen(), s.shown)
 		b, _ := json.Marshal(g)
 		s.mu.Unlock()
 		if !bytes.Equal(b, last) || i%100 == 0 { // now and then, to know it is still there

@@ -1,0 +1,46 @@
+// Package mixer controls an ATEM video mixer: which camera is on air, the next one, cut and transition. The picture does not
+// come this way: it enters the studio as a camera.
+//
+// By the network it speaks the mixer's own protocol, so nothing has to be installed. By USB it needs Blackmagic's program,
+// that brings the component Windows uses to talk with it.
+package mixer
+
+import "errors"
+
+// Input is something the mixer can put on air.
+type Input struct {
+	ID   int    `json:"id"`
+	Name string `json:"name"`
+	// Camera is whether it comes in by one of its plugs: the rest are colours, stills and the like.
+	Camera bool `json:"camera"`
+}
+
+// State is what the mixer says of itself.
+type State struct {
+	Model   string  `json:"model"`
+	Inputs  []Input `json:"inputs"`
+	Program int     `json:"program"`
+	Preview int     `json:"preview"`
+	Moving  bool    `json:"moving"` // in the middle of a transition
+}
+
+// Orders.
+const (
+	Program = "program" // with an input: straight to the air
+	Preview = "preview" // with an input: the next one
+	Cut     = "cut"
+	Auto    = "auto" // with the transition the mixer has chosen
+)
+
+// Order is something for the mixer to do.
+type Order struct {
+	Do    string `json:"do"`
+	Input int    `json:"input,omitempty"`
+}
+
+var (
+	ErrNone   = errors.New("none")   // no mixer answers
+	ErrDriver = errors.New("driver") // Blackmagic's component is not installed
+	ErrOther  = errors.New("other")  // the component and the mixer, or this program, are of different versions
+	ErrLost   = errors.New("lost")
+)

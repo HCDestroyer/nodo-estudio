@@ -186,7 +186,7 @@ func TestOneLowerThirdPerPlace(t *testing.T) {
 	}
 	s := Settings{Takes: []Take{{ID: "a", Title: "Ana"}}, Program: "a", Graphics: []Graphic{low("names", 5, true), low("one", 5, false), low("two", 7, false), low("far", 95, false)}}
 	seen := func() (ids string) {
-		for _, g := range s.drawn(time.Now(), time.Time{}, nil) {
+		for _, g := range s.drawn(time.Now(), time.Time{}, chosen{}, nil) {
 			ids += g.ID + " "
 		}
 		return ids

@@ -50,6 +50,8 @@ type Take struct {
 	Sound  bool `json:"sound"`
 	Volume int  `json:"volume"` // 0 to 100; 100 is as it comes
 	Muted  bool `json:"muted"`
+	// Mixer is the ATEM that sends this camera, to control it.
+	Mixer *Mixer `json:"mixer,omitempty"`
 }
 
 // Mic is a sound device that is always open.
@@ -206,6 +208,17 @@ func (s *Settings) check(t *Take) error {
 		return ErrInvalid
 	}
 	t.Volume = min(max(t.Volume, 0), 100)
+	if t.Mixer != nil {
+		if t.Kind != KindCamera {
+			return ErrInvalid
+		}
+		if o := s.deskTake(); o != nil && o.ID != t.ID {
+			return ErrBusy
+		}
+		if err := t.Mixer.check(); err != nil {
+			return err
+		}
+	}
 	switch t.Kind {
 	case KindCamera, KindScreen, KindWindow:
 		if t.Device == "" {

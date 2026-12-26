@@ -1,6 +1,7 @@
 package estudio
 
 import (
+	"context"
 	"image"
 	"io/fs"
 	"log"
@@ -12,6 +13,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"nodo/estudio/mixer"
 	"nodo/estudio/motor"
 	"nodo/estudio/uplink"
 )
@@ -25,6 +27,8 @@ type Options struct {
 	Version  string // of this program, for the page
 	UI       fs.FS  // the page, which also draws the graphics
 	Log      func(string)
+	// USB talks with an ATEM plugged to this computer; nil when there is no way.
+	USB func(ctx context.Context, orders <-chan mixer.Order, tell func(mixer.State)) error
 }
 
 // one is a take that is open.
@@ -63,6 +67,7 @@ type Studio struct {
 	aired    time.Time            // when the take on air got there
 	air      *air
 	nodo     *nodo
+	desk     *desk
 	rec      *recording
 	leaving  sync.WaitGroup // outputs that are being closed
 	encoder  string
@@ -103,6 +108,8 @@ func Open(opt Options) (*Studio, error) {
 	}
 	s := &Studio{opt: opt, e: e, video: motor.Video{Width: h * 16 / 9, Height: h, FPS: set.Output.FPS}, set: set, open: map[string]*one{}, mics: map[string]*channel{}, monitors: map[string]*motor.Monitor{}, shown: map[string]time.Time{}, stop: make(chan struct{})}
 	s.nodo = newNodo(set.Nodo, s.nodoTook)
+	s.desk = newDesk(opt.USB)
+	s.useDesk()
 	s.encoder = pickEncoder(e.Encoders())
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -127,7 +134,8 @@ func Open(opt Options) (*Studio, error) {
 	})
 	s.openLayer()
 	s.useNetworks(networks(set.Output.Off))
-	s.ended.Add(3)
+	s.ended.Add(4)
+	go func() { defer s.ended.Done(); s.desk.run(s.stop) }()
 	go func() { defer s.ended.Done(); s.nodo.run(s.stop) }()
 	go s.watch()
 	go s.listen()

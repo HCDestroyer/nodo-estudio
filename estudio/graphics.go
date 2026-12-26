@@ -210,8 +210,8 @@ func (s *Settings) show(g *Graphic, on bool) {
 }
 
 // drawn are the graphics to be seen now, with their words. since is when each one was turned on, and aired when the take on
-// air got there.
-func (s *Settings) drawn(now, aired time.Time, since map[string]time.Time) []Graphic {
+// air got there; on is the camera chosen in the mixer.
+func (s *Settings) drawn(now, aired time.Time, on chosen, since map[string]time.Time) []Graphic {
 	out := []Graphic{}
 	for _, g := range s.Graphics {
 		if !g.On || g.Kind == GraphicWeb {
@@ -219,11 +219,14 @@ func (s *Settings) drawn(now, aired time.Time, since map[string]time.Time) []Gra
 		}
 		if g.Follow {
 			t := s.take(s.Program)
-			if t == nil || t.Title == "" || slices.ContainsFunc(s.Graphics, func(o Graphic) bool { return o.On && !o.Follow && g.covers(&o) }) {
+			if t == nil {
 				continue
 			}
-			g.Title, g.Subtitle = t.Title, t.Subtitle
-			from := aired
+			title, subtitle, from := t.words(on, aired)
+			if title == "" || slices.ContainsFunc(s.Graphics, func(o Graphic) bool { return o.On && !o.Follow && g.covers(&o) }) {
+				continue
+			}
+			g.Title, g.Subtitle = title, subtitle
 			if x := since[g.ID]; x.After(from) {
 				from = x
 			}

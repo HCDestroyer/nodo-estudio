@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Trash2 } from "lucide-react";
 import { act, type State, type Take } from "./api";
 import { Ask, Dialog } from "./Dialog";
 import { Field, Toggle } from "./Fields";
+import { MixerFields } from "./Mixer";
 import { PhoneGuide } from "./PhoneGuide";
 import { say } from "./words";
 
@@ -29,7 +30,7 @@ export function TakeEditor({ s, take, onClose }: { s: State; take: Take; onClose
         <>
           {take.kind === "wait" ? null : <Button variant="ghost" className="mr-auto" isDisabled={air} onPress={() => setRemoving(true)} data-testid="remove"><Trash2 size={18} aria-hidden />Quitar</Button>}
           <Button variant="secondary" onPress={onClose}>Volver</Button>
-          <Button onPress={save} isDisabled={!t.name.trim()} data-testid="save">Guardar</Button>
+          <Button onPress={save} isDisabled={!t.name.trim() || (t.mixer?.by === "net" && !t.mixer.address?.trim())} data-testid="save">Guardar</Button>
         </>
       )}>
         <div className="flex flex-col gap-5">
@@ -37,6 +38,7 @@ export function TakeEditor({ s, take, onClose }: { s: State; take: Take; onClose
           <Field label="Nombre en pantalla" value={t.title ?? ""} onChange={(title) => set({ title })} placeholder="Lucía Marroquín" help="Sale con «Nombre de la toma» cuando está al aire. El estilo se elige en Gráficos." testId="take-title" />
           <Field label="Segunda línea" value={t.subtitle ?? ""} onChange={(subtitle) => set({ subtitle })} placeholder="Conductora" />
           {hasSound ? <Toggle label="Usar su sonido" help="Se oye solo mientras la toma está al aire." on={t.sound} onChange={(sound) => set({ sound })} testId="take-sound" /> : null}
+          {take.kind === "camera" ? <MixerFields s={s} take={take.id} mixer={t.mixer} onChange={(mixer) => set({ mixer })} /> : null}
           <div className="flex flex-wrap items-center gap-3">
             <span className="min-w-0 flex-1 basis-40 text-[15px] font-medium">Lugar: {at + 1} de {s.takes.length}</span>
             <Button variant="secondary" isIconOnly className="size-11" isDisabled={at === 0} aria-label="Mover antes" onPress={() => move(-1)}><ArrowLeft size={18} aria-hidden /></Button>

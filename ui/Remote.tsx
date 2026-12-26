@@ -2,6 +2,7 @@ import { Button } from "@heroui/react";
 import { act, type State, type Take } from "./api";
 import { HealthLine, Since } from "./Header";
 import { GraphicSwitches } from "./graphics/Switches";
+import { MixerPanel } from "./Mixer";
 import { useCell } from "./sheet";
 import { say } from "./words";
 
@@ -33,6 +34,7 @@ export function Remote({ s }: { s: State }) {
         <div className="shrink-0 p-0.5" style={{ background: "var(--air)" }}><canvas ref={canvas} width={640} height={360} className="mx-auto block aspect-video w-full bg-black" /></div>
         {s.air ? <HealthLine s={{ ...s, output: { ...s.output, kbps: s.air.kbps } }} /> : null}
         <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3">{s.takes.map((t, i) => <Tile key={t.id} s={s} t={t} i={i} />)}</div>
+        <MixerPanel s={s} />
         <GraphicSwitches s={s} />
       </main>
       <footer className="grid shrink-0 grid-cols-2 gap-3 border-t border-[var(--separator)] p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">

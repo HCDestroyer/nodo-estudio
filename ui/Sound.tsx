@@ -79,7 +79,7 @@ export function Sound({ s, onGraphics }: { s: State; onGraphics: () => void }) {
       <div className="flex flex-col gap-2.5 border-t border-[var(--border)] pt-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold">Encima de la imagen</h2><Button variant="secondary" onPress={onGraphics} data-testid="to-graphics">Gráficos</Button></div>
         <GraphicSwitches s={s} />
-        {s.graphics.some((g) => g.on && g.follow) && !s.takes.some((t) => t.title) ? <p className="text-sm text-[var(--muted)]">Escribe el nombre en los ajustes de cada toma, y saldrá con ella.</p> : null}
+        {s.graphics.some((g) => g.on && g.follow) && !s.takes.some((t) => t.title || Object.values(t.mixer?.names ?? {}).some((n) => n.title)) ? <p className="text-sm text-[var(--muted)]">Escribe el nombre en los ajustes de cada toma, y saldrá con ella.</p> : null}
       </div>
       <Equipment s={s} open={choosing} onClose={() => setChoosing(false)} />
     </section>

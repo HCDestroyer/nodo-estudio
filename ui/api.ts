@@ -5,8 +5,12 @@ export type Kind = "camera" | "phone" | "screen" | "window" | "image" | "video" 
 
 export interface Take {
   id: string; name: string; kind: Kind; device?: string; file?: string; url?: string; port?: number; layout?: string; parts?: string[]; loop?: boolean;
-  title?: string; subtitle?: string; sound: boolean; volume: number; muted: boolean;
+  title?: string; subtitle?: string; sound: boolean; volume: number; muted: boolean; mixer?: Mixer;
 }
+/** The ATEM that sends a camera. */
+export interface Mixer { by: "usb" | "net"; address?: string; names?: Record<number, { title: string; subtitle: string }> }
+export interface MixerInput { id: number; name: string; camera: boolean }
+export interface MixerState { take: string; by: "usb" | "net"; on: boolean; why: string; model: string; inputs: MixerInput[]; program: number; preview: number; moving: boolean }
 export interface Mic { id: string; name: string; device: string; system?: boolean; volume: number; muted: boolean; delayMs: number }
 export interface Output {
   address: string; kbps: number; height: number; fps: number; recordOnAir: boolean; folder: string; off: string[]; autoQuality: boolean; emergencyCut: boolean;
@@ -22,7 +26,7 @@ export interface NodoState {
 }
 export interface State {
   name: string; takes: Take[]; mics: Mic[]; preview: string; program: string; fadeMs: number; graphics: Graphic[]; output: Output;
-  has: Record<string, boolean>; air: Air | null; nodo: NodoState | null; recording: { since: number; file: string; ending: boolean } | null; networks: Network[];
+  has: Record<string, boolean>; air: Air | null; nodo: NodoState | null; mixer: MixerState | null; recording: { since: number; file: string; ending: boolean } | null; networks: Network[];
   review: { checks: Check[] | null; at: number; running: boolean };
   encoder: "card" | "processor"; folder: string; freeGB: number; late: number; notice: string; saveError: boolean; version: string; restart: boolean; native: boolean; closing: boolean; noWeb: boolean; warming: boolean;
 }

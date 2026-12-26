@@ -18,12 +18,15 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"syscall"
 	"time"
 
 	"nodo/estudio/estudio"
+	"nodo/estudio/mixer"
 	"nodo/estudio/web"
 )
 
@@ -37,6 +40,8 @@ func main() {
 	switch os.Args[1] {
 	case "serve":
 		serve(os.Args[2:])
+	case "atem": // the mixer by USB, in a process of its own
+		mixer.Serve(os.Stdin, os.Stdout, mixer.USB)
 	case "version":
 		fmt.Println(version)
 	default:
@@ -68,7 +73,14 @@ func open(dir string) (*estudio.Studio, error) {
 	if err != nil {
 		return nil, err
 	}
-	return estudio.Open(estudio.Options{Root: r, Data: filepath.Join(dir, "motor"), Settings: filepath.Join(dir, "estudio.json"), Version: version, UI: web.UI(), Log: func(s string) { log.Print(s) }})
+	return estudio.Open(estudio.Options{Root: r, Data: filepath.Join(dir, "motor"), Settings: filepath.Join(dir, "estudio.json"), USB: mixer.Child(usb), Version: version, UI: web.UI(), Log: func(s string) { log.Print(s) }})
+}
+
+func usb(ctx context.Context) *exec.Cmd {
+	exe, _ := os.Executable()
+	c := exec.CommandContext(ctx, exe, "atem")
+	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	return c
 }
 
 // secret is what a log must not keep: people send it when something fails.

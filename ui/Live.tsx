@@ -3,6 +3,7 @@ import { Button } from "@heroui/react";
 import { Ellipsis, Plus, Smartphone, VideoOff } from "lucide-react";
 import { act, type State, type Take } from "./api";
 import { NodoLine } from "./Nodo";
+import { MixerPanel, useTwice } from "./Mixer";
 import { Monitors } from "./Monitors";
 import { useCell } from "./sheet";
 import { Sound } from "./Sound";
@@ -12,17 +13,10 @@ import { say } from "./words";
 
 function Tile({ s, t, i, onEdit }: { s: State; t: Take; i: number; onEdit: () => void }) {
   const canvas = useCell(i);
-  const last = useRef(0);
   const air = t.id === s.program;
   const ready = t.id === s.preview && !air;
   const dark = !s.has[t.id];
-  const press = () => {
-    const now = performance.now();
-    const twice = now - last.current < 350;
-    last.current = twice ? 0 : now;
-    if (twice) act("go", { id: t.id }).catch(say);
-    else if (!air) act("prepare", { id: t.id }).catch(say);
-  };
+  const press = useTwice(() => { if (!air) act("prepare", { id: t.id }).catch(say); }, () => void act("go", { id: t.id }).catch(say));
   const ring = air ? "0 0 0 3px var(--air)" : ready ? "0 0 0 3px var(--accent)" : "0 0 0 1px var(--border)";
   return (
     <div className="relative overflow-hidden rounded-[10px] bg-[#181b20]" style={{ boxShadow: ring }} data-testid="take" data-id={t.id} data-name={t.name}>
@@ -76,6 +70,7 @@ export function Live({ s, onView }: { s: State; onView: (v: View) => void }) {
           <div className="grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-3">
             {s.takes.map((t, i) => <Tile key={t.id} s={s} t={t} i={i} onEdit={() => setEditing(t.id)} />)}
           </div>
+          <MixerPanel s={s} />
         </section>
         <Sound s={s} onGraphics={() => onView("graphics")} />
       </div>

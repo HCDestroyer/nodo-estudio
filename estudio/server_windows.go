@@ -184,6 +184,7 @@ type deed struct {
 	Name     *string         `json:"name"`
 	Text     string          `json:"text"`
 	More     string          `json:"more"`
+	Input    int             `json:"input"`
 	Key      *string         `json:"key"`
 	Monitors map[string]Spot `json:"monitors"`
 }
@@ -205,6 +206,8 @@ func (v *Server) do(d deed) (any, error) {
 		return nil, nil
 	case "showGraphic":
 		return nil, s.ShowGraphic(d.ID, d.On)
+	case "mix":
+		return nil, s.Mix(d.Text, d.Input)
 	}
 	if v.phone {
 		return nil, errUnknown
@@ -352,6 +355,9 @@ func (s State) forPhone() State {
 	for i := range s.Takes {
 		t := &s.Takes[i]
 		t.Key, t.File, t.Device, t.URL, t.Port = "", "", "", "", 0
+		if t.Mixer != nil {
+			t.Mixer = &Mixer{By: t.Mixer.By, Names: t.Mixer.Names}
+		}
 	}
 	for i, g := range s.Graphics {
 		s.Graphics[i] = Graphic{ID: g.ID, Name: g.Name, Kind: g.Kind, On: g.On, Items: []Item{}}

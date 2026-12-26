@@ -21,6 +21,7 @@ const ERRORS: Record<string, string> = {
   address: "Esa dirección no es válida. Cópiala completa del servidor: empieza con srtla://, srt:// o rtmp://.",
   busy: "Ya está en uso.",
   "no connection": "Esta computadora no está en ninguna red.",
+  "no mixer": "El ATEM no está conectado.",
   "nodo gone": "El panel quitó este estudio. Pide otro enlace.",
   "nodo code": "El enlace venció o ya se usó. Pide otro en el panel.",
   "nodo silent": "El servidor no contesta. Revisa el enlace y el internet.",

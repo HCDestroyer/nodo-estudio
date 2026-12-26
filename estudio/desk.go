@@ -1,0 +1,251 @@
+package estudio
+
+import (
+	"context"
+	"errors"
+	"net/netip"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"nodo/estudio/mixer"
+)
+
+// Mixer is the ATEM whose picture comes in by a camera take, to control it from here. The studio works the same without it.
+type Mixer struct {
+	By      string `json:"by"` // usb or net
+	Address string `json:"address,omitempty"`
+	// Names are what the lower third says while each of its cameras is chosen, in the place of the take's.
+	Names map[int]MixerName `json:"names,omitempty"`
+}
+
+type MixerName struct {
+	Title    string `json:"title"`
+	Subtitle string `json:"subtitle"`
+}
+
+const (
+	ByUSB = "usb"
+	ByNet = "net"
+)
+
+var ErrDesk = errors.New("no mixer")
+
+func (d *Mixer) check() error {
+	d.Address = strings.TrimSpace(d.Address)
+	switch d.By {
+	case ByUSB:
+		d.Address = ""
+	case ByNet:
+		if a, err := netip.ParseAddr(d.Address); err != nil || !a.Is4() || a.IsUnspecified() || a.IsMulticast() {
+			if _, err := netip.ParseAddrPort(d.Address); err != nil {
+				return ErrInvalid
+			}
+		}
+	default:
+		return ErrInvalid
+	}
+	names := map[int]MixerName{}
+	for id, n := range d.Names {
+		n.Title, n.Subtitle = strings.TrimSpace(n.Title), strings.TrimSpace(n.Subtitle)
+		if len(n.Title) > 120 || len(n.Subtitle) > 120 || len(d.Names) > 64 {
+			return ErrInvalid
+		}
+		if n != (MixerName{}) {
+			names[id] = n
+		}
+	}
+	d.Names = names
+	return nil
+}
+
+// deskTake is the take that brings the mixer's picture: one at most.
+func (s *Settings) deskTake() *Take {
+	if i := slices.IndexFunc(s.Takes, func(t Take) bool { return t.Mixer != nil }); i >= 0 {
+		return &s.Takes[i]
+	}
+	return nil
+}
+
+// chosen is the camera on air in the mixer, and since when.
+type chosen struct {
+	input int
+	at    time.Time
+}
+
+// words are those of the lower third for a take, and since when they are the ones.
+func (t *Take) words(c chosen, aired time.Time) (string, string, time.Time) {
+	if t.Mixer != nil {
+		if n := t.Mixer.Names[c.input]; n.Title != "" {
+			if c.at.After(aired) {
+				aired = c.at
+			}
+			return n.Title, n.Subtitle, aired
+		}
+	}
+	return t.Title, t.Subtitle, aired
+}
+
+// MixerState is how the mixer is, for the page.
+type MixerState struct {
+	Take string `json:"take"`
+	By   string `json:"by"`
+	On   bool   `json:"on"`
+	Why  string `json:"why"` // why it is not: none, driver, other or lost
+	mixer.State
+}
+
+type deskRunner func(ctx context.Context, orders <-chan mixer.Order, tell func(mixer.State)) error
+
+// desk keeps the talk with the mixer.
+type desk struct {
+	usb deskRunner
+
+	mu     sync.Mutex
+	want   *Mixer
+	cancel context.CancelFunc
+	on     bool
+	why    string
+	st     mixer.State
+	now    chosen
+	orders chan mixer.Order
+	wake   chan struct{}
+}
+
+func newDesk(usb deskRunner) *desk {
+	return &desk{usb: usb, orders: make(chan mixer.Order, 8), wake: make(chan struct{}, 1)}
+}
+
+// use takes the settings of the take of the mixer; nil is none.
+func (d *desk) use(n *Mixer) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if n == nil && d.want == nil || n != nil && d.want != nil && n.By == d.want.By && n.Address == d.want.Address {
+		return
+	}
+	d.want = nil
+	if n != nil {
+		d.want = &Mixer{By: n.By, Address: n.Address}
+	}
+	d.on, d.why, d.st, d.now = false, "", mixer.State{}, chosen{}
+	if d.cancel != nil {
+		d.cancel()
+	}
+	select {
+	case d.wake <- struct{}{}:
+	default:
+	}
+}
+
+const deskAgain = 2 * time.Second
+
+func (d *desk) run(stop <-chan struct{}) {
+	for {
+		d.mu.Lock()
+		want := d.want
+		ctx, cancel := context.WithCancel(context.Background())
+		d.cancel = cancel
+		d.mu.Unlock()
+		var wait <-chan time.Time
+		if want != nil {
+			end := make(chan struct{})
+			go func() {
+				select {
+				case <-stop:
+					cancel()
+				case <-end:
+				}
+			}()
+			err := d.talk(ctx, want)
+			close(end)
+			d.mu.Lock()
+			if d.want == want {
+				d.on = false
+				if err != nil && ctx.Err() == nil {
+					d.why = err.Error()
+				}
+			}
+			d.mu.Unlock()
+			wait = time.After(deskAgain)
+		}
+		cancel()
+		select {
+		case <-stop:
+			return
+		case <-d.wake:
+		case <-wait:
+		}
+	}
+}
+
+func (d *desk) talk(ctx context.Context, want *Mixer) error {
+	for len(d.orders) > 0 { // what was asked of another one
+		<-d.orders
+	}
+	tell := func(st mixer.State) {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		if d.want != want {
+			return
+		}
+		if !d.on || st.Program != d.st.Program {
+			d.now = chosen{input: st.Program, at: time.Now()}
+		}
+		d.on, d.why, d.st = true, "", st
+	}
+	if want.By == ByNet {
+		return mixer.Net(ctx, want.Address, d.orders, tell)
+	}
+	if d.usb == nil {
+		return mixer.ErrDriver
+	}
+	return d.usb(ctx, d.orders, tell)
+}
+
+func (d *desk) order(o mixer.Order) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if !d.on {
+		return ErrDesk
+	}
+	switch o.Do {
+	case mixer.Cut, mixer.Auto:
+	case mixer.Program, mixer.Preview:
+		if !slices.ContainsFunc(d.st.Inputs, func(i mixer.Input) bool { return i.ID == o.Input }) {
+			return ErrNotFound
+		}
+	default:
+		return ErrInvalid
+	}
+	select {
+	case d.orders <- o:
+		return nil
+	default:
+		return ErrBusy
+	}
+}
+
+func (d *desk) chosen() chosen {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.now
+}
+
+func (d *desk) state(t *Take) *MixerState {
+	if t == nil {
+		return nil
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	st := &MixerState{Take: t.ID, By: t.Mixer.By, On: d.on, Why: d.why, State: d.st}
+	if st.Inputs == nil {
+		st.Inputs = []mixer.Input{}
+	}
+	return st
+}
+
+// Mix tells the mixer to do something.
+func (s *Studio) Mix(do string, input int) error {
+	return s.desk.order(mixer.Order{Do: do, Input: input})
+}

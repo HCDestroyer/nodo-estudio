@@ -1,0 +1,222 @@
+// Package sim is a mixer that is not there: it answers as a small ATEM by the network, to try the control without one.
+package sim
+
+import (
+	"encoding/binary"
+	"errors"
+	"net"
+	"sync"
+	"time"
+
+	"nodo/estudio/mixer"
+)
+
+// Mixer is the pretended mixer. Lose makes it miss one of every so many packets, in both ways.
+type Mixer struct {
+	Lose int
+
+	c       *net.UDPConn
+	mu      sync.Mutex
+	who     *net.UDPAddr
+	next    uint16
+	got     uint16
+	flying  map[uint16][]byte
+	program uint16
+	preview uint16
+	moving  time.Time
+	count   int
+	mute    bool
+	end     chan struct{}
+}
+
+// Start opens one at an address.
+func Start(address string) (*Mixer, error) {
+	a, err := net.ResolveUDPAddr("udp4", address)
+	if err != nil {
+		return nil, err
+	}
+	c, err := net.ListenUDP("udp4", a)
+	if err != nil {
+		return nil, err
+	}
+	m := &Mixer{c: c, program: 1, preview: 2, end: make(chan struct{})}
+	go m.listen()
+	go m.beat()
+	return m, nil
+}
+
+func (m *Mixer) Addr() string { return m.c.LocalAddr().String() }
+func (m *Mixer) Close()       { close(m.end); m.c.Close() }
+
+// Mute makes it stop answering, as when it is unplugged.
+func (m *Mixer) Mute(on bool) { m.mu.Lock(); m.mute = on; m.mu.Unlock() }
+
+// Press is somebody pressing a camera on the mixer itself.
+func (m *Mixer) Press(input int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.program = uint16(input)
+	m.tell()
+}
+
+func (m *Mixer) Now() (program, preview int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return int(m.program), int(m.preview)
+}
+
+func (m *Mixer) lost() bool {
+	m.count++
+	return m.mute || m.Lose > 0 && m.count%m.Lose == 0
+}
+
+func (m *Mixer) write(b []byte) {
+	if m.who != nil && !m.lost() {
+		_, _ = m.c.WriteToUDP(b, m.who)
+	}
+}
+
+const session = 0x8001
+
+func (m *Mixer) send(body []byte) {
+	m.next = (m.next + 1) % (1 << 15)
+	m.flying[m.next] = body
+	m.write(mixer.Packet(mixer.FlagAck, session, 0, m.next, body))
+}
+
+func two(v uint16) []byte { return binary.BigEndian.AppendUint16([]byte{0, 0}, v) }
+
+func (m *Mixer) tell() {
+	if m.flying == nil {
+		return
+	}
+	moving := byte(0)
+	if time.Now().Before(m.moving) {
+		moving = 1
+	}
+	b := mixer.Command("PrgI", two(m.program))
+	b = append(b, mixer.Command("PrvI", append(two(m.preview), 0, 0, 0, 0))...)
+	m.send(append(b, mixer.Command("TrPs", []byte{0, moving, 0, 0, 0, 0, 0, 0})...))
+}
+
+func (m *Mixer) everything() {
+	name := make([]byte, 44)
+	copy(name, "ATEM Mini Pro")
+	name[40] = 14
+	m.send(append(mixer.Command("_ver", []byte{0, 2, 0, 30}), mixer.Command("_pin", name)...))
+	inputs := []struct {
+		id          uint16
+		long, short string
+		kind        byte
+	}{{0, "Black", "BLK", 1}, {1, "Camera 1", "CAM1", 0}, {2, "Camera 2", "CAM2", 0}, {3, "Camera 3", "CAM3", 0}, {4, "Camera 4", "CAM4", 0}, {1000, "Color Bars", "BARS", 2}, {3010, "Media Player 1", "MP1", 4}}
+	var b []byte
+	for _, x := range inputs {
+		d := make([]byte, 36)
+		binary.BigEndian.PutUint16(d, x.id)
+		copy(d[2:22], x.long)
+		copy(d[22:26], x.short)
+		d[26], d[32], d[34], d[35] = 1, x.kind, 0x1f, 1
+		b = append(b, mixer.Command("InPr", d)...)
+	}
+	m.send(b)
+	m.tell()
+	m.send(mixer.Command("InCm", []byte{1, 0, 0, 0}))
+}
+
+func (m *Mixer) listen() {
+	b := make([]byte, 2048)
+	for {
+		n, from, err := m.c.ReadFromUDP(b)
+		if err != nil {
+			if errors.Is(err, net.ErrClosed) {
+				return
+			}
+			continue
+		}
+		m.mu.Lock()
+		if n >= mixer.Head && !m.lost() {
+			m.take(b[:n], from)
+		}
+		m.mu.Unlock()
+	}
+}
+
+func (m *Mixer) take(p []byte, from *net.UDPAddr) {
+	flags, id := p[0]>>3, binary.BigEndian.Uint16(p[10:])
+	if flags&mixer.FlagNew != 0 {
+		m.who, m.next, m.got, m.flying = from, 0, 0, nil
+		m.write(mixer.Packet(mixer.FlagNew, binary.BigEndian.Uint16(p[2:]), 0, 0, []byte{2, 0, 0, 1, 0, 0, 0, 0}))
+		return
+	}
+	if m.who == nil || from.String() != m.who.String() {
+		return
+	}
+	if flags&mixer.FlagSeen != 0 {
+		if m.flying == nil { // the greeting is over
+			m.flying = map[uint16][]byte{}
+			m.everything()
+			return
+		}
+		upTo := binary.BigEndian.Uint16(p[4:])
+		for k := range m.flying {
+			if k <= upTo {
+				delete(m.flying, k)
+			}
+		}
+	}
+	if flags&mixer.FlagAck == 0 {
+		return
+	}
+	fresh := id == m.got+1
+	if fresh {
+		m.got = id
+	}
+	m.write(mixer.Packet(mixer.FlagSeen, session, m.got, 0, nil))
+	if !fresh {
+		return
+	}
+	mixer.Commands(p[mixer.Head:], func(name string, d []byte) {
+		switch name {
+		case "CPgI":
+			m.program = binary.BigEndian.Uint16(d[2:])
+		case "CPvI":
+			m.preview = binary.BigEndian.Uint16(d[2:])
+		case "DCut":
+			m.program, m.preview = m.preview, m.program
+		case "DAut":
+			m.moving = time.Now().Add(500 * time.Millisecond)
+		default:
+			return
+		}
+		m.tell()
+	})
+}
+
+// beat sends again what was not answered, says something twice a second and ends the transitions.
+func (m *Mixer) beat() {
+	for i := 0; ; i++ {
+		time.Sleep(50 * time.Millisecond)
+		m.mu.Lock()
+		if m.flying != nil {
+			for k := m.next - uint16(len(m.flying)) - 8; k != m.next+1; k++ {
+				if b, ok := m.flying[k]; ok && i%3 == 0 {
+					m.write(mixer.Packet(mixer.FlagAck|mixer.FlagOld, session, 0, k, b))
+				}
+			}
+			if !m.moving.IsZero() && time.Now().After(m.moving) {
+				m.moving = time.Time{}
+				m.program, m.preview = m.preview, m.program
+				m.tell()
+			}
+			if i%10 == 0 {
+				m.send(nil)
+			}
+		}
+		m.mu.Unlock()
+		select {
+		case <-m.end:
+			return
+		default:
+		}
+	}
+}

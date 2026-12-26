@@ -18,7 +18,8 @@ type State struct {
 	Settings
 	Has       map[string]bool `json:"has"` // which takes have a picture
 	Air       *AirState       `json:"air"`
-	Nodo      *NodoState      `json:"nodo"` // in the place of the settings', that have the key
+	Nodo      *NodoState      `json:"nodo"`  // in the place of the settings', that have the key
+	Mixer     *MixerState     `json:"mixer"` // the ATEM
 	Recording *RecState       `json:"recording"`
 	Networks  []Network       `json:"networks"`
 	Review    Review          `json:"review"`
@@ -78,6 +79,7 @@ func (s *Studio) State() State {
 	st.Version, st.Closing, st.NoWeb = s.opt.Version, s.closing, s.noWeb
 	st.Nodo = s.nodo.state()
 	st.Settings.Nodo = NodoLink{}
+	st.Mixer = s.desk.state(s.set.deskTake())
 	st.Warming = !s.noWeb && !s.layer.drawn
 	st.Graphics = slices.Clone(s.set.Graphics)
 	st.Restart = s.set.Output.Height != s.video.Height || s.set.Output.FPS != s.video.FPS
