@@ -32,7 +32,8 @@ cámaras, con vista previa y programa.
   arrastra a donde haga falta y se enciende con un botón. El nombre de la toma al aire puede salir solo.
 - **Sonido** de consolas, micrófonos, tomas y de la propia computadora, con medidor, volumen, silencio y retraso por canal.
 - **Teléfonos como cámaras** con un código QR, y **mando desde el teléfono** para cambiar de toma.
-- **Barra de estadísticas** siempre a la vista: la computadora, el programa y la transmisión, y en color lo que va mal.
+- **Barra de estadísticas** siempre a la vista: la computadora, el programa y la transmisión, con cada conexión
+  por separado cuando sale por varias. El detalle aparece al pasar el ratón o con un clic, y en color lo que va mal.
 - **Revisión antes de salir:** tomas, sonido, destino, conexiones, tarjeta de video y disco.
 - **Señales por red como tomas:** SRT (llamando o esperando), UDP y RTP (también multicast), HLS, RTSP y RTMP, con su sonido.
 - **Transmite** por SRT, RTMP, HLS, UDP o RTP a cualquier servidor. Si se corta, vuelve a conectar solo y las tomas siguen cambiando.

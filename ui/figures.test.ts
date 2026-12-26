@@ -24,9 +24,12 @@ test("before the first measure, and without the numbers of the card", () => {
 });
 
 test("the air", () => {
-  const air = { since: 40, mbps: 5.2, kbps: 5000, broken: 0, dropped: 0, many: true };
-  const nets = [{ name: "Cable", on: true, state: "live", mbps: 3, rttMs: 40 }, { name: "Wi-Fi", on: true, state: "live", mbps: 2.2, rttMs: 25 }, { name: "Otra", on: true, state: "lost", mbps: 0, rttMs: 0 }];
+  const air = { since: 40, mbps: 5.2, kbps: 5000, broken: 0, dropped: 0, many: true, behindSec: 0.2 };
+  const nets = [
+    { id: "c", name: "Cable", on: true, state: "live", mbps: 3, rttMs: 40, loss: 0, share: 58, mb: 12 }, { id: "w", name: "Wi-Fi", on: true, state: "live", mbps: 2.2, rttMs: 25, loss: 4, share: 42, mb: 9 },
+    { id: "o", name: "Otra", on: true, state: "silent", mbps: 0, rttMs: 0, loss: 0 }, { id: "x", name: "Apagada", on: false, state: "off" },
+  ];
   const good = all(s({ air, networks: nets, recording: { since: 90 } }), n({ lostPct: 1, recMB: 2048, recLeft: 7.4 }));
-  expect(good).toMatchObject({ time: { value: "01:00" }, rate: { value: "5,2 Mbit/s", tone: "" }, lost: { tone: "warn" }, links: { value: "2", more: "Cable 3,0, Wi-Fi 2,2" }, delay: { value: "25 ms" }, file: { value: "00:10", more: "2,0 GB" }, disk: { more: "Alcanza para 7 h de grabación" } });
+  expect(good).toMatchObject({ time: { value: "01:00" }, rate: { value: "5,2 Mbit/s", tone: "" }, lost: { tone: "warn" }, links: { value: "2 de 3", tone: "" }, queue: { value: "0,2 s" }, "link-c": { value: "3,0 Mbit/s", more: "58 % de la señal, demora 40 ms, pierde 0,0 %, lleva 12 MB", tone: "" }, "link-w": { tone: "warn" }, "link-o": { value: "sin respuesta", tone: "bad" }, file: { value: "00:10", more: "2,0 GB" }, disk: { more: "Alcanza para 7 h de grabación" } });
   expect(all(s({ air: { ...air, broken: 50 } }), n({}))).toMatchObject({ rate: { value: "nada", tone: "bad" }, links: { tone: "bad" } });
 });

@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@heroui/react";
-import { CircleDot, CirclePause, Cpu, Film, Gpu, HardDrive, Hourglass, MemoryStick, Network, PackageX, Radio, Timer, Upload, type LucideIcon } from "lucide-react";
+import { Cable, CircleDot, CirclePause, Cpu, Film, Gpu, HardDrive, Hourglass, MemoryStick, Network, PackageX, Radio, Smartphone, Timer, Upload, Wifi, type LucideIcon } from "lucide-react";
 import { stats, type State, type Stats } from "./api";
 import { groups, type Figure, type Group, type Tone } from "./figures";
 import { coverMonitors, underMonitors } from "./Monitors";
 
 const ICONS: Record<string, LucideIcon> = {
   cpu: Cpu, "own-cpu": Cpu, memory: MemoryStick, "own-memory": MemoryStick, gpu: Gpu, "own-gpu": Gpu, disk: HardDrive, fps: Film, late: Hourglass,
-  time: Radio, rate: Upload, lost: PackageX, links: Network, delay: Timer, file: CircleDot, idle: CirclePause,
+  wifi: Wifi, cable: Cable, mobile: Smartphone, queue: Timer, time: Radio, rate: Upload, lost: PackageX, links: Network, delay: Timer, file: CircleDot, idle: CirclePause,
 };
 const TONE: Record<Tone, string> = { "": "", warn: "text-[var(--amber)]", bad: "text-[var(--air-text)]" };
 const WORD: Record<Tone, string> = { "": "", warn: "Atención", bad: "Mal" };
@@ -19,6 +19,7 @@ function Part({ g, held, onHold }: { g: Group; held: boolean; onHold: (on: boole
   const box = useRef<HTMLElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const open = over || held;
+  const many = g.figures.length > 6;
   // The monitors are drawn above the page. The mouse alone never makes them step aside: the air has to be seen.
   const hidden = open && room < 0;
   useLayoutEffect(() => {
@@ -37,10 +38,10 @@ function Part({ g, held, onHold }: { g: Group; held: boolean; onHold: (on: boole
   return (
     <section ref={box} aria-label={g.name} className="relative min-w-0" onPointerEnter={(e) => { if (e.pointerType === "mouse") setOver(true); }} onPointerLeave={() => setOver(false)} data-testid={`group-${g.id}`}>
       {open ? (
-        <div ref={card} id={`stats-${g.id}`} className={`stats-card absolute bottom-full z-30 pb-2 ${hidden && !held ? "invisible" : ""}`} data-testid={`card-${g.id}`}>
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--overlay)] p-4 shadow-xl">
+        <div ref={card} id={`stats-${g.id}`} className={`stats-card ${many ? "stats-wide" : ""} absolute bottom-full z-30 pb-2 ${hidden && !held ? "invisible" : ""}`} data-testid={`card-${g.id}`}>
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--overlay)] max-h-[60vh] overflow-y-auto p-4 shadow-xl">
             <h2 className="pb-3 text-sm font-semibold">{g.name}</h2>
-            <dl className="flex flex-col gap-2.5">
+            <dl className={many ? "gap-x-8 [&>div]:mb-2.5 [&>div]:break-inside-avoid sm:columns-2" : "flex flex-col gap-2.5"}>
               {g.figures.map((f) => (
                 <div key={f.id} className="flex items-start gap-2.5 text-sm" data-testid={`stat-${f.id}`} data-tone={f.tone}>
                   <Pic f={f} />
@@ -65,7 +66,7 @@ function Part({ g, held, onHold }: { g: Group; held: boolean; onHold: (on: boole
 }
 
 function Pic({ f }: { f: Figure }) {
-  const Icon = ICONS[f.id] ?? CircleDot;
+  const Icon = ICONS[f.kind ?? f.id] ?? CircleDot;
   return <Icon size={14} aria-hidden className={`shrink-0 ${TONE[f.tone] || "text-[var(--muted)]"}`} />;
 }
 
@@ -89,7 +90,7 @@ export function StatsBar({ s }: { s: State }) {
     return () => clearInterval(t);
   }, []);
   return (
-    <footer aria-label="Estadísticas" className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 border-t border-[var(--separator)] px-3 py-0.5" data-testid="stats">
+    <footer aria-label="Estadísticas" className="relative flex shrink-0 flex-wrap items-center justify-between gap-x-4 border-t border-[var(--separator)] px-3 py-0.5" data-testid="stats">
       {groups(s, n, now).map((g) => <Part key={g.id} g={g} held={held === g.id} onHold={(on) => setHeld(on ? g.id : "")} />)}
     </footer>
   );

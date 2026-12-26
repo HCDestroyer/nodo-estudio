@@ -73,6 +73,8 @@ type Network struct {
 	Gives float64 `json:"gives"` // Mbit/s it gave in the last check
 	RTTMs float64 `json:"rttMs"`
 	Loss  float64 `json:"loss"`
+	Share float64 `json:"share"` // % of what is sent now
+	MB    float64 `json:"mb"`    // sent by it
 }
 
 func round1(v float64) float64 { return math.Round(v*10) / 10 }
@@ -134,6 +136,7 @@ func (s *Studio) State() State {
 		for _, l := range links {
 			if l.ID == n.ID {
 				x.State, x.Mbps, x.RTTMs, x.Loss = l.State, round1(l.Mbps), math.Round(l.RTTMs), round1(l.LossPct)
+				x.Share, x.MB = math.Round(l.Share), math.Round(float64(l.Bytes)/1e6)
 			}
 		}
 		x.Gives = s.review.gives[n.ID]

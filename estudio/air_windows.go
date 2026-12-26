@@ -76,8 +76,17 @@ func networks(o Output) (ways []uplink.Path, lost []string) {
 	if err != nil {
 		return nil, nil
 	}
+	var server net.IP
+	if t, err := parseAddress(o.Address); err == nil && t.kind == "srtla" {
+		host, _, _ := net.SplitHostPort(t.server)
+		server = net.ParseIP(host)
+	}
 	out := []uplink.Path{}
 	for _, i := range all {
+		if near, ok := i.To(server); ok {
+			out = append(out, near.Path(o.use(i.ID)))
+			continue
+		}
 		if i.Virtual || !i.Gateway && i.Kind != uplink.KindMobile {
 			continue
 		}
@@ -367,12 +376,15 @@ func (a *air) fell(now time.Time, why string) {
 	a.why, a.mbps = why, 0
 }
 
+// packet is what fits in one of those that go by SRT, in bytes.
+const packet = 1316
+
 // measure sees, once a second, how much is getting there.
 func (a *air) measure(now time.Time) {
 	b, sent, dropped := a.out.Bytes(), a.out.Frames(), a.out.Dropped()
 	if k := a.courier; k != nil {
 		b, dropped = k.sent.Load(), int(k.lost.Load())
-		sent = int(b / 1316) // what fits in a packet
+		sent = int(b / packet)
 		if !k.up.Load() {
 			if why := k.why.Load().(string); why != "" || now.Sub(a.since) > slowStart {
 				a.fell(now, why)
@@ -380,6 +392,10 @@ func (a *air) measure(now time.Time) {
 			a.lastB, a.lastAt = b, now
 			return
 		}
+	}
+	if r := a.road; r != nil { // the engine only sees the way to this sender, that loses nothing
+		u := r.s.Status()
+		sent, dropped = int(u.Bytes/packet), int(u.Late)
 	}
 	switch {
 	case b > a.lastB:

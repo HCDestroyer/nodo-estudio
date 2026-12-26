@@ -84,6 +84,9 @@ body {
   left: 0;
   width: min(19rem, calc(100vw - 1.5rem));
 }
+.stats-wide {
+  width: min(38rem, calc(100vw - 1.5rem));
+}
 section:nth-child(2) > .stats-card {
   left: 50%;
   translate: -50% 0;
@@ -91,4 +94,14 @@ section:nth-child(2) > .stats-card {
 section:last-child > .stats-card {
   left: auto;
   right: 0;
+}
+@media (max-width: 56rem) {
+  section:has(> .stats-card) {
+    position: static;
+  }
+  section:nth-child(n) > .stats-card {
+    left: 0.75rem;
+    right: auto;
+    translate: 0;
+  }
 }

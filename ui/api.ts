@@ -19,7 +19,7 @@ export interface Mic { id: string; name: string; device: string; system?: boolea
 export interface Output {
   address: string; kbps: number; height: number; fps: number; recordOnAir: boolean; folder: string; off: string[]; more: string[]; startup: boolean; autoQuality: boolean; light: boolean; emergencyCut: boolean;
 }
-export interface Network { id: string; extra: boolean; name: string; kind: string; on: boolean; state: string; mbps: number; gives: number; rttMs: number; loss: number }
+export interface Network { id: string; extra: boolean; name: string; kind: string; on: boolean; state: string; mbps: number; gives: number; rttMs: number; loss: number; share: number; mb: number }
 export interface Check { id: string; state: "busy" | "ok" | "warn" | "bad"; why?: string; about?: string[]; value?: number }
 export interface Air { since: number; mbps: number; kbps: number; broken: number; why: string; ending: boolean; dropped: number; many: boolean; behindSec: number }
 export interface NodoTarget { id: string; name: string; platform: string; off: boolean; words: boolean; title: string; state: string; error: string; viewers: number; counted: boolean; watch: string; own: boolean; url: string; hasKey: boolean }

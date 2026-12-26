@@ -118,11 +118,21 @@ func TestAirByTwoConnections(t *testing.T) {
 	}
 	until(t, "on air", 8*time.Second, func() bool { return s.State().Air.Mbps > 4 })
 	time.Sleep(4 * time.Second)
+	share := 0.0
 	for _, n := range s.State().Networks {
 		t.Logf("%+v", n)
-		if n.Mbps < 0.5 {
+		if n.Mbps < 0.5 || n.MB < 1 {
 			t.Errorf("%s carries nothing", n.ID)
 		}
+		if share += n.Share; (n.ID == "mala") != (n.Loss > 0.5) {
+			t.Errorf("%s loses %v %%", n.ID, n.Loss)
+		}
+	}
+	if share < 98 || share > 102 {
+		t.Errorf("all together they are %v %%", share)
+	}
+	if st := s.Stats(); st.LostPct > 1 { // what one loses goes again by the other
+		t.Errorf("%v %% was lost for ever", st.LostPct)
 	}
 	use(both[1:])
 	time.Sleep(8 * time.Second)

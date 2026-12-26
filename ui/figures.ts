@@ -1,9 +1,9 @@
-import type { State, Stats } from "./api";
+import type { Network, State, Stats } from "./api";
 import { clock, mbit, num } from "./words";
 
 export type Tone = "" | "warn" | "bad";
 /** The bar has only the brief ones and those that go wrong; the rest come out with the mouse or a click. */
-export interface Figure { id: string; name: string; value: string; more?: string; tone: Tone; brief?: boolean }
+export interface Figure { id: string; name: string; value: string; more?: string; tone: Tone; brief?: boolean; kind?: string }
 export interface Group { id: string; name: string; short: string; figures: Figure[] }
 
 const level = (v: number, warn: number, bad: number): Tone => (v >= bad ? "bad" : v >= warn ? "warn" : "");
@@ -41,12 +41,29 @@ export function groups(s: State, n: Stats | null, now: number): Group[] {
       { id: "lost", brief: true, name: "Perdido", value: `${num(n?.lostPct ?? 0)} %`, tone: level(n?.lostPct ?? 0, 0.5, 3) },
     );
     if (a.many) {
-      const live = s.networks.filter((x) => x.on && x.state === "live");
-      air.push({ id: "links", brief: true, name: "Conexiones", value: String(live.length), more: live.length ? live.map((x) => `${x.name} ${num(x.mbps)}`).join(", ") : undefined, tone: live.length ? "" : "bad" });
-      if (live.length) air.push({ id: "delay", name: "Demora", value: `${num(Math.min(...live.map((x) => x.rttMs)), 0)} ms`, tone: "" });
+      // By several connections (srtla): each one with its own numbers.
+      const used = s.networks.filter((x) => x.on);
+      const live = used.filter((x) => x.state === "live");
+      air.push(
+        { id: "links", name: "Conexiones enviando", value: `${live.length} de ${used.length}`, tone: live.length ? "" : "bad" },
+        { id: "queue", name: "Espera por falta de internet", value: `${num(a.behindSec)} s`, tone: level(a.behindSec, 0.5, 1.5) },
+      );
+      used.forEach((x, i) => air.push({
+        id: `link-${x.id}`, kind: x.kind, name: x.name, brief: i < 4, ...link(x),
+      }));
     }
   }
   if (s.recording) air.push({ id: "file", brief: true, name: "Grabación", value: clock(now / 1000 - s.recording.since), more: n && n.recMB >= 1 ? gigas(n.recMB) : undefined, tone: "" });
   if (!air.length) air.push({ id: "idle", brief: true, name: "Estado", value: "Fuera del aire", tone: "" });
   return [{ id: "pc", name: "Computadora", short: "PC", figures: pc }, { id: "app", name: "Nodo Estudio", short: "App", figures: app }, { id: "air", name: "Transmisión", short: "Aire", figures: air }];
+}
+
+/** How a connection goes. One that is ready and sends nothing is waiting for its turn: that is no fault. */
+function link(x: Network): Pick<Figure, "value" | "more" | "tone"> {
+  if (x.state === "live") {
+    return { value: mbit(x.mbps), more: `${num(x.share, 0)} % de la señal, demora ${num(x.rttMs, 0)} ms, pierde ${num(x.loss)} %, lleva ${gigas(x.mb)}`, tone: level(x.loss, 3, 10) };
+  }
+  if (x.state === "idle") return { value: "en reserva", more: x.rttMs ? `Demora ${num(x.rttMs, 0)} ms` : undefined, tone: "" };
+  if (x.state === "connecting") return { value: "conectando", tone: "" };
+  return { value: "sin respuesta", tone: "bad" };
 }
