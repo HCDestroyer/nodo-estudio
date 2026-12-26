@@ -30,6 +30,7 @@ function Card({ s, g, onEdit }: { s: State; g: Graphic; onEdit: () => void }) {
 function Look({ g }: { g: Graphic }) {
   if (g.kind === "canvas") return <Thumb g={g} />;
   if (g.kind === "lower") return <Thumb g={{ ...sample(g), size: g.style === "pildora" || g.style === "centro" ? 160 : 230, x: 50, y: 50 }} />;
+  if (g.kind === "score" || g.kind === "timer") return <Thumb g={{ ...g, size: g.kind === "score" ? 130 : 260, x: 50, y: 50 }} />;
   if (g.kind === "ticker" || g.kind === "clock") return <Thumb g={{ ...sample(g), size: g.kind === "clock" ? 260 : 170 }} />;
   const Icon = g.kind === "logo" ? Image : g.kind === "ads" ? GalleryHorizontalEnd : Globe;
   return <span className="grid aspect-video w-full place-items-center bg-[linear-gradient(160deg,#39424f,#171b21_70%)]"><Icon size={44} strokeWidth={1.5} aria-hidden className="size-11! text-[var(--accent)]" /></span>;

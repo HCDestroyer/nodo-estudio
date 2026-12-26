@@ -126,6 +126,13 @@ func (g *Graphic) media() []Item {
 	for _, l := range g.Layers {
 		out = append(out, l.Items...)
 	}
+	if c := g.Score; c != nil {
+		for _, t := range []Team{c.Home, c.Away} {
+			if t.Logo != nil {
+				out = append(out, *t.Logo)
+			}
+		}
+	}
 	return out
 }
 

@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import "./graphics.css";
 import { CanvasView, type CanvasLayer } from "./Canvas";
+import { ScoreView, TimerView } from "./Score";
+import type { Score, Watch } from "./game";
 
-export type GraphicKind = "lower" | "logo" | "ads" | "ticker" | "clock" | "web" | "canvas";
+export type GraphicKind = "lower" | "logo" | "ads" | "ticker" | "clock" | "web" | "canvas" | "score" | "timer";
 export type Motion = "fade" | "slide-left" | "slide-up" | "zoom" | "none";
 export interface Item { file: string; name: string; video: boolean; seconds: number }
 export interface Graphic {
   id: string; name: string; kind: GraphicKind; on: boolean; style: string; title: string; subtitle: string; follow: boolean;
-  color: string; light: boolean; font: string; x: number; y: number; size: number; motion: Motion; seconds: number; everyMin: number; items: Item[]; url: string; layers?: CanvasLayer[];
+  color: string; light: boolean; font: string; x: number; y: number; size: number; motion: Motion; seconds: number; everyMin: number; items: Item[]; url: string; layers?: CanvasLayer[]; score?: Score; watch?: Watch;
 }
 
 /** Black or white, whichever is read over a colour. */
@@ -96,6 +98,10 @@ function Body({ g, files, still }: { g: Graphic; files: string; still?: boolean 
       return <div className={`g-ticker g-t-${g.style}`}>{g.subtitle ? <b>{g.subtitle}</b> : null}<Ticker text={g.title} /></div>;
     case "clock":
       return <div className={`g-clock g-c-${g.style}`}><Clock /></div>;
+    case "score":
+      return <ScoreView g={g} files={files} />;
+    case "timer":
+      return <TimerView g={g} />;
     case "web":
       return <div className="g-web"><span>{g.name}</span></div>;
     default:
@@ -107,7 +113,7 @@ function Body({ g, files, still }: { g: Graphic; files: string; still?: boolean 
 export function placeOf(g: Graphic): CSSProperties {
   const whole = g.kind === "ticker";
   const x = whole ? 50 : g.x;
-  const words = g.kind === "lower" || g.kind === "clock" || whole;
+  const words = g.kind === "lower" || g.kind === "clock" || g.kind === "score" || g.kind === "timer" || whole;
   return {
     left: `${x}%`, top: `${g.y}%`, transform: `translate(${-x}%, ${-g.y}%)`,
     width: words ? (whole ? "100%" : "max-content") : `${g.size}%`,

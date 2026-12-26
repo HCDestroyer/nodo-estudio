@@ -349,12 +349,28 @@ func (s *Studio) ChangeGraphic(g Graphic) error {
 	}
 	before := *old
 	g.Kind, g.On = old.Kind, old.On
+	g.keepScore(old)
 	if err := g.check(s.graphicsDir()); err != nil {
 		return err
 	}
 	*old = g
 	s.graphicsChanged()
 	s.sweep(before.media())
+	return nil
+}
+
+// Play changes how the game of a scoreboard goes, or its time.
+func (s *Studio) Play(id, what string, n, sec int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	g := s.set.graphic(id)
+	if g == nil {
+		return ErrNotFound
+	}
+	if err := g.play(what, n, sec, time.Now()); err != nil {
+		return err
+	}
+	s.keep()
 	return nil
 }
 

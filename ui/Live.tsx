@@ -7,6 +7,7 @@ import { MixerPanel, useTwice } from "./Mixer";
 import { Monitors } from "./Monitors";
 import { mainReplay, ReplayBar } from "./Replay";
 import { useCell } from "./sheet";
+import { ScoreControls } from "./ScoreControls";
 import { Sound } from "./Sound";
 import { TakeEditor } from "./TakeEditor";
 import type { View } from "./Header";
@@ -97,6 +98,7 @@ export function Live({ s, onView }: { s: State; onView: (v: View) => void }) {
           <div className="grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-3">
             {seen.map((t, n) => <Tile key={t.id} s={s} t={t} n={n} i={s.takes.indexOf(t)} onEdit={() => setEditing(t.id)} />)}
           </div>
+          <ScoreControls s={s} />
           <ReplayBar s={s} />
           <MixerPanel s={s} />
         </section>

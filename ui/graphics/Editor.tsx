@@ -7,6 +7,7 @@ import { Field, Toggle } from "../Fields";
 import { say } from "../words";
 import type { Graphic, Item } from "./Graphic";
 import { Colour, Items, Range, seconds } from "./Pieces";
+import { ScoreFields } from "./ScoreFields";
 import { Places, Stage } from "./Stage";
 import { covers, FONTS, kindName, MOTIONS, sample, STYLES } from "./styles";
 
@@ -31,11 +32,11 @@ export function Editor({ s, first, onDone }: { s: State; first: Graphic; onDone:
   const [removing, setRemoving] = useState(false);
   const [others, setOthers] = useState(true);
   const set = (c: Partial<Graphic>) => setG((x) => ({ ...x, ...c }));
-  const words = g.kind === "lower" || g.kind === "ticker" || g.kind === "clock";
+  const words = g.kind === "score" || g.kind === "timer" || g.kind === "lower" || g.kind === "ticker" || g.kind === "clock";
   const files = g.kind === "logo" || g.kind === "ads";
   const program = s.takes.find((t) => t.id === s.program);
   const seen = sample(g.follow ? { ...g, title: program?.title ?? "", subtitle: program?.subtitle ?? "" } : g);
-  const name = g.name.trim() || (g.kind === "lower" && !g.follow ? g.title.trim() : "") || g.items[0]?.name || kindName(g.kind);
+  const name = g.name.trim() || (g.score && (g.score.home.name || g.score.away.name) ? `${g.score.home.name || "Local"} – ${g.score.away.name || "Visita"}` : "") || (g.kind === "lower" && !g.follow ? g.title.trim() : "") || g.items[0]?.name || kindName(g.kind);
   const missing = files ? !g.items.length : g.kind === "web" ? !g.url.trim() : g.kind === "ticker" ? !g.title.trim() : g.kind === "lower" ? !g.follow && !g.title.trim() : false;
   const bring = async () => {
     try {
@@ -94,6 +95,7 @@ export function Editor({ s, first, onDone }: { s: State; first: Graphic; onDone:
             {g.kind === "ticker" ? <><Field label="Texto" value={g.title} onChange={(title) => set({ title })} placeholder="Escribe aquí tus avisos" testId="g-title" /><Field label="Etiqueta" value={g.subtitle} onChange={(subtitle) => set({ subtitle })} placeholder="Avisos" help="Queda fija al principio. Puede ir vacía." /></> : null}
             {g.kind === "web" ? <Field label="Dirección" value={g.url} onChange={(url) => set({ url })} placeholder="https://" help="Lo que la página deje transparente deja ver la imagen. Aquí se ve solo su lugar." testId="g-url" /> : null}
             {g.kind === "ads" && g.items.length ? <Items items={g.items} onChange={(items) => set({ items })} /> : null}
+            {g.kind === "score" || g.kind === "timer" ? <ScoreFields g={g} onChange={set} /> : null}
             {files ? <div><Button variant="secondary" onPress={bring} data-testid="bring"><ImagePlus size={18} aria-hidden />{g.kind === "ads" ? "Agregar imágenes y videos" : g.items.length ? "Cambiar imagen" : "Elegir imagen"}</Button></div> : null}
             <Field label="Nombre en la biblioteca" value={g.name} onChange={(v) => set({ name: v })} placeholder={name} testId="g-name" />
           </Part>

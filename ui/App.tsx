@@ -4,6 +4,7 @@ import { act, connect, useConnected, useStudio } from "./api";
 import { AddTake } from "./AddTake";
 import { Closing } from "./Closing";
 import { Library } from "./graphics/Library";
+import { skew } from "./graphics/game";
 import { Header, type View } from "./Header";
 import { Live } from "./Live";
 import { OutputView } from "./Output";
@@ -24,6 +25,10 @@ export function App() {
   const [view, setView] = useState<View>("live");
   const phone = location.hash === "#mando";
   useEffect(connect, []);
+  useEffect(() => {
+    const t = Date.now();
+    if (connected) act<number>("now").then((ms) => { skew.ms = ms - (t + Date.now()) / 2; }, () => undefined);
+  }, [connected]);
   if (!s) {
     return (
       <div className="grid h-full place-items-center p-6 text-center">

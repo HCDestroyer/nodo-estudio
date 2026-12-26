@@ -197,6 +197,8 @@ type deed struct {
 	Replay   Replay          `json:"replay"`
 	Last     int             `json:"last"`
 	Speed    int             `json:"speed"`
+	N        int             `json:"n"`
+	Sec      int             `json:"sec"`
 	Mic      Mic             `json:"mic"`
 	Output   Output          `json:"output"`
 	Auto     Auto            `json:"auto"`
@@ -238,6 +240,10 @@ func (v *Server) do(d deed) (any, error) {
 		return nil, nil
 	case "playAds":
 		return nil, s.PlayAds(d.On)
+	case "play":
+		return nil, s.Play(d.ID, d.Kind, d.N, d.Sec)
+	case "now":
+		return time.Now().UnixMilli(), nil
 	case "again":
 		return nil, s.Again(d.ID, d.Last, d.Speed)
 	case "playClip":

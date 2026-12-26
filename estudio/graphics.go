@@ -55,6 +55,8 @@ type Graphic struct {
 	Items    []Item  `json:"items"`
 	URL      string  `json:"url"`
 	Layers   []Layer `json:"layers,omitempty"` // of a design
+	Score    *Score  `json:"score,omitempty"`
+	Watch    *Watch  `json:"watch,omitempty"`
 }
 
 var (
@@ -74,7 +76,7 @@ func firstGraphics() []Graphic {
 	return []Graphic{names, clock}
 }
 
-func clamp[T int | float64](v, low, high T) T { return min(max(v, low), high) }
+func clamp[T int | int64 | float64](v, low, high T) T { return min(max(v, low), high) }
 
 // webAddress tidies the address of a page; without a scheme it is https.
 func webAddress(s string) (string, error) {
@@ -108,7 +110,7 @@ func (g *Graphic) check(dir string) error {
 	g.Follow = g.Follow && g.Kind == GraphicLower
 	low, high := 5, 100
 	switch g.Kind {
-	case GraphicLower, GraphicTicker, GraphicClock:
+	case GraphicLower, GraphicTicker, GraphicClock, GraphicScore, GraphicTimer:
 		low, high = 50, 200
 	case GraphicLogo, GraphicAds:
 		if len(g.Items) == 0 || len(g.Items) > 60 || g.Kind == GraphicLogo && len(g.Items) != 1 {
@@ -128,6 +130,9 @@ func (g *Graphic) check(dir string) error {
 	}
 	if g.Kind != GraphicCanvas {
 		g.Layers = nil
+	}
+	if err := g.checkScore(dir); err != nil {
+		return err
 	}
 	g.Size = clamp(g.Size, low, high)
 	if g.Kind != GraphicLogo && g.Kind != GraphicAds || g.Items == nil {
