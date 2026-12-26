@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import "./graphics.css";
+import { CanvasView, type CanvasLayer } from "./Canvas";
 
-export type GraphicKind = "lower" | "logo" | "ads" | "ticker" | "clock" | "web";
+export type GraphicKind = "lower" | "logo" | "ads" | "ticker" | "clock" | "web" | "canvas";
 export type Motion = "fade" | "slide-left" | "slide-up" | "zoom" | "none";
 export interface Item { file: string; name: string; video: boolean; seconds: number }
 export interface Graphic {
   id: string; name: string; kind: GraphicKind; on: boolean; style: string; title: string; subtitle: string; follow: boolean;
-  color: string; light: boolean; font: string; x: number; y: number; size: number; motion: Motion; seconds: number; everyMin: number; items: Item[]; url: string;
+  color: string; light: boolean; font: string; x: number; y: number; size: number; motion: Motion; seconds: number; everyMin: number; items: Item[]; url: string; layers?: CanvasLayer[];
 }
 
 /** Black or white, whichever is read over a colour. */
@@ -43,7 +44,7 @@ function Ticker({ text }: { text: string }) {
 }
 
 /** Pictures and videos one after another; the one that leaves stays under the one that comes. */
-export function Ads({ g, files, still }: { g: Graphic; files: string; still?: boolean }) {
+export function Ads({ g, files, still }: { g: Pick<Graphic, "items" | "motion" | "everyMin">; files: string; still?: boolean }) {
   const [turn, setTurn] = useState({ at: 0, first: 0, rest: false });
   const n = g.items.length;
   const item = g.items[turn.at % n];
@@ -115,6 +116,7 @@ export function placeOf(g: Graphic): CSSProperties {
 }
 
 export function GraphicView({ g, files, still, state }: { g: Graphic; files: string; still?: boolean; state?: "in" | "out" }) {
+  if (g.kind === "canvas") return <div className="g-canvas g-move" data-motion={g.motion} data-state={state}><CanvasView g={g} files={files} still={still} part={g.layers?.some((l) => l.kind === "program" && !l.hidden) ? "over" : "all"} /></div>;
   return (
     <div className={`g g-font-${g.font} ${g.light ? "g-light" : ""}`} style={placeOf(g)} data-graphic={g.id}>
       <div className="g-move" data-motion={g.motion} data-state={state}><Body g={g} files={files} still={still} /></div>

@@ -54,7 +54,7 @@ func (e *Engine) Sheet(perSecond int, fn func(*image.RGBA)) {
 	}
 	g.mu.Unlock()
 	if g.tickCb == 0 {
-		g.tickCb = windows.NewCallback(func(_, _ uintptr) uintptr { e.tick(); e.tickLook(); return 0 })
+		g.tickCb = windows.NewCallback(func(_, _ uintptr) uintptr { e.tick(); e.tickLook(); e.tickMove(); return 0 })
 		call("obs_add_tick_callback", g.tickCb, 0)
 	}
 }

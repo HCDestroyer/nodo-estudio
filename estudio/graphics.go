@@ -54,6 +54,7 @@ type Graphic struct {
 	EveryMin int     `json:"everyMin"`
 	Items    []Item  `json:"items"`
 	URL      string  `json:"url"`
+	Layers   []Layer `json:"layers,omitempty"` // of a design
 }
 
 var (
@@ -118,8 +119,15 @@ func (g *Graphic) check(dir string) error {
 		if g.URL, err = webAddress(g.URL); err != nil {
 			return err
 		}
+	case GraphicCanvas:
+		if err := g.checkLayers(dir); err != nil {
+			return err
+		}
 	default:
 		return ErrInvalid
+	}
+	if g.Kind != GraphicCanvas {
+		g.Layers = nil
 	}
 	g.Size = clamp(g.Size, low, high)
 	if g.Kind != GraphicLogo && g.Kind != GraphicAds || g.Items == nil {
@@ -170,7 +178,8 @@ func (s *Settings) uses(file string) bool {
 	has := func(items []Item) bool {
 		return slices.ContainsFunc(items, func(it Item) bool { return it.File == file })
 	}
-	return slices.ContainsFunc(s.Graphics, func(g Graphic) bool { return has(g.Items) }) ||
+	return slices.ContainsFunc(s.Graphics, func(g Graphic) bool { return has(g.media()) }) ||
+		slices.ContainsFunc(s.Designs, func(g Graphic) bool { return has(g.media()) }) ||
 		slices.ContainsFunc(s.Takes, func(t Take) bool { return t.Saver != nil && has(t.Saver.Items) })
 }
 
@@ -194,7 +203,9 @@ func (g *Graphic) covers(o *Graphic) bool {
 func (s *Settings) show(g *Graphic, on bool) {
 	g.On = on
 	for i := range s.Graphics {
-		if o := &s.Graphics[i]; on && !g.Follow && !o.Follow && g.covers(o) {
+		o := &s.Graphics[i]
+		both := g.ID != o.ID && g.program() != nil && o.program() != nil // the program is in one place
+		if on && (both || !g.Follow && !o.Follow && g.covers(o)) {
 			o.On = false
 		}
 	}

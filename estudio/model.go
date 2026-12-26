@@ -95,6 +95,7 @@ type Settings struct {
 	Program  string    `json:"program"`
 	FadeMs   int       `json:"fadeMs"`
 	Graphics []Graphic `json:"graphics"`
+	Designs  []Graphic `json:"designs,omitempty"` // kept to be used again in any panel
 	Output   Output    `json:"output"`
 	Nodo     NodoLink  `json:"nodo"`
 	Auto     Auto      `json:"auto"`

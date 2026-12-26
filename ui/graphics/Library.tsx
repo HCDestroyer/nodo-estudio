@@ -39,7 +39,7 @@ function Choose({ onPick, onBack }: { onPick: (g: Graphic) => void; onBack: () =
       <span className="px-3 py-2.5 text-sm font-medium">{name}{about ? <span className="block pt-0.5 text-[13px] font-normal text-[var(--muted)]">{about}</span> : null}</span>
     </Button>
   );
-  const rest = KINDS.filter((k) => k.id !== "lower");
+  const rest = KINDS.filter((k) => k.id !== "lower" && k.id !== "canvas");
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Agregar un gráfico</h2><Button variant="secondary" onPress={onBack}>Volver</Button></div>

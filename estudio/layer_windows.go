@@ -158,7 +158,7 @@ func (s *Studio) tendGraphics(now time.Time) {
 	gone := false
 	for i := range s.set.Graphics {
 		g := &s.set.Graphics[i]
-		if g.On && !g.Follow && g.Seconds > 0 && now.Sub(s.shown[g.ID]) > time.Duration(g.Seconds)*time.Second {
+		if g.On && !g.Follow && g.Seconds > 0 && !(g.Kind == GraphicCanvas && g.EveryMin > 0) && now.Sub(s.shown[g.ID]) > time.Duration(g.Seconds)*time.Second {
 			g.On, gone = false, true
 		}
 	}
@@ -166,6 +166,7 @@ func (s *Studio) tendGraphics(now time.Time) {
 		s.e.Do(s.webGraphics)
 		s.keep()
 	}
+	s.tendFrame(now)
 	l := &s.layer
 	if s.noWeb {
 		return
@@ -215,6 +216,12 @@ func (s *Studio) serveLayer(w http.ResponseWriter, r *http.Request) {
 	case path == "painted":
 		s.layer.draws.Store(true)
 		w.WriteHeader(http.StatusNoContent)
+	case strings.HasPrefix(path, "under/"): // the page of a design has painted it
+		s.mu.Lock()
+		s.frame.drawn = strings.TrimPrefix(path, "under/")
+		s.tendFrame(time.Now())
+		s.mu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
 	case strings.HasPrefix(path, "file/"):
 		s.serveGraphicFile(w, r, strings.TrimPrefix(path, "file/"))
 	case strings.HasPrefix(path, "saver/"):
@@ -250,8 +257,11 @@ func (s *Studio) serveGraphicFile(w http.ResponseWriter, r *http.Request, name s
 
 // layerEvents tells the page what to draw each time it changes.
 func (s *Studio) layerEvents(w http.ResponseWriter, r *http.Request) {
-	s.layer.pages.Add(1)
-	defer s.layer.pages.Add(-1)
+	under := r.URL.Query().Has("under")
+	if !under {
+		s.layer.pages.Add(1)
+		defer s.layer.pages.Add(-1)
+	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	c := http.NewResponseController(w)
@@ -261,8 +271,7 @@ func (s *Studio) layerEvents(w http.ResponseWriter, r *http.Request) {
 	for i := 0; ; i++ {
 		now := time.Now()
 		s.mu.Lock()
-		g := s.set.drawn(now, s.aired, s.desk.chosen(), s.shown)
-		b, _ := json.Marshal(g)
+		b, _ := json.Marshal(s.drawing(now, under))
 		s.mu.Unlock()
 		if !bytes.Equal(b, last) || i%100 == 0 { // now and then, to know it is still there
 			last = b
@@ -284,6 +293,7 @@ func (s *Studio) layerEvents(w http.ResponseWriter, r *http.Request) {
 // graphicsChanged leaves the graphics as the settings say. s.mu is held.
 func (s *Studio) graphicsChanged() {
 	s.e.Do(s.webGraphics)
+	s.tendFrame(time.Now())
 	s.keep()
 }
 
@@ -344,7 +354,41 @@ func (s *Studio) ChangeGraphic(g Graphic) error {
 	}
 	*old = g
 	s.graphicsChanged()
-	s.sweep(before.Items)
+	s.sweep(before.media())
+	return nil
+}
+
+// KeepDesign leaves a copy of a design to be used again, in any panel.
+func (s *Studio) KeepDesign(g Graphic) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.set.Designs) >= maxDesigns {
+		return ErrFull
+	}
+	if g.Kind != GraphicCanvas {
+		return ErrInvalid
+	}
+	g.ID, g.On = random(8), false
+	if err := g.check(s.graphicsDir()); err != nil {
+		return err
+	}
+	s.set.Designs = append(slices.Clone(s.set.Designs), g)
+	s.keep()
+	return nil
+}
+
+// DropDesign takes out one of those that were kept. What was made from it stays.
+func (s *Studio) DropDesign(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.set.Designs, func(g Graphic) bool { return g.ID == id })
+	if i < 0 {
+		return ErrNotFound
+	}
+	old := s.set.Designs[i]
+	s.set.Designs = slices.Delete(slices.Clone(s.set.Designs), i, i+1)
+	s.keep()
+	s.sweep(old.media())
 	return nil
 }
 
@@ -359,7 +403,7 @@ func (s *Studio) RemoveGraphic(id string) error {
 	old := *g
 	s.set.Graphics = slices.DeleteFunc(s.set.Graphics, func(x Graphic) bool { return x.ID == id })
 	s.graphicsChanged()
-	s.sweep(old.Items)
+	s.sweep(old.media())
 	return nil
 }
 

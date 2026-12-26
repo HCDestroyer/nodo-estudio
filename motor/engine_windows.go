@@ -31,6 +31,7 @@ type Engine struct {
 	done   chan struct{}
 	graph  graphics
 	look   look
+	move   moves
 	meters meters
 	Failed []string // modules that did not load
 }

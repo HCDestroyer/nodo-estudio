@@ -92,6 +92,7 @@ func (s *Studio) State() State {
 	st.Pilot = s.pilot.state(&s.set.Auto.Channel)
 	st.Warming = !s.noWeb && !s.layer.drawn
 	st.Graphics = slices.Clone(s.set.Graphics)
+	st.Designs = append([]Graphic{}, s.set.Designs...)
 	st.Restart = s.set.Output.Height != s.video.Height || s.set.Output.FPS != s.video.FPS
 	st.Takes, st.Mics = slices.Clone(s.set.Takes), slices.Clone(s.set.Mics)
 	if st.Mics == nil {

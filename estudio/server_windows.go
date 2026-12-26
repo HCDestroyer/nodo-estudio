@@ -136,6 +136,10 @@ func (v *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		b, err := v.s.PagePicture(r.URL.Query().Get("id"))
+		if err == errNoPicture {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		if err != nil {
 			http.NotFound(w, r)
 			return
@@ -276,6 +280,10 @@ func (v *Server) do(d deed) (any, error) {
 		return nil, s.ChangeGraphic(d.Graphic)
 	case "removeGraphic":
 		return nil, s.RemoveGraphic(d.ID)
+	case "keepDesign":
+		return nil, s.KeepDesign(d.Graphic)
+	case "dropDesign":
+		return nil, s.DropDesign(d.ID)
 	case "output":
 		return nil, s.SetOutput(d.Output)
 	case "nodoPair":

@@ -42,7 +42,7 @@ export function PageView({ take, onClose }: { take: Take; onClose: () => void })
         const began = performance.now();
         try {
           const r = await fetch(`api/page.jpg?id=${encodeURIComponent(take.id)}`);
-          if (r.ok) {
+          if (r.status === 200) {
             const p = await createImageBitmap(await r.blob());
             c.getContext("2d")?.drawImage(p, 0, 0, c.width, c.height);
             p.close();
@@ -77,17 +77,25 @@ export function PageView({ take, onClose }: { take: Take; onClose: () => void })
       const k = e.deltaMode ? 40 : 1;
       put({ kind: "wheel", ...at(e), dx: Math.round(-e.deltaX * k), dy: Math.round(-e.deltaY * k) });
     };
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape" || e.isComposing) return; // Escape is the way out for who only uses the keyboard
+    let code = 0;
+    const written = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
-      const written = e.key.length === 1 && e.ctrlKey === e.altKey ? e.key : e.key === "Enter" ? "\r" : e.key === "Tab" ? "\t" : e.key === "Backspace" ? "\b" : "";
+      put({ kind: "key", code, text: String.fromCharCode(e.charCode), shift: e.shiftKey });
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape" || e.isComposing) return; // Escape is the way out for who only uses the keyboard
+      e.stopPropagation();
+      if (e.type === "keydown") code = Math.min(255, e.keyCode);
+      if (e.type === "keydown" && (e.key === "Dead" || (e.key.length === 1 && e.ctrlKey === e.altKey))) return; // written() says which letter comes out, with its accent
+      e.preventDefault();
+      const written = e.key === "Enter" ? "\r" : e.key === "Tab" ? "\t" : e.key === "Backspace" ? "\b" : "";
       put({ kind: e.type === "keyup" ? "keyup" : "key", code: Math.min(255, e.keyCode), text: written, shift: e.shiftKey, ctrl: e.ctrlKey && !written, alt: e.altKey && !written });
     };
     const focus = () => put({ kind: "focus" });
     const blur = () => put({ kind: "blur" });
     const no = (e: Event) => e.preventDefault();
-    const all: [string, (e: never) => void][] = [["pointerdown", down], ["mousedown", press], ["mouseup", lift], ["pointermove", move], ["pointerleave", leave], ["wheel", wheel], ["keydown", key], ["keyup", key], ["focus", focus], ["blur", blur], ["contextmenu", no]];
+    const all: [string, (e: never) => void][] = [["pointerdown", down], ["mousedown", press], ["mouseup", lift], ["pointermove", move], ["pointerleave", leave], ["wheel", wheel], ["keydown", key], ["keyup", key], ["keypress", written], ["focus", focus], ["blur", blur], ["contextmenu", no]];
     all.forEach(([n, f]) => c.addEventListener(n, f as EventListener, { passive: false }));
     c.focus();
     return () => {
@@ -105,7 +113,7 @@ export function PageView({ take, onClose }: { take: Take; onClose: () => void })
       </>
     )}>
       <div className="flex flex-col items-center gap-3">
-        <canvas ref={canvas} width={1280} height={720} tabIndex={0} role="application" aria-label={`Página de ${take.name}. Escape para salir.`} aria-busy={!seen} className="block aspect-video w-full touch-none bg-black outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--accent)]" style={{ maxWidth: "calc((100vh - 15rem) * 16 / 9)" }} data-testid="page" />
+        <canvas ref={canvas} width={1280} height={720} tabIndex={0} role="application" aria-label={`Página de ${take.name}. Escape para salir.`} aria-busy={!seen} className="block aspect-video w-full touch-none bg-black outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--accent)]" style={{ maxWidth: "calc((100vh - 19rem) * 16 / 9)" }} data-testid="page" />
         <p className="text-sm text-[var(--muted)]">Lo que haces aquí se ve igual en la toma. Si está al aire, lo ve el público: para escribir una contraseña, sácala antes.</p>
       </div>
     </Dialog>

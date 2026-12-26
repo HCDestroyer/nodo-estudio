@@ -64,6 +64,8 @@ type Studio struct {
 	mu        sync.Mutex // before the engine's thread, never after
 	set       Settings
 	open      map[string]*one
+	stage     stage
+	frame     framing
 	using     using // the page someone is using
 	again     bool
 	mics      map[string]*channel
@@ -133,7 +135,7 @@ func Open(opt Options) (*Studio, error) {
 	s.listenLayer()
 	e.Do(func() {
 		s.fade = motor.NewFade(s.size())
-		motor.SetChannel(chProgram, s.fade.Source)
+		s.openStage()
 		s.openAll()
 		if o := s.open[s.set.Program]; o != nil {
 			s.fade.Cut(o.scene.Source())
@@ -208,6 +210,7 @@ func (s *Studio) Close() {
 		for ch := range chMics + maxMics {
 			motor.SetChannel(ch, 0)
 		}
+		s.closeStage()
 		s.fade.Release()
 		s.closeLayer()
 		for id := range s.open {

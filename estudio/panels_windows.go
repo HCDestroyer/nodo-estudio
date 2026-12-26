@@ -157,7 +157,7 @@ func (s *Studio) RemovePanel(id string) error {
 	}
 	delete(s.panels, id)
 	for _, g := range p.Graphics {
-		s.sweep(g.Items)
+		s.sweep(g.media())
 	}
 	for _, t := range p.Takes {
 		if t.Saver != nil {

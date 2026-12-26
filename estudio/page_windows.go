@@ -41,7 +41,10 @@ type using struct {
 	pics chan *image.RGBA
 }
 
-var errNotPage = errors.New("not a page")
+var (
+	errNotPage   = errors.New("not a page")
+	errNoPicture = errors.New("no picture yet")
+)
 
 // page gives the source of a web take. s.mu is held.
 func (s *Studio) page(id string) (motor.Source, error) {
@@ -84,7 +87,7 @@ func (s *Studio) PagePicture(id string) ([]byte, error) {
 		err := jpeg.Encode(&b, m, &jpeg.Options{Quality: 80})
 		return b.Bytes(), err
 	case <-time.After(time.Second):
-		return nil, errNotPage
+		return nil, errNoPicture
 	}
 }
 

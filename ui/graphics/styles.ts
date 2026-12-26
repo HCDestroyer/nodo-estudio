@@ -17,6 +17,7 @@ export const KINDS: { id: GraphicKind; name: string; about: string }[] = [
   { id: "ticker", name: "Texto que corre", about: "Avisos de lado a lado" },
   { id: "clock", name: "Reloj", about: "La hora" },
   { id: "web", name: "Página web", about: "Un marcador o avisos con fondo transparente" },
+  { id: "canvas", name: "Diseño por capas", about: "Publicidad en L y otras formas" },
 ];
 export const kindName = (k: GraphicKind) => KINDS.find((x) => x.id === k)?.name ?? "";
 
@@ -37,6 +38,7 @@ export function fresh(kind: GraphicKind, style = STYLES[kind]?.[0]?.id ?? ""): G
     case "ads": return { ...g, x: 96, y: 88, size: 34, motion: "fade" };
     case "ticker": return { ...g, x: 50, y: 100, motion: "slide-up" };
     case "clock": return { ...g, x: 96, y: 6, motion: "fade" };
+    case "canvas": return { ...g, x: 50, y: 50, motion: "fade" };
     default: return { ...g, x: 50, y: 50, size: 100, motion: "none" };
   }
 }

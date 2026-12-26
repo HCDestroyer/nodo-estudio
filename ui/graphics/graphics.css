@@ -121,3 +121,16 @@
 
 /* A web page is drawn by the engine: here only its place is seen */
 .g-web { display: grid; place-items: center; aspect-ratio: 16 / 9; border: 0.3cqh dashed var(--g-color); background: rgb(11 12 15 / 45%); color: #fff; font-size: 3.4cqh; text-align: center; padding: 1cqh; }
+
+/* A design made of layers */
+.g-canvas { position: absolute; inset: 0; }
+.g-layer { position: absolute; overflow: hidden; }
+.g-layer .g-ads { width: 100%; height: 100%; aspect-ratio: auto; }
+.g-layer .g-ads img,
+.g-layer .g-ads video { object-fit: var(--fit); }
+.g-layer > img { display: block; width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.g-c-box { width: 100%; height: 100%; }
+.g-c-text { display: flex; flex-direction: column; justify-content: center; width: 100%; height: 100%; line-height: 1.15; }
+.g-c-text span { display: block; white-space: pre-wrap; overflow-wrap: break-word; }
+/* The names and the clock go with the program when it shrinks */
+.g-follow { position: absolute; inset: 0; transform-origin: 0 0; container-type: size; }
