@@ -5,9 +5,9 @@ import { Field } from "../Fields";
 import type { Item } from "./Graphic";
 import { COLORS } from "./styles";
 
-export function Range({ label, value, min, max, step = 1, unit, onChange }: { label: string; value: number; min: number; max: number; step?: number; unit: (v: number) => string; onChange: (v: number) => void }) {
+export function Range({ label, value, min, max, step = 1, unit, onChange, onDone }: { onDone?: (v: number) => void; label: string; value: number; min: number; max: number; step?: number; unit: (v: number) => string; onChange: (v: number) => void }) {
   return (
-    <Slider value={value} minValue={min} maxValue={max} step={step} onChange={(v) => onChange(Array.isArray(v) ? v[0] ?? min : v)} className="w-full">
+    <Slider value={value} minValue={min} maxValue={max} step={step} onChange={(v) => onChange(Array.isArray(v) ? v[0] ?? min : v)} onChangeEnd={(v) => onDone?.(Array.isArray(v) ? v[0] ?? min : v)} className="w-full">
       <Label className="text-sm font-medium">{label}</Label>
       <Slider.Output className="text-sm tabular-nums">{({ state }) => unit(state.values[0] ?? 0)}</Slider.Output>
       <Slider.Track><Slider.Fill /><Slider.Thumb /></Slider.Track>

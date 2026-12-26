@@ -20,7 +20,7 @@ type way struct {
 // quietFor is how long a sound that is out of the program is kept out of it in both ways, when it begins or stops being
 // listened to. The engine mutes by the time of the sound, and some of it was given in advance: without this wait a moment of
 // a muted sound would be heard on air.
-const quietFor = 600 * time.Millisecond
+const quietFor = time.Second
 
 // send takes a sound to the program, to the headphones, to both or to none, and says whether something is left for later. On
 // the engine's thread.
@@ -33,7 +33,7 @@ func (w *way) send(src motor.Source, quiet, listen bool, now time.Time) bool {
 		switch {
 		case quiet && listen: // to be heard it cannot be muted: it is kept out of the program in another way
 			src.Hear(motor.HearAlone)
-			if !w.set || w.quiet && !w.alone {
+			if !w.alone {
 				src.SetMuted(true)
 				w.then = now.Add(quietFor)
 			} else {

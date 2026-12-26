@@ -69,14 +69,14 @@ export function ReplayBar({ s, phone }: { s: State; phone?: boolean }) {
         </div>
         {phone ? null : <Button isIconOnly variant="ghost" className="size-10" aria-label="Ajustar la repetición" onPress={() => setSetting(true)} data-testid="replay-setup"><Settings2 size={18} aria-hidden /></Button>}
       </div>
-      <ReplayNow s={s} />
+      {phone ? <ReplayNow s={s} /> : null}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-2">
         {s.replay.sources.map((id) => {
           const held = s.again.held[id] ?? 0;
           const bad = s.again.failed.includes(id);
           return (
             <Button key={id} variant="secondary" className="h-auto min-h-14 w-full flex-col items-start justify-center gap-0.5 whitespace-normal px-4 py-2 text-left" isDisabled={held < 2 || !!s.again.busy} onPress={() => act("again", { id, last, speed }).catch(say)} data-testid="again" data-id={id}>
-              <span className="flex items-center gap-2 font-semibold"><RotateCcw size={16} aria-hidden /><span className="min-w-0 break-words">{nameOf(s, id)}</span></span>
+              <span className="flex w-full min-w-0 items-center gap-2 font-semibold"><RotateCcw size={16} aria-hidden className="shrink-0" /><span className="min-w-0 truncate" title={nameOf(s, id)}>{nameOf(s, id)}</span></span>
               <span className={`text-[13px] font-normal ${bad ? "text-[var(--amber)]" : "text-[var(--muted)]"}`}>{s.again.busy === id ? "Preparando" : bad ? "Esta computadora no da para más" : held >= s.replay.seconds ? `Últimos ${s.replay.seconds} s listos` : `Guardando: ${held} de ${s.replay.seconds} s`}</span>
             </Button>
           );

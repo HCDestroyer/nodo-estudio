@@ -6,6 +6,8 @@ import { num, say } from "./words";
 
 /** How many things cover the monitors now. */
 let covers = 0;
+/** Those that go under the header or the bar, with the page scrolled: as windows they would be over them. */
+let clipped = "";
 const watchers = new Set<() => void>();
 export function coverMonitors() {
   covers++;
@@ -17,7 +19,7 @@ export function coverMonitors() {
 }
 
 /** While something covers the monitors the page draws them itself: their places would be black. */
-const useCovered = () => useSyncExternalStore((f) => { watchers.add(f); return () => void watchers.delete(f); }, () => covers > 0);
+const useCovered = (id: string) => useSyncExternalStore((f) => { watchers.add(f); return () => void watchers.delete(f); }, () => covers > 0 || clipped.includes(id));
 
 /** The top of what the page may use without passing under a monitor that the program draws, at the bottom of the window. */
 let lowest = () => 0;
@@ -28,15 +30,24 @@ function usePlaces(on: boolean, places: Record<string, RefObject<HTMLDivElement 
   useEffect(() => {
     if (!on) return;
     let last = "";
-    lowest = () => (covers ? 0 : Math.max(0, ...Object.values(places).map((r) => r.current?.getBoundingClientRect().bottom ?? 0)));
+    lowest = () => (covers ? 0 : Math.max(0, ...Object.entries(places).map(([n, r]) => (clipped.includes(n) ? 0 : r.current?.getBoundingClientRect().bottom ?? 0))));
     let frame = 0;
     const place = () => {
       const monitors: Record<string, { X: number; Y: number; W: number; H: number }> = {};
       const k = devicePixelRatio;
+      const cut = Object.entries(places).filter(([, { current: e }]) => {
+        const r = e?.getBoundingClientRect();
+        const room = e?.closest("main")?.getBoundingClientRect();
+        return r && room && (r.top < room.top - 1 || r.bottom > room.bottom + 1);
+      }).map(([n]) => n).join();
+      if (cut !== clipped) {
+        clipped = cut;
+        watchers.forEach((f) => f());
+      }
       if (!covers) {
         for (const [name, ref] of Object.entries(places)) {
           const r = ref.current?.getBoundingClientRect();
-          if (r && r.width > 8) monitors[name] = { X: Math.round(r.left * k), Y: Math.round(r.top * k), W: Math.round(r.width * k), H: Math.round(r.height * k) };
+          if (r && r.width > 8 && !clipped.includes(name)) monitors[name] = { X: Math.round(r.left * k), Y: Math.round(r.top * k), W: Math.round(r.width * k), H: Math.round(r.height * k) };
         }
       }
       const now = JSON.stringify(monitors);
@@ -59,6 +70,7 @@ function usePlaces(on: boolean, places: Record<string, RefObject<HTMLDivElement 
     return () => {
       clearInterval(t);
       lowest = () => 0;
+      clipped = "";
       size.disconnect();
       removeEventListener("resize", soon);
       removeEventListener("scroll", soon, true);
@@ -71,16 +83,16 @@ function usePlaces(on: boolean, places: Record<string, RefObject<HTMLDivElement 
   }, [on]);
 }
 
-function Screen({ title, name, tone, cell, place, native }: { title: string; name: string; tone: "ready" | "air"; cell: number; place: RefObject<HTMLDivElement | null>; native: boolean }) {
-  const covered = useCovered();
-  const canvas = useCell(native && !covered ? -1 : cell);
+function Screen({ title, name, tone, cell, place, native, top }: { top: number; title: string; name: string; tone: "ready" | "air"; cell: number; place: RefObject<HTMLDivElement | null>; native: boolean }) {
   const air = tone === "air";
+  const covered = useCovered(air ? "program" : "preview");
+  const canvas = useCell(native && !covered ? -1 : cell);
   return (
     // As wide as there is room for, without pushing the takes out of the window.
-    <div className="min-w-0 flex-1 basis-64" style={{ maxWidth: "max(16rem, calc((100vh - 25rem) * 16 / 9))" }}>
+    <div className="min-w-0 flex-1 basis-64" style={{ maxWidth: top ? `max(12rem, calc(${top}vh * 16 / 9))` : "max(16rem, calc((100vh - 25rem) * 16 / 9))" }}>
       <div className="flex justify-between gap-3 pb-2 text-sm">
-        <strong className={`font-semibold ${air ? "text-[var(--air-text)]" : "text-[var(--accent)]"}`}>{title}</strong>
-        <span className="min-w-0 break-words text-right text-[var(--muted)]">{name}</span>
+        <strong className={`shrink-0 font-semibold ${air ? "text-[var(--air-text)]" : "text-[var(--accent)]"}`}>{title}</strong>
+        <span className="min-w-0 truncate text-right text-[var(--muted)]" title={name}>{name}</span>
       </div>
       <div className="p-0.5" style={{ background: air ? "var(--air)" : "var(--accent)" }}>
         <div ref={place} className="aspect-video w-full bg-black">
@@ -91,7 +103,7 @@ function Screen({ title, name, tone, cell, place, native }: { title: string; nam
   );
 }
 
-export function Monitors({ s }: { s: State }) {
+export function Monitors({ s, top }: { s: State; top: number }) {
   const preview = useRef<HTMLDivElement>(null);
   const program = useRef<HTMLDivElement>(null);
   usePlaces(s.native, { preview, program });
@@ -101,7 +113,7 @@ export function Monitors({ s }: { s: State }) {
   const go = (cut: boolean) => act("go", { cut }).catch(say);
   return (
     <section aria-label="Monitores" className="flex shrink-0 flex-wrap items-stretch justify-center gap-4">
-      <Screen title="Previa: lo que sigue" name={name(s.preview)} tone="ready" cell={at(s.preview)} place={preview} native={s.native} />
+      <Screen title="Previa: lo que sigue" name={name(s.preview)} tone="ready" cell={at(s.preview)} place={preview} native={s.native} top={top} />
       <div className="flex min-w-30 flex-none basis-34 flex-col justify-center gap-2.5 pt-7">
         <Button className="big-button min-h-19 w-full rounded-xl text-[17px] font-bold" isDisabled={same} onPress={() => go(false)} aria-keyshortcuts="F" data-testid="fade">Fundir</Button>
         <Button variant="secondary" className="big-button min-h-14 w-full rounded-xl text-base font-semibold" isDisabled={same} onPress={() => go(true)} aria-keyshortcuts="C" data-testid="cut">Cortar</Button>
@@ -111,7 +123,7 @@ export function Monitors({ s }: { s: State }) {
           <Slider.Track><Slider.Fill /><Slider.Thumb /></Slider.Track>
         </Slider>
       </div>
-      <Screen title={s.air ? "Al aire" : "Programa: lo que sale"} name={name(s.program)} tone="air" cell={at(s.program)} place={program} native={s.native} />
+      <Screen title={s.air ? "Al aire" : "Programa: lo que sale"} name={name(s.program)} tone="air" cell={at(s.program)} place={program} native={s.native} top={top} />
     </section>
   );
 }

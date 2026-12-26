@@ -369,6 +369,15 @@ func (s *Studio) goTo(id string, cut bool) error {
 	return nil
 }
 
+// SetSpace arranges the screen; with no columns, as it came.
+func (s *Studio) SetSpace(p Space) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p.repair()
+	s.set.Space = p
+	s.keep()
+}
+
 // AskClose tells the page to ask whether to close, or that it was answered.
 func (s *Studio) AskClose(on bool) {
 	s.mu.Lock()

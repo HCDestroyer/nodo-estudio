@@ -4,7 +4,6 @@ import { Headphones, Trash2, Volume2, VolumeX } from "lucide-react";
 import { act, devices, onLevels, type Device, type Mic, type State, type Take } from "./api";
 import { Ask, Dialog } from "./Dialog";
 import { EarsButton, EarsDialog, EarsHeld, type EarsFor } from "./Ears";
-import { GraphicSwitches } from "./graphics/Switches";
 import { say } from "./words";
 
 const FLOOR = -60;
@@ -60,7 +59,7 @@ function Row({ c, onListen, onRemove }: { c: Channel; onListen: () => void; onRe
   return (
     <li className="flex min-w-0 flex-col gap-1.5" data-testid="channel" data-name={c.name}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1.5 text-sm">
-        <span className="min-w-0 flex-1 break-words">{c.name}{c.note ? <span className="block text-xs text-[var(--muted)]">{c.note}</span> : null}</span>
+        <span className="min-w-0 flex-1"><span className="block truncate" title={c.name}>{c.name}</span>{c.note ? <span className="block text-xs text-[var(--muted)]">{c.note}</span> : null}</span>
         <Meter id={c.id} off={c.muted && !c.listen} />
       </div>
       <div className="flex items-center gap-1.5">
@@ -77,7 +76,7 @@ function Row({ c, onListen, onRemove }: { c: Channel; onListen: () => void; onRe
   );
 }
 
-export function Sound({ s, onGraphics, choosing, onChoose }: { s: State; onGraphics: () => void; choosing: boolean; onChoose: (open: boolean) => void }) {
+export function Sound({ s, choosing, onChoose }: { s: State; choosing: boolean; onChoose: (open: boolean) => void }) {
   const [ears, setEars] = useState<EarsFor>(null);
   const [leaving, setLeaving] = useState<Channel | null>(null);
   const listen = (c: Channel) => (s.ears.device ? void act("listen", { id: c.id, on: !c.listen }).catch(say) : setEars({ id: c.id }));
@@ -87,7 +86,7 @@ export function Sound({ s, onGraphics, choosing, onChoose }: { s: State; onGraph
   const ofTake = (t: Take): Channel => ({ id: t.id, name: t.name, take: true, listen: t.listen, remove: () => void act("changeTake", { take: { ...t, sound: false } }).catch(say), note: onAir(t) ? undefined : "Se oye cuando pasa al aire", volume: t.volume, muted: t.muted, set: (c) => void act("changeTake", { take: { ...t, ...c } }).catch(say) });
   const channels = [...s.mics.map(ofMic), ...s.takes.filter((t) => t.sound).map(ofTake)];
   return (
-    <section aria-labelledby="sound" className="flex min-w-0 flex-[1_1_20rem] flex-col gap-4 rounded-2xl bg-[var(--surface)] p-4">
+    <section aria-labelledby="sound" className="flex min-w-0 flex-col gap-4 rounded-2xl bg-[var(--surface)] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="sound" className="text-base font-semibold">Sonido</h2>
         <div className="flex flex-wrap gap-2">
@@ -97,11 +96,6 @@ export function Sound({ s, onGraphics, choosing, onChoose }: { s: State; onGraph
       </div>
       <EarsHeld s={s} onOpen={() => setEars({})} />
       {channels.length ? <ul className="flex flex-col gap-4">{channels.map((c) => <Row key={c.id} c={c} onListen={() => listen(c)} onRemove={() => setLeaving(c)} />)}</ul> : <p className="text-sm text-[var(--muted)]">Aún no se oye nada.</p>}
-      <div className="flex flex-col gap-2.5 border-t border-[var(--border)] pt-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold">Gráficos en pantalla</h2><Button variant="secondary" onPress={onGraphics} data-testid="to-graphics">Cambiar</Button></div>
-        <GraphicSwitches s={s} />
-        {s.takes.length > 1 && s.graphics.some((g) => g.on && g.follow) && !s.takes.some((t) => t.title || Object.values(t.mixer?.names ?? {}).some((n) => n.title)) ? <p className="text-sm text-[var(--muted)]">Escribe el nombre en los ajustes de cada escena, y saldrá con ella.</p> : null}
-      </div>
       <Equipment s={s} open={choosing} onClose={() => onChoose(false)} />
       <EarsDialog s={s} what={ears} onClose={() => setEars(null)} />
       <Ask open={leaving !== null} onClose={() => setLeaving(null)} title={`Quitar el sonido de ${leaving?.name ?? ""}`} yes="Quitar" danger onYes={() => leaving?.remove()}>

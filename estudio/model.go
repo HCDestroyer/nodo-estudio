@@ -101,6 +101,7 @@ type Settings struct {
 	Designs  []Graphic `json:"designs"` // kept to be used again in any panel
 	Output   Output    `json:"output"`
 	Ears     Ears      `json:"ears"`
+	Space    Space     `json:"space"`
 	Nodo     NodoLink  `json:"nodo"`
 	Auto     Auto      `json:"auto"`
 	Replay   Replay    `json:"replay"`
@@ -126,7 +127,7 @@ var (
 )
 
 func defaults() Settings {
-	s := Settings{Name: "Mi programa", FadeMs: 500, Preview: "wait", Program: "wait", Graphics: firstGraphics(),
+	s := Settings{Name: "Mi programa", FadeMs: 500, Space: firstSpace(), Preview: "wait", Program: "wait", Graphics: firstGraphics(),
 		Takes:  []Take{{ID: "wait", Name: "Espera", Kind: KindWait, Title: "", Volume: 100}},
 		Output: Output{Kbps: 6000, Height: 1080, FPS: 30, RecordOnAir: true, AutoQuality: true, EmergencyCut: true}}
 	s.Replay = firstReplay()
@@ -187,6 +188,7 @@ func (s *Settings) repair() {
 		s.Replay = d.Replay
 	}
 	s.Replay.check(s.moves)
+	s.Space.repair()
 }
 
 func (o *Output) repair() {

@@ -33,6 +33,10 @@ cámaras, con vista previa y programa.
   videos con su orden, tiempo y transición), texto que corre, reloj y páginas web con fondo transparente. Cada uno se
   arrastra a donde haga falta y se enciende con un botón. El nombre de la escena al aire puede salir solo.
 - **Sonido** de consolas, micrófonos, escenas y de la propia computadora, con medidor, volumen, silencio y retraso por canal.
+- **Audífonos para quien dirige:** escucha una entrada, aunque esté silenciada o fuera del aire, o todo lo que sale. Nada de
+  eso pasa al programa.
+- **Pantalla a tu gusto:** los paneles se mueven, se juntan en pestañas y cambian de ancho; los monitores, las escenas y los
+  botones, de tamaño.
 - **Teléfonos como cámaras** con un código QR, y **mando desde el teléfono** para cambiar de escena.
 - **Barra de estadísticas** siempre a la vista: la computadora, el programa y la transmisión, con cada conexión
   por separado cuando sale por varias. El detalle aparece al pasar el ratón o con un clic, y en color lo que va mal.

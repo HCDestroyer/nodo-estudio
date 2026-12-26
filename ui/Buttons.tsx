@@ -12,7 +12,7 @@ import { say, tell } from "./words";
 const press = (id: string) => void act("press", { id }).catch(say);
 
 /** The panel of buttons: each one does what it was told, in one press. Also in the phone. */
-export function Buttons({ s, phone }: { s: State; phone?: boolean }) {
+export function Buttons({ s, phone, wide = 108 }: { s: State; phone?: boolean; wide?: number }) {
   const [editing, setEditing] = useState(false);
   const now = useRef(s.buttons);
   now.current = s.buttons;
@@ -35,13 +35,13 @@ export function Buttons({ s, phone }: { s: State; phone?: boolean }) {
             {phone ? <h2 className="min-w-0 flex-1 text-base font-semibold">Botones</h2> : <p className="min-w-0 flex-1 text-sm text-[var(--muted)]">Un toque, o su tecla, y hace todo lo que tenga preparado.</p>}
             {phone ? null : <Button variant="ghost" className="min-h-10" onPress={() => setEditing(true)} data-testid="buttons-edit"><Pencil size={16} aria-hidden />Cambiar</Button>}
           </div>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(6.75rem,1fr))] gap-3">
+          <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${wide}px), 1fr))` }}>
             {s.buttons.map((b) => {
               const lit = s.lit.includes(b.id);
               const back = b.color || "#2a2f37";
               return (
                 <Button key={b.id} variant="ghost" aria-pressed={lit} className="big-button relative flex h-auto min-h-20 w-full flex-col items-center justify-center whitespace-normal break-words rounded-xl px-2 py-2 text-center text-[15px] font-semibold leading-tight" style={{ background: back, color: inkOver(back), boxShadow: lit ? "0 0 0 2px var(--background), 0 0 0 5px var(--foreground)" : undefined }} onPress={() => press(b.id)} data-testid="pad" data-name={b.name}>
-                  <span className="max-w-full">{b.name}</span>
+                  <span className="line-clamp-2 max-w-full" title={b.name}>{b.name}</span>
                   {b.key && !phone ? <kbd className="font-sans text-xs font-medium opacity-75">{b.key}</kbd> : null}
                 </Button>
               );

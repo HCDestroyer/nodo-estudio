@@ -1,3 +1,4 @@
+import type { Space } from "./space";
 import { useSyncExternalStore } from "react";
 import type { Graphic } from "./graphics/Graphic";
 import type { Auto, Pilot } from "./auto/types";
@@ -40,7 +41,7 @@ export interface Panel { id: string; name: string; takes: number; used: number; 
 export interface State {
   prompter: PrompterText; buttons: Pad[]; reel: string; lit: string[]; replay: ReplaySettings; again: Again; cut: boolean; lostNets: string[] | null;
   panel: string; panels: Panel[]; auto: Auto; pilot: Pilot | null;
-  name: string; takes: Take[]; mics: Mic[]; preview: string; program: string; fadeMs: number; graphics: Graphic[]; designs: Graphic[]; output: Output; ears: Ears; earsHeld: boolean;
+  name: string; takes: Take[]; mics: Mic[]; preview: string; program: string; fadeMs: number; graphics: Graphic[]; designs: Graphic[]; output: Output; ears: Ears; space: Space; earsHeld: boolean;
   has: Record<string, boolean>; air: Air | null; nodo: NodoState | null; mixer: MixerState | null; recording: { since: number; file: string; ending: boolean } | null; networks: Network[];
   review: { checks: Check[] | null; at: number; running: boolean };
   encoder: "card" | "processor"; folder: string; freeGB: number; late: number; notice: string; saveError: boolean; version: string; restart: boolean; native: boolean; closing: boolean; noWeb: boolean; warming: boolean;

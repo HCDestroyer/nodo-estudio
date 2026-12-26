@@ -44,12 +44,15 @@ func TestEars(t *testing.T) {
 	defer s.e.Do(func() { m.Close(); src.Release() })
 	plays := func(what string, want bool) {
 		t.Helper()
-		time.Sleep(700 * time.Millisecond)
-		m.Peak()
-		time.Sleep(500 * time.Millisecond)
-		if v := m.Peak(); (v > -75) != want {
-			t.Errorf("%s: %.1f dB in the headphones, wanted to hear it: %v", what, v, want)
+		var v float32
+		for end := time.Now().Add(4 * time.Second); time.Now().Before(end); { // Windows keeps up to a second of what it plays
+			m.Peak()
+			time.Sleep(500 * time.Millisecond)
+			if v = m.Peak(); (v > -75) == want {
+				return
+			}
 		}
+		t.Errorf("%s: %.1f dB in the headphones, wanted to hear it: %v", what, v, want)
 	}
 	until(t, "the tone", 5*time.Second, func() bool { return s.Levels()["a"] > -75 })
 	plays("nothing asked", false)
@@ -81,11 +84,11 @@ func TestEars(t *testing.T) {
 		t.Fatal(err)
 	}
 	plays("muted and on air", true)
-	for range 4 { // let go and taken again
+	for _, wait := range []int{450, 900, 1100, 1400} { // let go and taken again
 		if err := s.Listen("a", false); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(450 * time.Millisecond)
+		time.Sleep(time.Duration(wait) * time.Millisecond)
 		if err := s.Listen("a", true); err != nil {
 			t.Fatal(err)
 		}
@@ -96,12 +99,15 @@ func TestEars(t *testing.T) {
 	}
 	plays("let go", false)
 	t.Logf("muted until %.1f s", time.Since(s.rec.since).Seconds())
-	quiet := time.Since(s.rec.since).Seconds() - 0.3
+	time.Sleep(2 * time.Second)
+	quiet := time.Since(s.rec.since).Seconds() - 1.6 // the file does not begin exactly with the order
 	change(false)
+	time.Sleep(time.Second)
 	if err := s.SetEars(Ears{Device: ears.ID, Name: ears.Name, Program: true}); err != nil {
 		t.Fatal(err)
 	}
 	plays("all that goes out", true)
+	time.Sleep(time.Second)
 	heardAt := time.Since(s.rec.since).Seconds() - 0.8
 	if _, err := s.AddMic(Mic{Name: "Esta computadora", Device: ears.ID, System: true}); err != nil {
 		t.Fatal(err)
