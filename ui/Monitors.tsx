@@ -97,7 +97,7 @@ export function Monitors({ s }: { s: State }) {
   const go = (cut: boolean) => act("go", { cut }).catch(say);
   return (
     <section aria-label="Monitores" className="flex shrink-0 flex-wrap items-stretch justify-center gap-4">
-      <Screen title="Previa" name={name(s.preview)} tone="ready" cell={at(s.preview)} place={preview} native={s.native} />
+      <Screen title="Previa: lo que sigue" name={name(s.preview)} tone="ready" cell={at(s.preview)} place={preview} native={s.native} />
       <div className="flex min-w-30 flex-none basis-34 flex-col justify-center gap-2.5 pt-7">
         <Button className="big-button min-h-19 w-full rounded-xl text-[17px] font-bold" isDisabled={same} onPress={() => go(false)} aria-keyshortcuts="F" data-testid="fade">Fundir</Button>
         <Button variant="secondary" className="big-button min-h-14 w-full rounded-xl text-base font-semibold" isDisabled={same} onPress={() => go(true)} aria-keyshortcuts="C" data-testid="cut">Cortar</Button>
@@ -107,7 +107,7 @@ export function Monitors({ s }: { s: State }) {
           <Slider.Track><Slider.Fill /><Slider.Thumb /></Slider.Track>
         </Slider>
       </div>
-      <Screen title={s.air ? "Al aire" : "Programa"} name={name(s.program)} tone="air" cell={at(s.program)} place={program} native={s.native} />
+      <Screen title={s.air ? "Al aire" : "Programa: lo que sale"} name={name(s.program)} tone="air" cell={at(s.program)} place={program} native={s.native} />
     </section>
   );
 }

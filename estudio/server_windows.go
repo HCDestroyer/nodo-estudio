@@ -381,6 +381,15 @@ func (v *Server) do(d deed) (any, error) {
 			w.Open(s.State().Folder)
 		}
 		return nil, nil
+	case "openNodo":
+		n := s.nodo.state()
+		if n == nil {
+			return nil, errUnknown
+		}
+		if w := v.window(); w != nil {
+			w.Open(n.Server + "/#/restream/destinations") // http or https: parseNodo takes nothing else
+		}
+		return nil, nil
 	case "openLicences":
 		f := filepath.Join(v.s.opt.Root, "LICENCIAS.txt")
 		if _, err := os.Stat(f); err != nil { // a program built by hand

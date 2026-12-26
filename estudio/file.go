@@ -26,12 +26,20 @@ func Load(path string) (Settings, error) {
 		return s, nil
 	}
 	if old, e := read(copyOf(path)); e == nil {
+		if errors.Is(err, os.ErrNotExist) && old.untouched() { // 0.5.0 wrote only the copy until the first change
+			return old, nil
+		}
 		return old, errors.Join(errOld, err)
 	}
 	if errors.Is(err, os.ErrNotExist) {
 		return defaults(), nil
 	}
 	return defaults(), err
+}
+
+// untouched says that nothing has been set up yet: with no file, there is nothing that was lost.
+func (s *Settings) untouched() bool {
+	return len(s.Takes) == 1 && s.Takes[0].Kind == KindWait && len(s.Mics) == 0 && s.Output.Address == "" && s.Nodo.Key == ""
 }
 
 func read(path string) (Settings, error) {

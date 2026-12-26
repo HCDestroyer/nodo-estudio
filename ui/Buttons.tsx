@@ -49,10 +49,7 @@ export function Buttons({ s, phone }: { s: State; phone?: boolean }) {
           </div>
         </>
       ) : (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Button variant="secondary" onPress={() => setEditing(true)} data-testid="buttons-edit"><Grid2x2Plus size={16} aria-hidden />Preparar botones</Button>
-          <p className="min-w-0 flex-1 basis-56 text-sm text-[var(--muted)]">Un toque hace varias cosas: cambiar de toma, mostrar un gráfico, pasar la repetición.</p>
-        </div>
+        <Button variant="secondary" className="self-start" onPress={() => setEditing(true)} data-testid="buttons-edit"><Grid2x2Plus size={16} aria-hidden />Crear botones</Button>
       )}
       {editing ? <Panel s={s} onClose={() => setEditing(false)} /> : null}
     </section>
@@ -107,7 +104,7 @@ function Panel({ s, onClose }: { s: State; onClose: () => void }) {
               </li>
             ))}
           </ul>
-        ) : null}
+        ) : <p className="text-sm text-[var(--muted)]">Un toque hace varias cosas: cambiar de toma, mostrar un gráfico, pasar la repetición.</p>}
         <div><Button variant="secondary" isDisabled={pads.length >= 60} onPress={() => setOne({ id: "", name: "", color: "", key: "", steps: [] })} data-testid="pad-new"><Plus size={16} aria-hidden />Nuevo botón</Button></div>
         <section className="flex flex-col gap-3">
           <h3 className="font-semibold">Traer los de ReelStore</h3>

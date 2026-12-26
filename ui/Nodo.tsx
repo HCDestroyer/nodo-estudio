@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, Input, Label, Switch, TextArea, TextField } from "@heroui/react";
 import { ExternalLink, Eye, Pencil, Plus, Unplug } from "lucide-react";
 import { act, type NodoState, type NodoTarget, type State } from "./api";
-import { Ask } from "./Dialog";
+import { Ask, Dialog } from "./Dialog";
 import { Field, Toggle } from "./Fields";
 import { ServerDialog } from "./NodoServer";
 import { list, say, targetWords, wordsFor } from "./words";
@@ -28,7 +28,7 @@ function Target({ t, s, onEdit }: { t: NodoTarget; s: State; onEdit: () => void 
           {t.counted ? <span className="flex shrink-0 items-center gap-1 text-sm tabular-nums" aria-label={`${t.viewers} viendo`}><Eye size={15} aria-hidden />{t.viewers}</span> : null}
         </Switch.Content>
       </Switch>
-      {t.own ? <Button isIconOnly variant="ghost" size="sm" className="size-10 shrink-0" aria-label={`Cambiar ${t.name}`} isDisabled={Boolean(s.nodo?.trouble)} onPress={onEdit} data-testid="target-edit"><Pencil size={16} aria-hidden /></Button> : null}
+      <Button isIconOnly variant="ghost" size="sm" className="size-10 shrink-0" aria-label={`Cambiar ${t.name}`} isDisabled={Boolean(s.nodo?.trouble)} onPress={onEdit} data-testid="target-edit"><Pencil size={16} aria-hidden /></Button>
     </li>
   );
 }
@@ -57,7 +57,8 @@ function Words({ n }: { n: NodoState }) {
   );
 }
 
-function Connect() {
+/** Joins the studio to a broadcast of a server. */
+export function NodoDialog({ onClose }: { onClose: () => void }) {
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState("");
@@ -67,16 +68,35 @@ function Connect() {
     act("nodoPair", { text: link.trim() }).then(() => setWrong(""), (e) => setWrong(e instanceof Error && e.message === "address" ? "Ese enlace no es del panel. Cópialo completo." : wordsFor(e))).finally(() => setBusy(false));
   };
   return (
-    <>
-      <p className="text-sm text-[var(--muted)]">Con un solo envío, el servidor lleva el programa a YouTube, Facebook y las demás. Desde aquí cambias el título y eliges a dónde sale.</p>
+    <Dialog open onClose={onClose} title="Conectar un servidor Nodo" footer={(
+      <>
+        <Button variant="secondary" onPress={onClose}>Volver</Button>
+        <Button isPending={busy} isDisabled={!link.trim()} onPress={go} data-testid="nodo-connect">Conectar</Button>
+      </>
+    )}>
+      <div className="flex flex-col gap-4">
+      <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm"><li>En el panel del servidor, abre <strong>Retransmisión</strong> y tu transmisión.</li><li>En «Nodo Estudio», toca <strong>Conectar un estudio</strong>.</li><li>Copia el enlace y pégalo aquí.</li></ol>
       <TextField value={link} onChange={setLink}>
         <Label>Enlace del panel</Label>
         <Input fullWidth autoComplete="off" spellCheck={false} placeholder="https://servidor/estudio/…" data-testid="nodo-link" onKeyDown={(e) => { if (e.key === "Enter") go(); }} />
-        <p className="text-[13px] text-[var(--muted)]">Se crea en el panel de Nodo: Retransmisión, la transmisión, «Conectar un estudio».</p>
       </TextField>
       {wrong ? <p role="alert" className="text-sm text-[var(--air-text)]">{wrong}</p> : null}
-      <Button className="self-start" isPending={busy} isDisabled={!link.trim()} onPress={go} data-testid="nodo-connect">Conectar</Button>
-    </>
+      </div>
+    </Dialog>
+  );
+}
+
+/** A destination that was made in the panel: its account or its key are there, and there they are changed. */
+function InPanel({ t, onClose }: { t: NodoTarget; onClose: () => void }) {
+  return (
+    <Dialog open onClose={onClose} title={t.name} footer={(
+      <>
+        <Button variant="secondary" onPress={onClose}>Volver</Button>
+        <Button onPress={() => act("openNodo").then(onClose, say)} data-testid="open-panel"><ExternalLink size={16} aria-hidden />Abrir el panel</Button>
+      </>
+    )}>
+      <p>Este destino se creó en el panel del servidor, y allí se cambian su cuenta o su clave: Retransmisión, Destinos. Desde aquí puedes encenderlo y apagarlo.</p>
+    </Dialog>
   );
 }
 
@@ -85,28 +105,28 @@ export function NodoPanel({ s }: { s: State }) {
   const [asking, setAsking] = useState(false);
   const [server, setServer] = useState<NodoTarget | null | undefined>();
   const n = s.nodo;
-  if (!n) return <Connect />;
+  if (!n) return null;
   return (
     <>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1"><p className="break-words text-[15px] font-medium">{n.name || "Conectando"}</p><p className="break-all text-[13px] text-[var(--muted)]">{n.server}</p></div>
-        <Button variant="ghost" isIconOnly aria-label="Desconectar del servidor" isDisabled={Boolean(s.air)} onPress={() => setAsking(true)} data-testid="nodo-drop"><Unplug size={18} aria-hidden /></Button>
+        <Button variant="ghost" size="sm" className="min-h-10" isDisabled={Boolean(s.air)} onPress={() => setAsking(true)} data-testid="nodo-drop"><Unplug size={16} aria-hidden />Desconectar</Button>
       </div>
       {n.trouble ? <p role="alert" className="text-sm text-[var(--air-text)]">{TROUBLE[n.trouble]}</p> : null}
       {n.known && !n.trouble && !n.takes ? <p role="alert" className="rounded-xl bg-[#2a2310] px-4 py-3 text-sm">El canal de esta transmisión no espera una señal. En el panel, elige uno de «Recibir».</p> : null}
       {n.known ? (
         <>
-          <Words n={n} />
           <div className="flex flex-col">
-            <h4 className="text-[15px] font-medium">Destinos</h4>
+            <h4 className="text-[15px] font-medium">Sale en</h4>
             {n.targets.length ? <ul className="divide-y divide-[var(--separator)]">{n.targets.map((t) => <Target key={t.id} t={t} s={s} onEdit={() => setServer(t)} />)}</ul> : <p className="pt-1 text-sm text-[var(--muted)]">Todavía no hay ninguno.</p>}
-            <Button variant="secondary" className="mt-2 self-start" isDisabled={Boolean(n.trouble)} onPress={() => setServer(null)} data-testid="server-add"><Plus size={16} aria-hidden />Agregar servidor RTMP</Button>
+            <Button variant="secondary" className="mt-2 self-start" isDisabled={Boolean(n.trouble)} onPress={() => setServer(null)} data-testid="server-add"><Plus size={16} aria-hidden />Agregar otro servidor</Button>
             <p className="pt-2 text-[13px] text-[var(--muted)]">Las cuentas de YouTube y Facebook se conectan en el panel.</p>
           </div>
+          <Words n={n} />
           <Toggle label="Abrir y cerrar los destinos con el aire" help={n.alone ? "Se encienden y se apagan desde el panel." : "Al salir al aire se abren los encendidos, y al terminar se cierran."} on={!n.alone} onChange={(on) => act("nodoAlone", { on: !on }).catch(say)} />
         </>
       ) : null}
-      {server !== undefined ? <ServerDialog key={server?.id ?? "new"} target={server} onClose={() => setServer(undefined)} /> : null}
+      {server && !server.own ? <InPanel t={server} onClose={() => setServer(undefined)} /> : server !== undefined ? <ServerDialog key={server?.id ?? "new"} target={server} onClose={() => setServer(undefined)} /> : null}
       <Ask open={asking} onClose={() => setAsking(false)} title="¿Desconectar del servidor?" yes="Desconectar" danger onYes={() => act("nodoDrop").catch(say)}>
         <p>Para volver a conectarlo hará falta otro enlace del panel.</p>
       </Ask>

@@ -72,8 +72,7 @@ function Row({ c }: { c: Channel }) {
   );
 }
 
-export function Sound({ s, onGraphics }: { s: State; onGraphics: () => void }) {
-  const [choosing, setChoosing] = useState(false);
+export function Sound({ s, onGraphics, choosing, onChoose }: { s: State; onGraphics: () => void; choosing: boolean; onChoose: (open: boolean) => void }) {
   const ofMic = (m: Mic): Channel => ({ ...m, set: (c) => void act("changeMic", { mic: { ...m, ...c } }).catch(say) });
   const program = s.takes.find((t) => t.id === s.program);
   const onAir = (t: Take) => t === program || Boolean(program?.parts?.includes(t.id));
@@ -83,15 +82,15 @@ export function Sound({ s, onGraphics }: { s: State; onGraphics: () => void }) {
     <section aria-labelledby="sound" className="flex min-w-0 flex-[1_1_20rem] flex-col gap-4 rounded-2xl bg-[var(--surface)] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="sound" className="text-base font-semibold">Sonido</h2>
-        <Button variant="secondary" onPress={() => setChoosing(true)} data-testid="equipment">Elegir equipos</Button>
+        <Button variant="secondary" onPress={() => onChoose(true)} data-testid="equipment">Elegir sonido</Button>
       </div>
-      {channels.length ? <ul className="flex flex-col gap-4">{channels.map((c) => <Row key={c.id} c={c} />)}</ul> : <p className="text-sm text-[var(--muted)]">Aún no se oye nada. Elige un micrófono, una consola o el sonido de esta computadora.</p>}
+      {channels.length ? <ul className="flex flex-col gap-4">{channels.map((c) => <Row key={c.id} c={c} />)}</ul> : <p className="text-sm text-[var(--muted)]">Aún no se oye nada.</p>}
       <div className="flex flex-col gap-2.5 border-t border-[var(--border)] pt-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold">Encima de la imagen</h2><Button variant="secondary" onPress={onGraphics} data-testid="to-graphics">Gráficos</Button></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold">Gráficos en pantalla</h2><Button variant="secondary" onPress={onGraphics} data-testid="to-graphics">Cambiar</Button></div>
         <GraphicSwitches s={s} />
-        {s.graphics.some((g) => g.on && g.follow) && !s.takes.some((t) => t.title || Object.values(t.mixer?.names ?? {}).some((n) => n.title)) ? <p className="text-sm text-[var(--muted)]">Escribe el nombre en los ajustes de cada toma, y saldrá con ella.</p> : null}
+        {s.takes.length > 1 && s.graphics.some((g) => g.on && g.follow) && !s.takes.some((t) => t.title || Object.values(t.mixer?.names ?? {}).some((n) => n.title)) ? <p className="text-sm text-[var(--muted)]">Escribe el nombre en los ajustes de cada toma, y saldrá con ella.</p> : null}
       </div>
-      <Equipment s={s} open={choosing} onClose={() => setChoosing(false)} />
+      <Equipment s={s} open={choosing} onClose={() => onChoose(false)} />
     </section>
   );
 }

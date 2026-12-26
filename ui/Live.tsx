@@ -11,6 +11,7 @@ import { mainReplay, ReplayBar } from "./Replay";
 import { useCell } from "./sheet";
 import { ScoreControls } from "./ScoreControls";
 import { Sound } from "./Sound";
+import { Start } from "./Start";
 import { TakeEditor } from "./TakeEditor";
 import type { View } from "./Header";
 import { AutoBar } from "./auto/AutoBar";
@@ -48,6 +49,7 @@ function Tile({ s, t, i, n, onEdit }: { s: State; t: Take; i: number; n: number;
 
 export function Live({ s, onView }: { s: State; onView: (v: View) => void }) {
   const [editing, setEditing] = useState("");
+  const [choosing, setChoosing] = useState(false);
   const [group, setGroup] = useState("");
   const [words, setWords] = useState("");
   const groups = groupsOf(s.takes);
@@ -78,6 +80,7 @@ export function Live({ s, onView }: { s: State; onView: (v: View) => void }) {
   return (
     <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-5 pt-4">
       <Monitors s={s} />
+      <Start s={s} onAdd={() => onView("add")} onSound={() => setChoosing(true)} onOutput={() => onView("output")} />
       <AutoBar s={s} onOpen={() => onView("auto")} />
       <NodoLine s={s} onOpen={() => onView("output")} />
       <div className="flex flex-wrap items-start gap-5">
@@ -101,14 +104,17 @@ export function Live({ s, onView }: { s: State; onView: (v: View) => void }) {
           <div className="grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-3">
             {seen.map((t, n) => <Tile key={t.id} s={s} t={t} n={n} i={s.takes.indexOf(t)} onEdit={() => setEditing(t.id)} />)}
           </div>
-          <Buttons s={s} />
+          {/* With nothing prepared they are two buttons in a row; before there is a take, nothing. */}
+          <div className={s.buttons.length || s.replay.on ? "contents" : s.takes.length > 1 ? "flex flex-wrap gap-3" : "hidden"}>
+            <Buttons s={s} />
+            <ReplayBar s={s} />
+          </div>
           <ScoreControls s={s} />
           <WordsControls s={s} />
-          <ReplayBar s={s} />
           <PrompterBar s={s} />
           <MixerPanel s={s} />
         </section>
-        <Sound s={s} onGraphics={() => onView("graphics")} />
+        <Sound s={s} onGraphics={() => onView("graphics")} choosing={choosing} onChoose={setChoosing} />
       </div>
       {editingTake ? <TakeEditor key={editing} s={s} take={editingTake} onClose={() => setEditing("")} /> : null}
     </main>

@@ -39,8 +39,7 @@ export function ReplayBar({ s, phone }: { s: State; phone?: boolean }) {
     if (phone) return null;
     return (
       <section aria-label="Repetición" className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Button variant="secondary" onPress={() => setSetting(true)} data-testid="replay-setup"><History size={17} aria-hidden />Preparar repetición</Button>
-        <span className="min-w-0 flex-1 basis-56 text-sm text-[var(--muted)]">Para volver a pasar una jugada, normal o en cámara lenta.</span>
+        <Button variant="secondary" onPress={() => setSetting(true)} data-testid="replay-setup"><History size={17} aria-hidden />Activar repetición</Button>
         {setting ? <Setup s={s} onClose={() => setSetting(false)} /> : null}
       </section>
     );
@@ -116,7 +115,7 @@ function Setup({ s, onClose }: { s: State; onClose: () => void }) {
         </CheckboxGroup>
         <Range label="Cuánto se guarda de cada una" value={r.seconds} min={10} max={60} step={5} unit={(v) => `${v} s`} onChange={(seconds) => setR({ ...r, seconds })} />
         <Toggle label="Poner «REPETICIÓN» sobre la imagen" on={r.tag} onChange={(tag) => setR({ ...r, tag })} />
-        <p className="text-sm text-[var(--muted)]">Usa unos {memory} MB de memoria.{s.output.fps < 60 ? " La cámara lenta se ve más suave si el programa va a 60 cuadros (Salida) y la cámara también." : ""} Se repite sin sonido. Con el teclado: R repite la que está al aire.</p>
+        <p className="text-sm text-[var(--muted)]">Usa unos {memory} MB de memoria.{s.output.fps < 60 ? " La cámara lenta se ve más suave si el programa va a 60 cuadros (Destino y ajustes) y la cámara también." : ""} Se repite sin sonido. Con el teclado: R repite la que está al aire.</p>
       </div>
     </Dialog>
   );

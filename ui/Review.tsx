@@ -7,7 +7,7 @@ import { checkWords, say } from "./words";
 
 const ICON = { ok: CheckCircle2, warn: AlertTriangle, bad: XCircle };
 const TONE = { ok: "text-[var(--accent)]", warn: "text-[var(--amber)]", bad: "text-[var(--air-text)]" };
-const FIX = { live: "Ver las tomas", sound: "Elegir sonido", output: "Ir a Salida", add: "Agregar toma" };
+const FIX = { live: "Ver las tomas", sound: "Elegir sonido", output: "Abrir ajustes", add: "Agregar toma" };
 
 function Line({ c, s, onView }: { c: Check; s: State; onView: (v: View) => void }) {
   const w = checkWords(c, s);
@@ -16,7 +16,7 @@ function Line({ c, s, onView }: { c: Check; s: State; onView: (v: View) => void 
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4" data-testid="check" data-id={c.id} data-state={c.state}>
       {Icon ? <Icon size={24} aria-hidden className={`shrink-0 ${TONE[c.state as keyof typeof TONE]}`} /> : <Spinner size="sm" />}
       <div className="min-w-0 flex-1 basis-60"><h3 className="font-semibold">{w.title}</h3><p className="text-sm text-[var(--muted)]">{w.text}</p></div>
-      {w.fix && c.state !== "ok" ? <Button variant="secondary" onPress={() => onView(w.fix === "output" ? "output" : w.fix === "add" ? "add" : "live")}>{FIX[w.fix]}</Button> : null}
+      {w.fix && c.state !== "ok" ? <Button variant="secondary" onPress={() => onView(w.fix === "output" ? "output" : w.fix === "add" ? "add" : "live")}>{c.id === "server" || c.id === "platforms" ? "Elegir destino" : FIX[w.fix]}</Button> : null}
     </li>
   );
 }

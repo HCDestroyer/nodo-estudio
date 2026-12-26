@@ -14,7 +14,7 @@ const soon = (): Graphic => one("timer", "libre", { name: "Cuenta regresiva", ti
 
 /** Prepared panels. Each one turns on only what it uses. */
 export const MODES: Mode[] = [
-  { id: "deportes", name: "Deportes", about: "Marcador, tiempo, repetición y publicidad en L", then: "Escribe los equipos en Gráficos. Para que la cámara lenta se vea suave, pon 60 cuadros en Salida.",
+  { id: "deportes", name: "Deportes", about: "Marcador, tiempo, repetición y publicidad en L", then: "Escribe los equipos en Gráficos. Para que la cámara lenta se vea suave, pon 60 cuadros en Destino y ajustes.",
     make: () => ({ ...base, replay: true, graphics: [one("score", "barra", { name: "Marcador" }), ...design("l", "Publicidad en L"), names("corte"), soon()] }) },
   { id: "noticias", name: "Noticias", about: "Apuntador, titulares, avisos que corren y reloj", then: "Escribe el texto del apuntador y ábrelo en la pantalla que está frente a la cámara.",
     make: () => ({ ...base, prompter: true, graphics: [names("noticia"), one("ticker", "franja", { name: "Avisos", title: "Escribe aquí tus avisos", subtitle: "Última hora" }), one("clock", "caja", { name: "Reloj" }), ...design("two", "Dos a la vez")] }) },

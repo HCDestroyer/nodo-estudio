@@ -67,7 +67,7 @@ export function health(s: State): Health {
   const a = s.air;
   if (a?.ending) return { tone: "good", text: "Terminando de enviar" };
   if (a?.broken) return { tone: "bad", text: `${WHY[a.why] ?? "La señal no está llegando."} Reintentando.` };
-  if (s.late > 5) return { tone: "warn", text: s.output.light ? "Esta computadora no alcanza a dibujar todo: cierra otros programas" : "Esta computadora no alcanza a dibujar todo: usa el modo ligero, en Salida" };
+  if (s.late > 5) return { tone: "warn", text: s.output.light ? "Esta computadora no alcanza a dibujar todo: cierra otros programas" : "Esta computadora no alcanza a dibujar todo: usa el modo ligero, en Destino y ajustes" };
   if (a) {
     const live = s.networks.filter((n) => n.on && n.state === "live").length;
     if (!a.mbps) return { tone: "warn", text: "Conectando con el servidor" };
@@ -104,7 +104,7 @@ export function checkWords(c: Check, s: State): { title: string; text: string; f
       return { title: "Sonido", text: "Se oye bien." };
     case "server":
       if (busy) return { title: "Destino", text: "Llamando al servidor." };
-      if (c.why === "none") return { title: "Destino", text: "Falta la dirección que te da el servidor.", fix: "output" };
+      if (c.why === "none") return { title: "Destino", text: "Falta elegir a dónde sale.", fix: "output" };
       if (c.why === "address") return { title: "Destino", text: "La dirección no es válida.", fix: "output" };
       if (c.why === "unknown") return { title: "Destino", text: "Este servidor solo contesta al salir al aire: no se puede comprobar antes." };
       if (c.why === "mute") return { title: "Destino", text: "Por UDP y RTP nadie contesta: revisa en el otro equipo que llegue." };

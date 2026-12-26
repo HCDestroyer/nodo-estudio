@@ -8,13 +8,31 @@ import (
 	"testing"
 )
 
+func TestCopyAloneOfAnUntouchedStudio(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "estudio.json")
+	if err := saveCopy(path, defaults()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path); err != nil {
+		t.Errorf("nothing was lost: %v", err)
+	}
+	s := defaults()
+	s.Output.Address = "rtmp://10.0.0.1/live/uno"
+	if err := saveCopy(path, s); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := Load(path); !errors.Is(err, errOld) || got.Output.Address == "" {
+		t.Errorf("the settings that were lost: %v", err)
+	}
+}
+
 func TestDamagedSettings(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "estudio.json")
 	if s, err := Load(path); err != nil || len(s.Takes) == 0 {
 		t.Fatalf("with no file: %v", err)
 	}
 	s := defaults()
-	s.Name, s.Doing = "Noticias", Doing{Air: true}
+	s.Name, s.Doing, s.Output.Address = "Noticias", Doing{Air: true}, "rtmp://10.0.0.1/live/uno"
 	if err := save(path, s); err != nil {
 		t.Fatal(err)
 	}

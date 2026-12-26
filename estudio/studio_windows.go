@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"log"
 	"math"
+	"os"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -152,6 +153,9 @@ func Open(opt Options) (*Studio, error) {
 		s.notice = "settings lost"
 	default:
 		s.keepCopy(time.Now())
+		if _, err := os.Stat(opt.Settings); errors.Is(err, os.ErrNotExist) {
+			s.keep() // a copy with no file would look like a loss the next time
+		}
 	}
 	s.loadPanels()
 	s.lostPanel = s.lostPanel || damage != nil // what the damaged file used is not to be deleted

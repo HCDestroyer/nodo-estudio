@@ -84,7 +84,7 @@ export function PrompterText({ s, onClose }: { s: State; onClose: () => void }) 
         <TextField value={p.text} onChange={(text) => setP({ ...p, text })}><Label>Texto que se lee</Label><TextArea fullWidth rows={12} data-testid="prompter-text" /></TextField>
         <Range label="Tamaño de letra" value={p.size} min={5} max={25} unit={(v) => `${v} %`} onChange={(size) => setP({ ...p, size })} />
         <Toggle label="Al revés, para un vidrio frente a la cámara" on={p.mirror} onChange={(mirror) => setP({ ...p, mirror })} />
-        <p className="text-sm text-[var(--muted)]">Ábrelo en otra pantalla de esta computadora, o en una tableta: enciende el mando (en Salida), escanea el código y toca «Apuntador».</p>
+        <p className="text-sm text-[var(--muted)]">Ábrelo en otra pantalla de esta computadora, o en una tableta: enciende el mando (en Destino y ajustes, Más ajustes), escanea el código y toca «Apuntador».</p>
       </div>
     </Dialog>
   );
