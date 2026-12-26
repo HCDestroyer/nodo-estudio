@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Button } from "@heroui/react";
-import { AlertTriangle, Check, Circle } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, Circle } from "lucide-react";
 import { act, type State } from "./api";
 import { Ask } from "./Dialog";
+import { Panels } from "./Panels";
 import { clock, health, say } from "./words";
 
-export type View = "live" | "graphics" | "output" | "add" | "review";
+export type View = "live" | "graphics" | "auto" | "output" | "add" | "review";
 
 /** Seconds since a moment, going on by themselves. */
 export function Since({ at }: { at: number }) {
@@ -36,6 +37,7 @@ export function HealthLine({ s }: { s: State }) {
 export function Header({ s, view, onView }: { s: State; view: View; onView: (v: View) => void }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [panels, setPanels] = useState(false);
   const run = (what: string) => {
     setBusy(true);
     act(what).catch(say).finally(() => setBusy(false));
@@ -45,10 +47,11 @@ export function Header({ s, view, onView }: { s: State; view: View; onView: (v: 
   );
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 border-b border-[var(--separator)] px-5 py-2.5">
-      <div className="flex min-w-0 items-center gap-2.5"><Mark /><h1 className="min-w-0 break-words text-base font-semibold">{s.name}</h1></div>
+      <div className="flex min-w-0 items-center gap-2.5"><Mark /><h1 className="min-w-0 text-base font-semibold"><Button variant="ghost" className="big-button min-h-11 px-2 py-1 text-left text-base font-semibold" aria-label={`Panel ${s.name}: abrir otro o crear uno`} onPress={() => setPanels(true)} data-testid="panels"><span className="min-w-0 break-words">{s.name}</span><ChevronDown size={16} aria-hidden className="shrink-0" /></Button></h1></div>
       <nav aria-label="Secciones" className="flex gap-1">
         {tab("live", "En vivo", view === "live" || view === "add")}
         {tab("graphics", "Gráficos", view === "graphics")}
+        {tab("auto", "Automático", view === "auto")}
         {tab("output", "Salida", view === "output" || view === "review")}
       </nav>
       <div className="flex min-w-0 flex-1 basis-56 justify-end"><HealthLine s={s} /></div>
@@ -64,6 +67,7 @@ export function Header({ s, view, onView }: { s: State; view: View; onView: (v: 
       ) : (
         <Button onPress={() => { onView("review"); act("check").catch(say); }} data-testid="to-air">Salir al aire</Button>
       )}
+      <Panels s={s} open={panels} onClose={() => setPanels(false)} />
       <Ask open={asking} onClose={() => setAsking(false)} title="¿Terminar la transmisión?" yes="Terminar" danger onYes={() => run("stopAir")}>
         <p>Quien la esté viendo dejará de recibirla.{s.recording ? " La grabación sigue hasta que la detengas." : ""}</p>
       </Ask>

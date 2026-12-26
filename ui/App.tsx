@@ -9,6 +9,7 @@ import { Live } from "./Live";
 import { OutputView } from "./Output";
 import { Remote } from "./Remote";
 import { Review } from "./Review";
+import { AutoView } from "./auto/AutoView";
 import { say } from "./words";
 
 const NOTICES: Record<string, string> = {
@@ -44,6 +45,7 @@ export function App() {
           ) : null}
           {view === "live" ? <Live s={s} onView={setView} /> : null}
           {view === "graphics" ? <Library s={s} /> : null}
+          {view === "auto" ? <AutoView key={s.panel} s={s} /> : null}
           {view === "add" ? <AddTake s={s} onDone={() => setView("live")} /> : null}
           {view === "output" ? <OutputView s={s} /> : null}
           {view === "review" ? <Review s={s} onView={setView} /> : null}

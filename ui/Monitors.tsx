@@ -85,8 +85,8 @@ export function Monitors({ s }: { s: State }) {
   const preview = useRef<HTMLDivElement>(null);
   const program = useRef<HTMLDivElement>(null);
   usePlaces(s.native, { preview, program });
-  const at = (id: string) => s.takes.findIndex((t) => t.id === id);
-  const name = (id: string) => s.takes[at(id)]?.name ?? "";
+  const at = (id: string) => { const i = s.takes.findIndex((t) => t.id === id); return i < 0 && id === s.program ? s.takes.length : i; }; // a file of the channel is the last one
+  const name = (id: string) => s.takes[at(id)]?.name ?? (id === s.program ? s.pilot?.name ?? "" : "");
   const same = s.preview === s.program;
   const go = (cut: boolean) => act("go", { cut }).catch(say);
   return (

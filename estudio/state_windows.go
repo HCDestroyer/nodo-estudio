@@ -101,9 +101,7 @@ func (s *Studio) State() State {
 		st.Has[id] = o.src == 0 || o.seen && o.lostAt.IsZero()
 	}
 	st.FreeGB = math.Round(free(st.Folder) / 1e9)
-	if h := s.e.Health(); h.Frames > 0 {
-		st.Late = round1(float64(h.Lagged) * 100 / float64(h.Frames))
-	}
+	st.Late = s.pace.late()
 	var links []uplink.LinkStatus
 	r := s.warm
 	if a := s.air; a != nil {
@@ -173,7 +171,7 @@ func (s *Studio) Sheet() []byte {
 		return nil
 	}
 	s.mu.Lock()
-	rows := (len(s.set.Takes) + motor.SheetCols - 1) / motor.SheetCols
+	rows := (len(s.set.Takes) + 1 + motor.SheetCols - 1) / motor.SheetCols
 	s.mu.Unlock()
 	part := m.SubImage(image.Rect(0, 0, m.Rect.Dx(), max(1, rows)*motor.CellH))
 	var b bytes.Buffer

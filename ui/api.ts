@@ -1,12 +1,13 @@
 import { useSyncExternalStore } from "react";
 import type { Graphic } from "./graphics/Graphic";
+import type { Auto, Pilot } from "./auto/types";
 import type { Saver } from "./SaverView";
 
 export type Kind = "camera" | "phone" | "screen" | "window" | "image" | "video" | "mix" | "web" | "stream" | "saver" | "wait";
 
 export interface Take {
   id: string; name: string; kind: Kind; device?: string; file?: string; url?: string; port?: number; layout?: string; parts?: string[]; loop?: boolean;
-  title?: string; subtitle?: string; sound: boolean; volume: number; muted: boolean; mixer?: Mixer; saver?: Saver;
+  title?: string; subtitle?: string; sound: boolean; volume: number; muted: boolean; mixer?: Mixer; saver?: Saver; group?: string;
 }
 /** The ATEM that sends a camera. */
 export interface Mixer { by: "usb" | "net"; address?: string; names?: Record<number, { title: string; subtitle: string }> }
@@ -25,7 +26,9 @@ export interface NodoState {
   server: string; alone: boolean; trouble: "" | "gone" | "silent"; known: boolean; name: string; title: string; description: string; state: string; error: string;
   targets: NodoTarget[]; links: boolean; takes: boolean; opening: boolean; closing: boolean;
 }
+export interface Panel { id: string; name: string; takes: number; used: number; open: boolean }
 export interface State {
+  panel: string; panels: Panel[]; auto: Auto; pilot: Pilot | null;
   name: string; takes: Take[]; mics: Mic[]; preview: string; program: string; fadeMs: number; graphics: Graphic[]; output: Output;
   has: Record<string, boolean>; air: Air | null; nodo: NodoState | null; mixer: MixerState | null; recording: { since: number; file: string; ending: boolean } | null; networks: Network[];
   review: { checks: Check[] | null; at: number; running: boolean };
@@ -93,7 +96,7 @@ export async function act<T = unknown>(what: string, more: Record<string, unknow
 }
 
 /** Opens Windows' dialog; nothing when the person changes their mind. */
-export const pick = async (kind: "image" | "video" | "logo" | "ads" | "folder") => (await act<{ paths: string[] | null }>("pick", { kind })).paths ?? [];
+export const pick = async (kind: "image" | "video" | "logo" | "ads" | "list" | "folder") => (await act<{ paths: string[] | null }>("pick", { kind })).paths ?? [];
 
 export async function devices(): Promise<Devices> {
   return read<Devices>(await fetch("api/devices"));

@@ -3,6 +3,7 @@ import { act, type State, type Take } from "./api";
 import { HealthLine, Since } from "./Header";
 import { GraphicSwitches } from "./graphics/Switches";
 import { MixerPanel } from "./Mixer";
+import { AutoBar } from "./auto/AutoBar";
 import { useCell } from "./sheet";
 import { say } from "./words";
 
@@ -22,7 +23,7 @@ function Tile({ s, t, i }: { s: State; t: Take; i: number }) {
 /** The studio in a phone: the program, the takes and the two buttons, under the thumb. */
 export function Remote({ s }: { s: State }) {
   const at = s.takes.findIndex((t) => t.id === s.program);
-  const canvas = useCell(at);
+  const canvas = useCell(at < 0 ? s.takes.length : at);
   const same = s.preview === s.program;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -33,6 +34,7 @@ export function Remote({ s }: { s: State }) {
       <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">
         <div className="shrink-0 p-0.5" style={{ background: "var(--air)" }}><canvas ref={canvas} width={640} height={360} className="mx-auto block aspect-video w-full bg-black" /></div>
         {s.air ? <HealthLine s={{ ...s, output: { ...s.output, kbps: s.air.kbps } }} /> : null}
+        <AutoBar s={s} />
         <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3">{s.takes.map((t, i) => <Tile key={t.id} s={s} t={t} i={i} />)}</div>
         <MixerPanel s={s} />
         <GraphicSwitches s={s} />

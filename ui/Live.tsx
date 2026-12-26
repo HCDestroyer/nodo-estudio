@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@heroui/react";
+import { Button, SearchField } from "@heroui/react";
 import { Ellipsis, Plus, Smartphone, VideoOff } from "lucide-react";
 import { act, type State, type Take } from "./api";
 import { NodoLine } from "./Nodo";
@@ -9,9 +9,11 @@ import { useCell } from "./sheet";
 import { Sound } from "./Sound";
 import { TakeEditor } from "./TakeEditor";
 import type { View } from "./Header";
+import { AutoBar } from "./auto/AutoBar";
+import { groupsOf, plain } from "./groups";
 import { say } from "./words";
 
-function Tile({ s, t, i, onEdit }: { s: State; t: Take; i: number; onEdit: () => void }) {
+function Tile({ s, t, i, n, onEdit }: { s: State; t: Take; i: number; n: number; onEdit: () => void }) {
   const canvas = useCell(i);
   const air = t.id === s.program;
   const ready = t.id === s.preview && !air;
@@ -30,7 +32,7 @@ function Tile({ s, t, i, onEdit }: { s: State; t: Take; i: number; onEdit: () =>
         ) : null}
       </Button>
       <div className="flex min-h-10 items-center gap-2 pl-2.5 text-sm">
-        {i < 9 ? <kbd className="rounded-[5px] bg-[var(--surface-tertiary)] px-1.5 py-0.5 font-sans text-xs font-semibold text-[#c9ced6]">{i + 1}</kbd> : null}
+        {n < 9 ? <kbd className="rounded-[5px] bg-[var(--surface-tertiary)] px-1.5 py-0.5 font-sans text-xs font-semibold text-[#c9ced6]">{n + 1}</kbd> : null}
         <span className="min-w-0 flex-1 break-words py-1">{t.name}</span>
         {air || ready ? <span className={`shrink-0 text-xs font-semibold ${air ? "text-[var(--air-text)]" : "text-[var(--accent)]"}`}>{air ? (s.air ? "Al aire" : "Programa") : "Previa"}</span> : null}
         <Button isIconOnly variant="ghost" size="sm" className="size-10 shrink-0" aria-label={`Ajustar ${t.name}`} onPress={onEdit} data-testid="edit"><Ellipsis size={18} aria-hidden /></Button>
@@ -41,8 +43,13 @@ function Tile({ s, t, i, onEdit }: { s: State; t: Take; i: number; onEdit: () =>
 
 export function Live({ s, onView }: { s: State; onView: (v: View) => void }) {
   const [editing, setEditing] = useState("");
-  const takes = useRef(s.takes);
-  takes.current = s.takes;
+  const [group, setGroup] = useState("");
+  const [words, setWords] = useState("");
+  const groups = groupsOf(s.takes);
+  const chosen = groups.includes(group) ? group : "";
+  const seen = s.takes.filter((t) => (!chosen || t.group === chosen) && (!words.trim() || plain(`${t.name} ${t.group ?? ""}`).includes(plain(words.trim()))));
+  const takes = useRef(seen); // the numbers are of those that are seen
+  takes.current = seen;
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const on = e.target as HTMLElement;
@@ -59,16 +66,28 @@ export function Live({ s, onView }: { s: State; onView: (v: View) => void }) {
   return (
     <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-5 pt-4">
       <Monitors s={s} />
+      <AutoBar s={s} onOpen={() => onView("auto")} />
       <NodoLine s={s} onOpen={() => onView("output")} />
       <div className="flex flex-wrap items-start gap-5">
         <section aria-labelledby="takes" className="flex min-w-0 flex-[3_1_34rem] flex-col gap-3">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <h2 id="takes" className="text-base font-semibold">Tomas</h2>
             <p className="min-w-0 flex-1 basis-56 text-sm text-[var(--muted)]">Un clic prepara, doble clic pasa al aire</p>
-            <Button variant="secondary" onPress={() => onView("add")} isDisabled={s.takes.length >= 16} data-testid="add"><Plus size={16} aria-hidden />Agregar toma</Button>
+            <Button variant="secondary" onPress={() => onView("add")} isDisabled={s.takes.length >= 32} data-testid="add"><Plus size={16} aria-hidden />Agregar toma</Button>
           </div>
+          {groups.length || s.takes.length > 8 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {groups.length ? (
+                <div role="group" aria-label="Grupos" className="flex min-w-0 flex-[3_1_16rem] flex-wrap gap-2">
+                  {["", ...groups].map((g) => <Button key={g} size="sm" variant={g === chosen ? "primary" : "secondary"} aria-pressed={g === chosen} className="min-h-9" onPress={() => setGroup(g)} data-testid="group">{g || "Todas"} <span className="opacity-70">{g ? s.takes.filter((t) => t.group === g).length : s.takes.length}</span></Button>)}
+                </div>
+              ) : null}
+              {s.takes.length > 8 ? <SearchField aria-label="Buscar una toma" value={words} onChange={setWords} className="min-w-0 flex-[1_1_12rem]"><SearchField.Group><SearchField.SearchIcon /><SearchField.Input placeholder="Buscar una toma" data-testid="search" /><SearchField.ClearButton /></SearchField.Group></SearchField> : null}
+            </div>
+          ) : null}
+          {seen.length ? null : <p className="text-sm text-[var(--muted)]">Ninguna toma se llama así.</p>}
           <div className="grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-3">
-            {s.takes.map((t, i) => <Tile key={t.id} s={s} t={t} i={i} onEdit={() => setEditing(t.id)} />)}
+            {seen.map((t, n) => <Tile key={t.id} s={s} t={t} n={n} i={s.takes.indexOf(t)} onEdit={() => setEditing(t.id)} />)}
           </div>
           <MixerPanel s={s} />
         </section>

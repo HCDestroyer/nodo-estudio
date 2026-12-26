@@ -13,7 +13,7 @@ const YS = [0, 6, 50, 90, 100];
 
 /** The picture on air with the graphic over it. It is moved with the mouse, a finger or the arrows. */
 export function Stage({ s, g, others, onMove }: { s: State; g: Graphic; others: Graphic[]; onMove: (p: { x: number; y: number }) => void }) {
-  const canvas = useCell(s.takes.findIndex((t) => t.id === s.program));
+  const canvas = useCell(s.takes.some((t) => t.id === s.program) ? s.takes.findIndex((t) => t.id === s.program) : s.takes.length);
   const stage = useRef<HTMLDivElement>(null);
   const hold = useRef<{ dx: number; dy: number } | null>(null);
   const boxes = () => {

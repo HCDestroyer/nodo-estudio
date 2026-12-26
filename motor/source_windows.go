@@ -70,6 +70,9 @@ func (s Source) Active(on bool) {
 	}
 }
 
+// Seek takes a file to a moment of it, also while it is paused.
+func (s Source) Seek(ms int) { call("obs_source_media_set_time", uintptr(s), uintptr(ms)) }
+
 // Restart opens a signal or a file again.
 func (s Source) Restart() { call("obs_source_media_restart", uintptr(s)) }
 

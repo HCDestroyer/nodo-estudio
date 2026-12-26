@@ -65,6 +65,7 @@ type Studio struct {
 	mics      map[string]*channel
 	fade      motor.Transition
 	layer     layer
+	pace      pace
 	pilot     pilot
 	panels    map[string]*Panel // those that are not open
 	lostPanel bool              // one could not be read
@@ -237,6 +238,9 @@ func (s *Studio) cells() {
 			c = append(c, 0)
 		}
 	}
+	if o := s.open[s.set.Program]; o != nil && s.set.take(s.set.Program) == nil { // a file of the channel, the last one
+		c = append(c, o.scene.Source())
+	}
 	s.e.SetCells(c)
 }
 
@@ -279,10 +283,14 @@ func (s *Studio) goTo(id string, cut bool) error {
 	if s.set.Preview == id && s.set.take(s.set.Program) != nil {
 		s.set.Preview = s.set.Program
 	}
+	files := s.set.take(id) == nil || s.set.take(s.set.Program) == nil
 	s.set.Program, s.aired = id, time.Now()
 	s.e.Do(func() {
 		if cut || !s.fade.Fade(o.scene.Source(), s.set.FadeMs) {
 			s.fade.Cut(o.scene.Source())
+		}
+		if files {
+			s.cells()
 		}
 	})
 	s.show()
@@ -390,6 +398,8 @@ func (s *Studio) watch() {
 			nets = networks(off)
 		}
 		s.mu.Lock()
+		h := s.e.Health()
+		s.pace.look(now, h.Frames, h.Lagged)
 		if i%4 == 0 {
 			s.e.Do(func() {
 				s.look(now)

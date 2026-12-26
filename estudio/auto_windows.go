@@ -597,6 +597,7 @@ func (s *Studio) getReady() bool {
 				n.ready = true
 				if n.video() {
 					o.src.Pause(true)
+					o.src.Seek(0) // now, that nobody sees it: on air it would leave an empty picture
 				}
 			}
 		})
@@ -654,7 +655,7 @@ func (s *Studio) advance(now time.Time) {
 		return
 	}
 	if n.video() {
-		s.e.Do(func() { o := s.open[n.id]; o.src.Restart(); o.src.Active(false) })
+		s.e.Do(func() { o := s.open[n.id]; o.src.Pause(false); o.src.Active(false) })
 	}
 	p.now, p.next, p.due, p.looked = n, nil, false, time.Time{}
 	n.began = now

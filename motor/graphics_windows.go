@@ -12,7 +12,7 @@ import (
 const (
 	CellW, CellH = 320, 180
 	SheetCols    = 4
-	SheetRows    = 8
+	SheetRows    = 9
 	sheetW       = CellW * SheetCols
 	sheetH       = CellH * SheetRows
 	gsRGBA       = 3

@@ -8,7 +8,9 @@
 3. **Servidor, ATEM y señales por red, hecha (0.3.0):** título, destinos y RTMP propios de un servidor Nodo
    desde el estudio; control de un ATEM por USB y por red, con el nombre de cada una de sus cámaras; tomas por SRT, UDP, RTP,
    HLS, RTSP y RTMP.
-4. **Con equipos reales:** probar con capturadoras, consolas, teléfonos y sesiones de horas, y corregir lo que aparezca.
-5. **Grabación:** cada cámara en su archivo, repetición instantánea y clips.
-6. **Más formatos y fuentes:** vertical, radio con imagen, importar escenas de otros programas, tarjetas profesionales y
+4. **Automático y paneles, hecha (0.4.0):** cambio de cámaras por tiempo, canal con listas, horarios y publicidad, grupos y
+   búsqueda de tomas, paneles guardados, salvapantallas y videos que se repiten.
+5. **Con equipos reales:** probar con capturadoras, consolas, teléfonos y sesiones de horas, y corregir lo que aparezca.
+6. **Grabación:** cada cámara en su archivo, repetición instantánea y clips.
+7. **Más formatos y fuentes:** vertical, radio con imagen, importar escenas de otros programas, tarjetas profesionales y
    video de la red local sin configurar (NDI).

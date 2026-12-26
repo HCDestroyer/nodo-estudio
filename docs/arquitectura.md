@@ -27,6 +27,12 @@ Para quien lo usa es una sola app. Por dentro tiene partes que pueden fallar sin
   no puede abrir archivos. RIST queda fuera: la biblioteca que trae el motor cierra el programa si su puerto está ocupado.
   Una señal que deja de llegar se nota a los 3 segundos (`still`) y se abre otra vez.
 - **Por UDP y RTP** la señal la pone en la red el propio programa (`estudio/wire.go`), con la red y el alcance del multicast.
+- **Los archivos del canal** son tomas escondidas (`roll-…`): se abren unos segundos antes, se dejan quietos en su primer cuadro
+  y al salir solo se suelta la pausa. Reiniciar un video que ya se ve deja un cuadro negro (`TestNoEmptyPicture` lo vigila).
+- **Un disco de red que no contesta no detiene el estudio:** el canal pregunta por cada archivo aparte (`reach`), se lo salta y
+  lo dice.
+- **Paneles:** el abierto vive en los ajustes; los demás, en `paneles/`. Un archivo de la biblioteca se borra solo si ningún
+  panel lo usa. A dónde sale la señal es de la computadora, igual para todos.
 - **La grabación tiene su propio codificador:** cuando baja la calidad del envío, el archivo no lo nota.
 - **Si la página se cae**, la ventana la abre otra vez y la transmisión sigue. Cerrar la ventana al aire pide confirmación.
 - El motor se usa por la interfaz C pública de `libobs`. Así se puede cambiar entre OBS y OBS Rust sin rehacer la app.

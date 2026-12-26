@@ -7,6 +7,7 @@ import { Field, Toggle } from "./Fields";
 import { MixerFields } from "./Mixer";
 import { PhoneGuide } from "./PhoneGuide";
 import { SaverForm, saverReady, tidySaver } from "./SaverForm";
+import { GroupField } from "./GroupField";
 import { say } from "./words";
 
 /** Everything about a take: its name, what is written over it, its sound and its place. */
@@ -38,6 +39,7 @@ export function TakeEditor({ s, take, onClose }: { s: State; take: Take; onClose
           <Field label="Nombre de la toma" value={t.name} onChange={(name) => set({ name })} testId="take-name" />
           <Field label="Nombre en pantalla" value={t.title ?? ""} onChange={(title) => set({ title })} placeholder="Lucía Marroquín" help="Sale con «Nombre de la toma» cuando está al aire. El estilo se elige en Gráficos." testId="take-title" />
           <Field label="Segunda línea" value={t.subtitle ?? ""} onChange={(subtitle) => set({ subtitle })} placeholder="Conductora" />
+          <GroupField takes={s.takes} value={t.group ?? ""} onChange={(group) => set({ group })} />
           {take.kind === "stream" ? <Field label="Dirección de la señal" value={t.url ?? ""} onChange={(url) => set({ url })} help="Al cambiarla, la toma pasa a la señal nueva, también si está al aire." testId="take-url" /> : null}
           {take.kind === "saver" && t.saver ? <SaverForm v={t.saver} onChange={(saver) => set({ saver })} /> : null}
           {take.kind === "video" ? <Toggle label="Repetir sin parar" help={t.loop ? "Al terminar empieza de nuevo." : "Empieza desde el principio cada vez que pasa al aire, y al terminar se queda en la última imagen."} on={t.loop ?? false} onChange={(loop) => set({ loop })} testId="take-loop" /> : null}
