@@ -3,6 +3,7 @@ import { Button, Label, Slider, ToggleButton, ToggleButtonGroup } from "@heroui/
 import { Cable, FolderOpen, Network as NetworkIcon, Smartphone, Wifi } from "lucide-react";
 import { act, pick, type Output, type State } from "./api";
 import { Code, Field, Toggle } from "./Fields";
+import { NodoPanel } from "./Nodo";
 import { mbit, num, say, wordsFor } from "./words";
 
 const ICONS = { wifi: Wifi, cable: Cable, mobile: Smartphone } as const;
@@ -29,19 +30,22 @@ export function OutputView({ s }: { s: State }) {
     act("output", { output: { ...o, address: address.trim() } }).then(() => setWrong(""), (e) => setWrong(wordsFor(e)));
   };
   const many = address.startsWith("srtla://");
+  const oneOnly = many && Boolean(s.nodo?.known) && !s.nodo?.links && s.networks.filter((n) => n.on).length > 1 && s.networks.filter((n) => n.state === "live").length < 2;
   const size = `${o.height}p${o.fps}`;
   return (
     <main className="min-h-0 flex-1 overflow-y-auto p-5">
       <div className="mx-auto flex max-w-6xl flex-col gap-5">
         <h2 className="text-xl font-semibold">Salida</h2>
         <div className="flex flex-wrap items-start gap-5">
+          <Card title="Nodo"><NodoPanel s={s} /></Card>
           <Card title="Destino">
             <Field label="Nombre del programa" value={name} onChange={setName} onDone={() => { if (name.trim() && name !== s.name) act("over", { name: name.trim() }).catch(say); }} help="También es el nombre de las grabaciones." testId="program-name" />
-            <Field label="Dirección que te da el servidor" value={address} onChange={setAddress} onDone={saveAddress} placeholder="srtla://servidor:5000?…" testId="address" help="Sirve la de Nodo (srtla:// o srt://) y la de cualquier plataforma que reciba RTMP (rtmp://servidor/app/clave)." />
+            <Field label="Dirección que te da el servidor" value={address} onChange={setAddress} onDone={saveAddress} placeholder="srtla://servidor:5000?…" testId="address" help={s.nodo?.takes ? "La puso el servidor. Cámbiala solo si desde aquí se llega por otra." : "Sirve la de Nodo (srtla:// o srt://) y la de cualquier plataforma que reciba RTMP (rtmp://servidor/app/clave)."} />
             {wrong ? <p role="alert" className="text-sm text-[var(--air-text)]">{wrong}</p> : null}
             <Toggle label="Pasar a la espera si una cámara se cae" help="Si la toma al aire se queda sin imagen, sale la pantalla de espera en vez de cortarse." on={o.emergencyCut} onChange={(emergencyCut) => set({ emergencyCut })} />
           </Card>
-          <Card title="Varias conexiones" help={many || !address ? "La señal se reparte entre todas a la vez. Si una se cae, las demás siguen llevándola." : "Esta dirección usa una sola conexión. Para sumar varias, pide al servidor una que empiece con srtla://."}>
+          <Card title="Varias conexiones" help={oneOnly ? undefined : many || !address ? "La señal se reparte entre todas a la vez. Si una se cae, las demás siguen llevándola." : "Esta dirección usa una sola conexión. Para sumar varias, pide al servidor una que empiece con srtla://."}>
+            {oneOnly ? <p role="status" className="rounded-xl bg-[#2a2310] px-4 py-3 text-sm">El servidor recibe esta señal por una sola conexión. Si se cae pasa a otra, con un corte de unos segundos. Para sumar varias a la vez hace falta la licencia, que se pone en el panel.</p> : null}
             {s.networks.length ? (
               <ul className="divide-y divide-[var(--separator)]">
                 {s.networks.map((n) => {

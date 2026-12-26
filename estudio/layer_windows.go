@@ -24,8 +24,10 @@ type layer struct {
 	srv    *http.Server
 	src    motor.Source
 	pages  atomic.Int32
-	seen   time.Time // the last time it was listening
-	drawn  bool      // it is over the picture
+	draws  atomic.Bool // it has painted since it began to listen
+	since  time.Time   // listening since
+	seen   time.Time   // the last time it was listening
+	drawn  bool        // it is over the picture
 	webs   map[string]motor.Source
 	scene  motor.Scene // of the web pages that are on
 	inside string      // what is in that scene
@@ -163,8 +165,15 @@ func (s *Studio) tendGraphics(now time.Time) {
 		return
 	}
 	here := l.pages.Load() > 0
-	if here {
+	if !here {
+		l.since = time.Time{}
+		l.draws.Store(false)
+	} else {
 		l.seen = now
+		if l.since.IsZero() {
+			l.since = now
+		}
+		here = l.draws.Load() || now.Sub(l.since) > 10*time.Second // the word may be lost
 	}
 	if here != l.drawn { // when the page dies, what is left of it is never seen over the picture
 		l.drawn = here
@@ -197,6 +206,9 @@ func (s *Studio) serveLayer(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case path == "events":
 		s.layerEvents(w, r)
+	case path == "painted":
+		s.layer.draws.Store(true)
+		w.WriteHeader(http.StatusNoContent)
 	case strings.HasPrefix(path, "file/"):
 		s.serveGraphicFile(w, r, strings.TrimPrefix(path, "file/"))
 	case path == "capa.html" || strings.HasPrefix(path, "assets/"):

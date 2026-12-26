@@ -86,6 +86,7 @@ type Settings struct {
 	FadeMs   int       `json:"fadeMs"`
 	Graphics []Graphic `json:"graphics"`
 	Output   Output    `json:"output"`
+	Nodo     NodoLink  `json:"nodo"`
 }
 
 var (

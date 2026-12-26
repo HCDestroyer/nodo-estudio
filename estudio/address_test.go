@@ -9,6 +9,7 @@ import (
 
 func TestParseAddress(t *testing.T) {
 	for in, want := range map[string]target{
+		"srt://tv.example:7000?latency=1000000&streamid=sala":                                  {kind: "srt", server: "tv.example:7000", latency: 1000, stream: "sala"},
 		"srtla://tv.example:5000?streamid=sala&passphrase=abcdefghij&latency=3000&pbkeylen=32": {kind: "srtla", server: "tv.example:5000", latency: 3000, stream: "sala", pass: "abcdefghij", keyLen: 32},
 		"srt://10.0.0.1:9000?streamid=%23%21%3A%3Ar%3Dsala":                                    {kind: "srt", server: "10.0.0.1:9000", latency: 500, stream: "#!::r=sala"},
 		" rtmp://tv.example/live/clave ":                                                       {kind: "rtmp", server: "tv.example:1935", url: "rtmp://tv.example/live", key: "clave"},

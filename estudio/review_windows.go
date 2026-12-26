@@ -43,6 +43,9 @@ func (s *Studio) Check() {
 		return
 	}
 	s.review.Checks = []Check{s.checkCameras(), s.checkSound(), {ID: "server", State: CheckBusy}, {ID: "connections", State: CheckBusy}, s.checkCard(), s.checkDisk()}
+	if n := s.nodo.state(); n != nil {
+		s.review.Checks = append(s.review.Checks, n.check())
+	}
 	s.review.At, s.review.Running = time.Now().Unix(), true
 	t, err := parseAddress(s.set.Output.Address)
 	if err != nil {
@@ -75,6 +78,27 @@ func (s *Studio) onNets() int {
 		}
 	}
 	return n
+}
+
+// check says which destinations open with the air.
+func (n *NodoState) check() Check {
+	c := Check{ID: "platforms", State: CheckWarn}
+	for _, t := range n.Targets {
+		if !t.Off {
+			c.Value++
+		}
+	}
+	switch {
+	case n.Trouble != "":
+		c.Why = n.Trouble
+	case n.Alone:
+		c.State, c.Why = CheckOK, "alone"
+	case c.Value == 0:
+		c.Why = "none"
+	default:
+		c.State = CheckOK
+	}
+	return c
 }
 
 // checkRoad sees whether the server answers, and how much the connections give.

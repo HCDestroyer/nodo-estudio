@@ -161,7 +161,11 @@ func (s *Studio) StartAir() error {
 			}
 			to = a.road.s.Addr()
 		}
-		if a.courier, err = newCourier(to, t); err != nil {
+		var ready func() bool
+		if r := a.road; r != nil {
+			ready = func() bool { return r.s.Status().Connected }
+		}
+		if a.courier, err = newCourier(to, t, ready); err != nil {
 			if a.road != nil {
 				go a.road.close()
 			}
@@ -181,6 +185,7 @@ func (s *Studio) StartAir() error {
 	}
 	a.out.SetReconnect(0, 1) // this program tries again by itself, for as long as it takes
 	a.open(a.since)
+	s.nodo.onAir()
 	if s.set.Output.RecordOnAir && s.rec == nil {
 		if err := s.startRecording(); err != nil {
 			s.notice = "recording"
@@ -201,6 +206,12 @@ func (a *air) open(now time.Time) {
 
 // StopAir ends the air and waits until it is out.
 func (s *Studio) StopAir() {
+	s.mu.Lock()
+	on := s.air != nil && s.air.ending.IsZero()
+	s.mu.Unlock()
+	if on {
+		s.nodo.offAir()
+	}
 	s.mu.Lock()
 	if a := s.air; a != nil && a.ending.IsZero() {
 		a.ending = time.Now()

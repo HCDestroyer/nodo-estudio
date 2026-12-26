@@ -62,6 +62,7 @@ type Studio struct {
 	shown    map[string]time.Time // when each graphic was turned on
 	aired    time.Time            // when the take on air got there
 	air      *air
+	nodo     *nodo
 	rec      *recording
 	leaving  sync.WaitGroup // outputs that are being closed
 	encoder  string
@@ -101,6 +102,7 @@ func Open(opt Options) (*Studio, error) {
 		return nil, err
 	}
 	s := &Studio{opt: opt, e: e, video: motor.Video{Width: h * 16 / 9, Height: h, FPS: set.Output.FPS}, set: set, open: map[string]*one{}, mics: map[string]*channel{}, monitors: map[string]*motor.Monitor{}, shown: map[string]time.Time{}, stop: make(chan struct{})}
+	s.nodo = newNodo(set.Nodo, s.nodoTook)
 	s.encoder = pickEncoder(e.Encoders())
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -125,7 +127,8 @@ func Open(opt Options) (*Studio, error) {
 	})
 	s.openLayer()
 	s.useNetworks(networks(set.Output.Off))
-	s.ended.Add(2)
+	s.ended.Add(3)
+	go func() { defer s.ended.Done(); s.nodo.run(s.stop) }()
 	go s.watch()
 	go s.listen()
 	return s, nil

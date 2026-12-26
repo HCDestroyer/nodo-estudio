@@ -14,6 +14,10 @@ function Layer() {
   useEffect(() => {
     const events = new EventSource("events");
     let last = "";
+    // The program puts this page over the picture once it is known to draw: the first time it may take seconds.
+    let frames = 0;
+    const count = () => { if (++frames < 4) requestAnimationFrame(count); else void fetch("painted").catch(() => undefined); };
+    events.onopen = () => { frames = 0; requestAnimationFrame(count); };
     events.onmessage = (e: MessageEvent<string>) => {
       if (e.data === last) return;
       last = e.data;

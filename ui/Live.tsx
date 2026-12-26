@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@heroui/react";
 import { Ellipsis, Plus, Smartphone, VideoOff } from "lucide-react";
 import { act, type State, type Take } from "./api";
+import { NodoLine } from "./Nodo";
 import { Monitors } from "./Monitors";
 import { useCell } from "./sheet";
 import { Sound } from "./Sound";
@@ -64,6 +65,7 @@ export function Live({ s, onView }: { s: State; onView: (v: View) => void }) {
   return (
     <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-5 pt-4">
       <Monitors s={s} />
+      <NodoLine s={s} onOpen={() => onView("output")} />
       <div className="flex flex-wrap items-start gap-5">
         <section aria-labelledby="takes" className="flex min-w-0 flex-[3_1_34rem] flex-col gap-3">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

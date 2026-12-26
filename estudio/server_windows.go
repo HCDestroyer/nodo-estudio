@@ -182,6 +182,9 @@ type deed struct {
 	Graphic  Graphic         `json:"graphic"`
 	FadeMs   *int            `json:"fadeMs"`
 	Name     *string         `json:"name"`
+	Text     string          `json:"text"`
+	More     string          `json:"more"`
+	Key      *string         `json:"key"`
 	Monitors map[string]Spot `json:"monitors"`
 }
 
@@ -237,6 +240,21 @@ func (v *Server) do(d deed) (any, error) {
 		return nil, s.RemoveGraphic(d.ID)
 	case "output":
 		return nil, s.SetOutput(d.Output)
+	case "nodoPair":
+		return nil, s.PairNodo(d.Text)
+	case "nodoDrop":
+		return nil, s.DropNodo()
+	case "nodoAlone":
+		s.NodoAlone(d.On)
+		return nil, nil
+	case "nodoWords":
+		return nil, s.NodoWords(d.Text, d.More)
+	case "nodoTarget":
+		return nil, s.NodoTarget(d.ID, d.On)
+	case "nodoServer":
+		return nil, s.NodoServer(d.ID, d.Text, d.More, d.Key)
+	case "nodoServerOut":
+		return nil, s.NodoServerOut(d.ID)
 	case "check":
 		s.Check()
 		return nil, nil
@@ -326,7 +344,7 @@ func (v *Server) events(w http.ResponseWriter, r *http.Request) {
 // forPhone leaves out what only this computer should know: the address with its keys, files and devices.
 func (s State) forPhone() State {
 	s.Output = Output{Off: []string{}}
-	s.Closing = false
+	s.Closing, s.Nodo = false, nil
 	s.Folder, s.Networks, s.Review = "", []Network{}, Review{}
 	if s.Recording != nil {
 		s.Recording = &RecState{Since: s.Recording.Since}

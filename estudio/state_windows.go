@@ -18,6 +18,7 @@ type State struct {
 	Settings
 	Has       map[string]bool `json:"has"` // which takes have a picture
 	Air       *AirState       `json:"air"`
+	Nodo      *NodoState      `json:"nodo"` // in the place of the settings', that have the key
 	Recording *RecState       `json:"recording"`
 	Networks  []Network       `json:"networks"`
 	Review    Review          `json:"review"`
@@ -31,6 +32,7 @@ type State struct {
 	Restart   bool            `json:"restart"` // another size of picture waits for the next start
 	Closing   bool            `json:"closing"` // someone pressed the X while on air
 	NoWeb     bool            `json:"noWeb"`   // the part that draws web pages and graphics is missing
+	Warming   bool            `json:"warming"` // that part is still starting: no graphics yet
 	Native    bool            `json:"native"`  // the window draws the monitors
 }
 
@@ -74,6 +76,9 @@ func (s *Studio) State() State {
 	defer s.mu.Unlock()
 	st := State{Settings: s.set, Has: map[string]bool{}, Review: s.review, Encoder: "card", Folder: s.folder(), Notice: s.notice, SaveError: s.saveErr != nil, Networks: []Network{}}
 	st.Version, st.Closing, st.NoWeb = s.opt.Version, s.closing, s.noWeb
+	st.Nodo = s.nodo.state()
+	st.Settings.Nodo = NodoLink{}
+	st.Warming = !s.noWeb && !s.layer.drawn
 	st.Graphics = slices.Clone(s.set.Graphics)
 	st.Restart = s.set.Output.Height != s.video.Height || s.set.Output.FPS != s.video.FPS
 	st.Takes, st.Mics = slices.Clone(s.set.Takes), slices.Clone(s.set.Mics)

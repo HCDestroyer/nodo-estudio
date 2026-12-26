@@ -38,7 +38,11 @@ func parseAddress(s string) (target, error) {
 			t.latency = 500
 		}
 		if v := q.Get("latency"); v != "" {
-			if t.latency, err = strconv.Atoi(v); err != nil || t.latency < 20 || t.latency > 30000 {
+			t.latency, err = strconv.Atoi(v)
+			if t.kind == "srt" && t.latency > 30000 { // the programs with FFmpeg inside take microseconds, and so are many given
+				t.latency /= 1000
+			}
+			if err != nil || t.latency < 20 || t.latency > 30000 {
 				return target{}, ErrAddress
 			}
 		}

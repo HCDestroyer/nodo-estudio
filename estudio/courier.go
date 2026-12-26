@@ -17,6 +17,7 @@ type courier struct {
 	in     *net.UDPConn
 	server string
 	cfg    srt.Config
+	ready  func() bool
 	cancel context.CancelFunc
 	done   chan struct{}
 
@@ -29,7 +30,12 @@ type courier struct {
 
 const again = time.Second // between one call and the next
 
-func newCourier(server string, t target) (*courier, error) {
+// patience of each call: the library greets the server once and waits, so a lost greeting costs all of it. The first calls
+// are short, and the next ones leave time for a very slow network.
+var patience = []time.Duration{1200 * time.Millisecond, 2 * time.Second, 4 * time.Second}
+
+// newCourier takes the program to a server. ready, when there is one, says whether the way to it is open: nothing is said before.
+func newCourier(server string, t target, ready func() bool) (*courier, error) {
 	in, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
 		return nil, err
@@ -37,13 +43,12 @@ func newCourier(server string, t target) (*courier, error) {
 	_ = in.SetReadBuffer(8 << 20) // a whole key frame comes at once
 	c := srt.DefaultConfig()
 	c.Latency = time.Duration(t.latency) * time.Millisecond
-	c.ConnectionTimeout = 4 * time.Second
 	c.StreamId, c.Passphrase = t.stream, t.pass
 	if t.keyLen != 0 {
 		c.PBKeylen = t.keyLen
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	k := &courier{in: in, server: server, cfg: c, cancel: cancel, done: make(chan struct{})}
+	k := &courier{in: in, server: server, cfg: c, ready: ready, cancel: cancel, done: make(chan struct{})}
 	k.why.Store("")
 	go k.run(ctx)
 	return k, nil
@@ -59,13 +64,25 @@ func (k *courier) run(ctx context.Context) {
 	defer k.in.Close()
 	packets := make(chan []byte, 4096)
 	go k.read(packets)
+	calls := 0
 	for ctx.Err() == nil {
+		for t := time.Now(); k.ready != nil && !k.ready() && time.Since(t) < 4*time.Second && ctx.Err() == nil; {
+			rest(ctx, packets, 20*time.Millisecond)
+		}
+		k.cfg.ConnectionTimeout = patience[min(calls, len(patience)-1)]
+		calls++
 		conn, err := srt.DialWithContext(ctx, "srt", k.server, k.cfg)
 		if err != nil {
-			k.why.Store(reason(err))
-			rest(ctx, packets, again)
+			why := reason(err)
+			k.why.Store(why)
+			if why == "silent" { // it has waited enough
+				rest(ctx, packets, again/10)
+			} else {
+				rest(ctx, packets, again)
+			}
 			continue
 		}
+		calls = 0
 		drop(packets) // what waited meanwhile is old
 		k.up.Store(true)
 		k.why.Store("")

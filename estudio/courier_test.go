@@ -61,7 +61,7 @@ func TestCourierLosesNothing(t *testing.T) {
 	server := free.LocalAddr().String()
 	free.Close()
 	tg := target{kind: "srt", latency: 800, stream: "sala", pass: "una clave larga"}
-	k, err := newCourier(lossy(t, server, 5), tg)
+	k, err := newCourier(lossy(t, server, 5), tg, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestCourierSaysWhy(t *testing.T) {
 		}
 		return srt.PUBLISH
 	})
-	k, _ := newCourier(ln.Addr().String(), target{latency: 200, pass: "la clave mala"})
+	k, _ := newCourier(ln.Addr().String(), target{latency: 200, pass: "la clave mala"}, nil)
 	defer k.close()
 	for range 40 {
 		if time.Sleep(50 * time.Millisecond); k.why.Load() != "" {

@@ -14,11 +14,17 @@ export interface Output {
 export interface Network { id: string; name: string; kind: string; on: boolean; state: string; mbps: number; gives: number; rttMs: number; loss: number }
 export interface Check { id: string; state: "busy" | "ok" | "warn" | "bad"; why?: string; about?: string[]; value?: number }
 export interface Air { since: number; mbps: number; kbps: number; broken: number; why: string; ending: boolean; dropped: number; many: boolean; behindSec: number }
+export interface NodoTarget { id: string; name: string; platform: string; off: boolean; words: boolean; title: string; state: string; error: string; viewers: number; counted: boolean; watch: string; own: boolean; url: string; hasKey: boolean }
+/** The broadcast of the server this studio is connected to. */
+export interface NodoState {
+  server: string; alone: boolean; trouble: "" | "gone" | "silent"; known: boolean; name: string; title: string; description: string; state: string; error: string;
+  targets: NodoTarget[]; links: boolean; takes: boolean; opening: boolean; closing: boolean;
+}
 export interface State {
   name: string; takes: Take[]; mics: Mic[]; preview: string; program: string; fadeMs: number; graphics: Graphic[]; output: Output;
-  has: Record<string, boolean>; air: Air | null; recording: { since: number; file: string; ending: boolean } | null; networks: Network[];
+  has: Record<string, boolean>; air: Air | null; nodo: NodoState | null; recording: { since: number; file: string; ending: boolean } | null; networks: Network[];
   review: { checks: Check[] | null; at: number; running: boolean };
-  encoder: "card" | "processor"; folder: string; freeGB: number; late: number; notice: string; saveError: boolean; version: string; restart: boolean; native: boolean; closing: boolean; noWeb: boolean;
+  encoder: "card" | "processor"; folder: string; freeGB: number; late: number; notice: string; saveError: boolean; version: string; restart: boolean; native: boolean; closing: boolean; noWeb: boolean; warming: boolean;
 }
 export interface Device { id: string; name: string }
 export interface Devices { cameras: Device[]; screens: Device[]; windows: Device[]; mics: Device[]; speakers: Device[] }

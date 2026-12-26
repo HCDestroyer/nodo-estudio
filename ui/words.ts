@@ -1,5 +1,5 @@
 import { toast } from "@heroui/react";
-import type { Check, State } from "./api";
+import type { Check, NodoTarget, State } from "./api";
 
 export const num = (v: number, digits = 1) => v.toLocaleString("es", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 export const mbit = (v: number) => `${num(v)} Mbit/s`;
@@ -21,6 +21,11 @@ const ERRORS: Record<string, string> = {
   address: "Esa dirección no es válida. Cópiala completa del servidor: empieza con srtla://, srt:// o rtmp://.",
   busy: "Ya está en uso.",
   "no connection": "Esta computadora no está en ninguna red.",
+  "nodo gone": "El panel quitó este estudio. Pide otro enlace.",
+  "nodo code": "El enlace venció o ya se usó. Pide otro en el panel.",
+  "nodo silent": "El servidor no contesta. Revisa el enlace y el internet.",
+  "nodo wait": "Demasiados intentos. Espera un minuto.",
+  "nodo on": "Está en vivo: apágalo antes de quitarlo.",
   lost: "Nodo Estudio no responde.",
 };
 export const wordsFor = (e: unknown) => ERRORS[e instanceof Error ? e.message : String(e)] ?? "No se pudo hacer. Inténtalo otra vez.";
@@ -34,6 +39,19 @@ const WHY: Record<string, string> = {
   cut: "Se cortó la conexión con el servidor.",
 };
 
+const TARGET: Record<string, string> = { busy: "En uso por otra transmisión", waiting: "Esperando la señal", connecting: "Conectando", live: "En vivo", retrying: "Reintentando" };
+const TARGET_WHY: Record<string, string> = {
+  rejected: "La plataforma no aceptó el envío: revisa su clave en el panel.", unreachable: "La plataforma no responde.", dns: "No se encuentra ese servidor.", dropped: "La plataforma cortó la conexión.",
+};
+
+/** How a destination is, in a line and in a word. */
+export function targetWords(t: NodoTarget): { text: string; short: string; bad: boolean } {
+  if (t.off) return { text: "Apagado", short: "Apagado", bad: false };
+  const short = TARGET[t.state] ?? "Listo";
+  const bad = t.state === "retrying" || t.state === "busy";
+  return { text: t.error && t.state !== "live" ? `${short}. ${TARGET_WHY[t.error] ?? ""}`.trim() : short, short, bad };
+}
+
 export interface Health { tone: "good" | "warn" | "bad"; text: string }
 
 /** One line that says whether something needs care, and what. */
@@ -46,15 +64,21 @@ export function health(s: State): Health {
     const live = s.networks.filter((n) => n.on && n.state === "live").length;
     if (!a.mbps) return { tone: "warn", text: "Conectando con el servidor" };
     if (a.kbps < s.output.kbps * 0.7) return { tone: "warn", text: `Internet justo: la calidad bajó a ${mbit(a.kbps / 1000)}` };
+    const n = s.nodo;
+    if (n?.trouble && n.opening) return { tone: "warn", text: "El servidor no contesta: los destinos siguen cerrados" };
+    if (n && !n.alone && n.targets.length && n.targets.every((t) => t.off)) return { tone: "warn", text: "No hay ningún destino encendido" };
+    const down = n?.targets.find((t) => targetWords(t).bad);
+    if (down) return { tone: "warn", text: `${down.name}: ${targetWords(down).short.toLowerCase()}` };
     return { tone: "good", text: `Todo bien: ${mbit(a.mbps)}${a.many ? ` por ${live === 1 ? "1 conexión" : `${live} conexiones`}` : ""}` };
   }
+  if (s.nodo?.closing) return { tone: "warn", text: "Los destinos siguen abiertos: el servidor no contesta" };
   if (s.saveError) return { tone: "warn", text: "No se pueden guardar los cambios en este disco" };
   if (!s.output.address) return { tone: "warn", text: "Falta decir a dónde sale" };
   return { tone: "good", text: "Listo para salir" };
 }
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${num(n, 0)} ${many}`);
-const list = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`);
+export const list = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`);
 
 /** What each check found, in words, and what to do about it. */
 export function checkWords(c: Check, s: State): { title: string; text: string; fix?: "live" | "output" | "sound" | "add" } {
@@ -83,6 +107,12 @@ export function checkWords(c: Check, s: State): { title: string; text: string; f
       if (c.why === "tight") return { title: "Conexiones", text: `Dan ${mbit(v)}, justo para la calidad elegida. Agrega otra o baja la calidad.`, fix: "output" };
       if (c.why === "unknown") return { title: "Conexiones", text: `${plural(v, "conexión lista", "conexiones listas")}.` };
       return { title: "Conexiones", text: `Dan ${mbit(v)} entre todas: hay de sobra.` };
+    case "platforms":
+      if (c.why === "gone") return { title: "Plataformas", text: "El panel quitó este estudio: los destinos no se abrirán.", fix: "output" };
+      if (c.why === "silent") return { title: "Plataformas", text: "El servidor no contesta: los destinos se abrirán cuando vuelva.", fix: "output" };
+      if (c.why === "none") return { title: "Plataformas", text: "No hay ningún destino encendido.", fix: "output" };
+      if (c.why === "alone") return { title: "Plataformas", text: "Los destinos se encienden desde el panel." };
+      return { title: "Plataformas", text: `Se abre${v === 1 ? "" : "n"} ${plural(v, "destino", "destinos")}: «${s.nodo?.title || s.nodo?.name || ""}».` };
     case "card":
       if (c.why === "processor") return { title: "Tarjeta de video", text: "No hay una que comprima video: lo hará el procesador." };
       if (c.why === "busy") return { title: "Tarjeta de video", text: "Está muy ocupada. Cierra otros programas o usa 720p." };
