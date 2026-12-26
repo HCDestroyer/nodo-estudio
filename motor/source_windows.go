@@ -1,0 +1,160 @@
+package motor
+
+import (
+	"encoding/json"
+	"unsafe"
+)
+
+// Source is something that gives picture or sound: a camera, a file, a microphone, a whole scene.
+type Source uintptr
+
+// Settings of a source, output or encoder, as the library names them.
+type Settings map[string]any
+
+func (s Settings) data() uintptr {
+	b, err := json.Marshal(s)
+	if s == nil || err != nil {
+		b = []byte("{}")
+	}
+	return data(string(b))
+}
+
+// NewSource makes a source of the given kind; 0 when the library does not know it.
+func NewSource(kind, name string, set Settings) Source {
+	d := set.data()
+	defer release(d)
+	return Source(call("obs_source_create_private", uintptr(unsafe.Pointer(str(kind))), uintptr(unsafe.Pointer(str(name))), d))
+}
+
+func (s Source) Update(set Settings) {
+	d := set.data()
+	defer release(d)
+	call("obs_source_update", uintptr(s), d)
+}
+
+func (s Source) Release() {
+	if s != 0 {
+		call("obs_source_release", uintptr(s))
+	}
+}
+
+// Size of the picture; zero while there is none.
+func (s Source) Size() (int, int) {
+	return int(uint32(call("obs_source_get_width", uintptr(s)))), int(uint32(call("obs_source_get_height", uintptr(s))))
+}
+
+// Keep holds the source running while nobody looks at it, so a camera is ready when it is needed.
+func (s Source) Keep(on bool) {
+	if on {
+		call("obs_source_inc_showing", uintptr(s))
+	} else {
+		call("obs_source_dec_showing", uintptr(s))
+	}
+}
+
+func (s Source) SetVolume(v float32) { call("obs_source_set_volume", uintptr(s), f32(v)) }
+func (s Source) SetMuted(m bool)     { call("obs_source_set_muted", uintptr(s), flag(m)) }
+
+// SetDelay moves the sound of the source later (or earlier) than its picture.
+func (s Source) SetDelay(ms int) {
+	call("obs_source_set_sync_offset", uintptr(s), uintptr(int64(ms)*1_000_000))
+}
+
+// SetChannel puts a source on one of the program's channels; 0 takes it out.
+func SetChannel(ch int, s Source) { call("obs_set_output_source", uintptr(ch), uintptr(s)) }
+
+// Device is what a source can open.
+type Device struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// Devices lists the choices of a setting of a kind of source: the cameras, the microphones, the windows.
+func Devices(kind, setting string) []Device {
+	props := call("obs_get_source_properties", uintptr(unsafe.Pointer(str(kind))))
+	if props == 0 {
+		return nil
+	}
+	defer call("obs_properties_destroy", props)
+	p := call("obs_properties_get", props, uintptr(unsafe.Pointer(str(setting))))
+	if p == 0 {
+		return nil
+	}
+	n := call("obs_property_list_item_count", p)
+	out := make([]Device, 0, n)
+	for i := uintptr(0); i < n; i++ {
+		d := Device{ID: text(call("obs_property_list_item_string", p, i)), Name: text(call("obs_property_list_item_name", p, i))}
+		if d.ID != "" {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// Scene puts sources together in one picture.
+type Scene uintptr
+
+func NewScene(name string) Scene {
+	return Scene(call("obs_scene_create_private", uintptr(unsafe.Pointer(str(name)))))
+}
+
+func (s Scene) Release() {
+	if s != 0 {
+		call("obs_scene_release", uintptr(s))
+	}
+}
+
+// Source of the scene. It belongs to the scene: it is not released on its own.
+func (s Scene) Source() Source { return Source(call("obs_scene_get_source", uintptr(s))) }
+
+// Rect is a place in the picture, in pixels.
+type Rect struct{ X, Y, W, H float32 }
+
+const (
+	topLeft    = 5
+	fitInside  = 2
+	fitOutside = 3
+)
+
+// Item is a source in a scene.
+type Item uintptr
+
+// Add puts a source in the scene, above what is there, inside r: whole (with bars) or, with fill, covering it.
+func (s Scene) Add(src Source, r Rect, fill bool) Item {
+	it := call("obs_scene_add", uintptr(s), uintptr(src))
+	if it == 0 {
+		return 0
+	}
+	pos, size, how := vec2{r.X, r.Y}, vec2{r.W, r.H}, uintptr(fitInside)
+	if fill {
+		how = fitOutside
+	}
+	call("obs_sceneitem_set_alignment", it, topLeft)
+	call("obs_sceneitem_set_pos", it, uintptr(unsafe.Pointer(&pos)))
+	call("obs_sceneitem_set_bounds_type", it, how)
+	call("obs_sceneitem_set_bounds_alignment", it, 0)
+	call("obs_sceneitem_set_bounds", it, uintptr(unsafe.Pointer(&size)))
+	call("obs_sceneitem_set_bounds_crop", it, flag(fill))
+	return Item(it)
+}
+
+func (i Item) SetVisible(v bool) { call("obs_sceneitem_set_visible", uintptr(i), flag(v)) }
+func (i Item) Remove()           { call("obs_sceneitem_remove", uintptr(i)) }
+
+// Transition goes from one source to the next.
+type Transition struct{ Source }
+
+// NewFade makes the crossfade of the program.
+func NewFade(v Video) Transition {
+	t := Transition{NewSource("fade_transition", "fade", nil)}
+	call("obs_transition_set_size", uintptr(t.Source), uintptr(v.Width), uintptr(v.Height))
+	return t
+}
+
+// Cut shows s at once.
+func (t Transition) Cut(s Source) { call("obs_transition_set", uintptr(t.Source), uintptr(s)) }
+
+// Fade goes to s in ms milliseconds.
+func (t Transition) Fade(s Source, ms int) bool {
+	return yes("obs_transition_start", uintptr(t.Source), 0, uintptr(ms), uintptr(s))
+}
