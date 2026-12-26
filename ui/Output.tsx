@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Button, Label, Slider, ToggleButton, ToggleButtonGroup } from "@heroui/react";
 import { Cable, FolderOpen, Network as NetworkIcon, Smartphone, Wifi } from "lucide-react";
+import { About } from "./About";
 import { act, pick, type Output, type State } from "./api";
 import { Code, Field, Toggle } from "./Fields";
 import { NodoPanel } from "./Nodo";
@@ -23,6 +24,7 @@ export function OutputView({ s }: { s: State }) {
   const [address, setAddress] = useState(o.address);
   const [name, setName] = useState(s.name);
   const [wrong, setWrong] = useState("");
+  const [about, setAbout] = useState(false);
   useEffect(() => setAddress(o.address), [o.address]);
   const set = (c: Partial<Output>) => act("output", { output: { ...o, ...c } }).catch(say);
   const saveAddress = () => {
@@ -94,9 +96,11 @@ export function OutputView({ s }: { s: State }) {
           </Card>
           <RemoteCard />
         </div>
-        <p className="text-[13px] leading-relaxed text-[var(--muted)]">
-          Nodo Estudio {s.version}. Programa libre con licencia GPL‑3.0, sin garantía. Usa el motor de OBS Studio; los créditos y las licencias están en su carpeta.
-        </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-[var(--muted)]">
+          <p>Nodo Estudio {s.version} © 2026 HC Destroyer. Programa libre, sin garantía.</p>
+          <Button size="sm" variant="secondary" onPress={() => setAbout(true)}>Acerca de</Button>
+        </div>
+        <About version={s.version} open={about} onClose={() => setAbout(false)} />
       </div>
     </main>
   );

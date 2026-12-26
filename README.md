@@ -84,4 +84,4 @@ de ATEM para probar el control sin uno.
 
 ## Licencia
 
-[GPL‑3.0 o posterior](LICENSE). Puedes usarlo, estudiarlo, cambiarlo y repartirlo con la misma licencia.
+© 2026 HC Destroyer. [GPL‑3.0 o posterior](LICENSE). Puedes usarlo, estudiarlo, cambiarlo y repartirlo con la misma licencia.

@@ -17,8 +17,8 @@ VIAddVersionKey "ProductName" "Nodo Estudio"
 VIAddVersionKey "FileDescription" "Instalador de Nodo Estudio"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
-VIAddVersionKey "CompanyName" "Nodo"
-VIAddVersionKey "LegalCopyright" "GPL-3.0"
+VIAddVersionKey "CompanyName" "HC Destroyer"
+VIAddVersionKey "LegalCopyright" "© 2026 HC Destroyer. GPL-3.0"
 
 ; The colours of the program (ui/ui.css): a dark room.
 !define BACK "0B0C0F"
@@ -141,6 +141,7 @@ FunctionEnd
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\NOTICE.md"
   Delete "$INSTDIR\LICENCIAS.txt"
+  Delete "$INSTDIR\AUTORES-OBS.txt"
 !macroend
 
 Section "Nodo Estudio"
@@ -154,7 +155,7 @@ Section "Nodo Estudio"
   CreateShortcut "$DESKTOP\Nodo Estudio.lnk" "$INSTDIR\bin\64bit\nodo-estudio.exe"
   WriteRegStr HKCU "${UNINST}" "DisplayName" "Nodo Estudio"
   WriteRegStr HKCU "${UNINST}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "${UNINST}" "Publisher" "Nodo"
+  WriteRegStr HKCU "${UNINST}" "Publisher" "HC Destroyer"
   WriteRegStr HKCU "${UNINST}" "DisplayIcon" "$INSTDIR\bin\64bit\nodo-estudio.exe"
   WriteRegStr HKCU "${UNINST}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINST}" "UninstallString" '"$INSTDIR\desinstalar.exe"'

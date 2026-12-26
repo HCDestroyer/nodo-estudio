@@ -12,6 +12,8 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -377,6 +379,15 @@ func (v *Server) do(d deed) (any, error) {
 	case "openFolder":
 		if w := v.window(); w != nil {
 			w.Open(s.State().Folder)
+		}
+		return nil, nil
+	case "openLicences":
+		f := filepath.Join(v.s.opt.Root, "LICENCIAS.txt")
+		if _, err := os.Stat(f); err != nil { // a program built by hand
+			return nil, errUnknown
+		}
+		if w := v.window(); w != nil {
+			w.Open(f)
 		}
 		return nil, nil
 	case "monitors":

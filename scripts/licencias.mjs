@@ -1,7 +1,7 @@
 // Writes the licences of the libraries inside the program: node scripts/licencias.mjs <file>
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 const out = [];
 const add = (name, dir) => {
@@ -17,7 +17,11 @@ const goroot = execFileSync("go", ["env", "GOROOT"], { encoding: "utf8" }).trim(
 add("Go", goroot);
 const missing = [...mods].filter(([n, d]) => !add(n, d)).map(([n]) => n);
 
-// What comes with the engine and has its own words. Chromium's own parts are listed in chrome://credits.
+// What comes with the engine, with the words of obs-deps 2026-07-15 (the libraries of OBS Studio 32.2.2); several are inside
+// others, such as those of FFmpeg. Chromium's own parts are listed in chrome://credits.
+for (const f of readdirSync("licencias/motor").sort((a, b) => a.localeCompare(b))) {
+  out.push(`${"=".repeat(80)}\n${basename(f, ".txt")}\n${"=".repeat(80)}\n\n${readFileSync(join("licencias/motor", f), "utf8").trimEnd()}\n`);
+}
 out.push(`${"=".repeat(80)}\nChromium Embedded Framework\n${"=".repeat(80)}\n\n${readFileSync("licencias/cef.txt", "utf8").trim()}\n`);
 
 // The page: everything npm installs for it, not for building it.

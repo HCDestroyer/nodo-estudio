@@ -29,6 +29,7 @@ rm winres/winres.gen.json
 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w -X main.version=$VERSION" -o "$OUT/bin/64bit/nodo-estudio.exe" .
 rm -f rsrc_windows_amd64.syso
 cp LICENSE NOTICE.md "$OUT/"
+cp "$OBS/data/obs-studio/authors/AUTHORS" "$OUT/AUTORES-OBS.txt"
 node scripts/licencias.mjs "$OUT/LICENCIAS.txt"
 
 dock run --rm -v "$HERE:/w" -w /w debian:bookworm bash -euo pipefail -c "
