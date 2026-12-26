@@ -324,6 +324,7 @@ func (s *Studio) fly() {
 		case now := <-t.C:
 			s.mu.Lock()
 			s.steer(now)
+			s.followReplay(now)
 			s.mu.Unlock()
 		}
 	}
@@ -337,7 +338,7 @@ func (s *Studio) steer(now time.Time) {
 			s.e.Do(func() { s.closeTake(id) })
 		}
 	}
-	if p.held || p.mode == "" && p.now == nil && p.ads == 0 {
+	if p.held || p.mode == "" && p.now == nil && p.ads == 0 || s.waitsReplay(now) {
 		return
 	}
 	if p.mode == PilotChannel {

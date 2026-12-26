@@ -22,6 +22,7 @@ type Panel struct {
 	FadeMs   int       `json:"fadeMs"`
 	Graphics []Graphic `json:"graphics"`
 	Auto     Auto      `json:"auto"`
+	Replay   Replay    `json:"replay"`
 	Used     time.Time `json:"used"`
 }
 
@@ -87,7 +88,7 @@ func (s *Studio) inUse(file string) bool {
 }
 
 func (s *Settings) panel() Panel {
-	return Panel{ID: s.Panel, Name: s.Name, Takes: slices.Clone(s.Takes), Mics: slices.Clone(s.Mics), Preview: s.Preview, FadeMs: s.FadeMs, Graphics: slices.Clone(s.Graphics), Auto: s.Auto, Used: time.Now()}
+	return Panel{ID: s.Panel, Name: s.Name, Takes: slices.Clone(s.Takes), Mics: slices.Clone(s.Mics), Preview: s.Preview, FadeMs: s.FadeMs, Graphics: slices.Clone(s.Graphics), Auto: s.Auto, Replay: s.Replay, Used: time.Now()}
 }
 
 func (s *Studio) writePanel(p Panel) error {
@@ -170,6 +171,7 @@ func (s *Studio) RemovePanel(id string) error {
 // usePanel closes all that is open and opens what the panel has. s.mu is held, and nothing is on air.
 func (s *Studio) usePanel(p Panel) {
 	s.stopPilot()
+	s.forgetReplays()
 	_ = s.goTo("wait", true)
 	s.set.Preview = "wait"
 	s.show()
@@ -188,7 +190,7 @@ func (s *Studio) usePanel(p Panel) {
 	})
 	clear(s.pilot.closing)
 	next := s.set
-	next.Panel, next.Name, next.Takes, next.Mics, next.Preview, next.Program, next.FadeMs, next.Graphics, next.Auto = p.ID, p.Name, slices.Clone(p.Takes), slices.Clone(p.Mics), p.Preview, "wait", p.FadeMs, slices.Clone(p.Graphics), p.Auto
+	next.Panel, next.Name, next.Takes, next.Mics, next.Preview, next.Program, next.FadeMs, next.Graphics, next.Auto, next.Replay = p.ID, p.Name, slices.Clone(p.Takes), slices.Clone(p.Mics), p.Preview, "wait", p.FadeMs, slices.Clone(p.Graphics), p.Auto, p.Replay
 	next.repair()
 	next.Auto.On = false // a channel does not begin just because its panel is opened
 	s.set = next

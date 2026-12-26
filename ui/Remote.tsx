@@ -4,6 +4,7 @@ import { HealthLine, Since } from "./Header";
 import { GraphicSwitches } from "./graphics/Switches";
 import { MixerPanel } from "./Mixer";
 import { AutoBar } from "./auto/AutoBar";
+import { ReplayBar } from "./Replay";
 import { useCell } from "./sheet";
 import { say } from "./words";
 
@@ -36,6 +37,7 @@ export function Remote({ s }: { s: State }) {
         {s.air ? <HealthLine s={{ ...s, output: { ...s.output, kbps: s.air.kbps } }} /> : null}
         <AutoBar s={s} />
         <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3">{s.takes.map((t, i) => <Tile key={t.id} s={s} t={t} i={i} />)}</div>
+        <ReplayBar s={s} phone />
         <MixerPanel s={s} />
         <GraphicSwitches s={s} />
       </main>

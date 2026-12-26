@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"time"
 
 	"nodo/estudio/motor"
 )
@@ -69,7 +70,11 @@ func (s *Studio) input(t Take) (string, motor.Settings) {
 		in := fmt.Sprintf("srt://%s?mode=listener&passphrase=%s&latency=%d", net.JoinHostPort(host, strconv.Itoa(t.Port)), t.Key, phoneLatency*1000)
 		return "ffmpeg_source", motor.Settings{"is_local_file": false, "input": in, "input_format": "mpegts", "hw_decode": true, "reconnect_delay_sec": 1, "restart_on_activate": false, "clear_on_media_end": true, "buffering_mb": 1}
 	}
-	return "ffmpeg_source", motor.Settings{"is_local_file": true, "local_file": filepath.ToSlash(t.File), "looping": t.Loop, "hw_decode": true, "restart_on_activate": !t.Loop, "clear_on_media_end": false}
+	speed := 100
+	if t.slow > 0 {
+		speed = t.slow
+	}
+	return "ffmpeg_source", motor.Settings{"is_local_file": true, "local_file": filepath.ToSlash(t.File), "looping": t.Loop, "hw_decode": true, "restart_on_activate": !t.Loop, "clear_on_media_end": false, "speed_percent": speed}
 }
 
 // webPage opens a page of the size of the picture. Its sound goes to the program, as that of any other take.
@@ -310,6 +315,8 @@ func (s *Studio) RemoveTake(id string) error {
 		s.set.Preview = "wait"
 	}
 	_ = s.set.Auto.check(func(id string) bool { return s.set.take(id) != nil })
+	s.set.Replay.check(s.set.moves)
+	s.tendRings(time.Now())
 	if p := &s.pilot; p.next != nil && p.next.Take == id {
 		p.next = nil
 	}

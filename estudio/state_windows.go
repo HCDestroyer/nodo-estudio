@@ -8,6 +8,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"time"
 
 	"golang.org/x/sys/windows"
 
@@ -34,6 +35,7 @@ type State struct {
 	FreeGB    float64         `json:"freeGB"`
 	Late      float64         `json:"late"` // % of pictures this computer could not draw in time
 	Notice    string          `json:"notice"`
+	Again     ReplayState     `json:"again"`
 	SaveError bool            `json:"saveError"`
 	Version   string          `json:"version"`
 	Restart   bool            `json:"restart"` // another size of picture waits for the next start
@@ -91,6 +93,7 @@ func (s *Studio) State() State {
 	st.Cut, st.LostNets = s.cut.any() && s.air == nil && s.rec == nil, s.lostNets
 	st.Pilot = s.pilot.state(&s.set.Auto.Channel)
 	st.Warming = !s.noWeb && !s.layer.drawn
+	st.Again, st.Replay.Sources = s.replayState(time.Now()), slices.Clone(s.set.Replay.Sources)
 	st.Graphics = slices.Clone(s.set.Graphics)
 	st.Designs = append([]Graphic{}, s.set.Designs...)
 	st.Restart = s.set.Output.Height != s.video.Height || s.set.Output.FPS != s.video.FPS

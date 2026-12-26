@@ -194,6 +194,9 @@ type deed struct {
 	IDs      []string        `json:"ids"`
 	Files    []string        `json:"files"`
 	Take     Take            `json:"take"`
+	Replay   Replay          `json:"replay"`
+	Last     int             `json:"last"`
+	Speed    int             `json:"speed"`
 	Mic      Mic             `json:"mic"`
 	Output   Output          `json:"output"`
 	Auto     Auto            `json:"auto"`
@@ -235,6 +238,13 @@ func (v *Server) do(d deed) (any, error) {
 		return nil, nil
 	case "playAds":
 		return nil, s.PlayAds(d.On)
+	case "again":
+		return nil, s.Again(d.ID, d.Last, d.Speed)
+	case "playClip":
+		return nil, s.PlayClip(d.ID, d.Last, d.Speed)
+	case "stopReplay":
+		s.StopReplay()
+		return nil, nil
 	case "mix":
 		return nil, s.Mix(d.Text, d.Input)
 	}
@@ -264,6 +274,11 @@ func (v *Server) do(d deed) (any, error) {
 		return nil, s.ChangeMic(d.Mic)
 	case "removeMic":
 		return nil, s.RemoveMic(d.ID)
+	case "setReplay":
+		return nil, s.SetReplay(d.Replay)
+	case "keepClip":
+		file, err := s.KeepClip(d.ID)
+		return map[string]string{"file": file}, err
 	case "touchPage":
 		return nil, s.TouchPage(d.ID, d.Touches)
 	case "media":

@@ -26,9 +26,15 @@ export interface NodoState {
   server: string; alone: boolean; trouble: "" | "gone" | "silent"; known: boolean; name: string; title: string; description: string; state: string; error: string;
   targets: NodoTarget[]; links: boolean; takes: boolean; opening: boolean; closing: boolean;
 }
+/** What is kept in memory to be seen again. */
+export interface ReplaySettings { on: boolean; seconds: number; sources: string[]; last: number; speed: number; tag: boolean }
+export interface Again {
+  held: Record<string, number>; failed: string[]; busy: string; playing: { clip: string; name: string; speed: number; ends: number } | null;
+  clips: { id: string; source: string; name: string; at: number; kept: boolean }[]; memory: number; most: number;
+}
 export interface Panel { id: string; name: string; takes: number; used: number; open: boolean }
 export interface State {
-  cut: boolean; lostNets: string[] | null;
+  replay: ReplaySettings; again: Again; cut: boolean; lostNets: string[] | null;
   panel: string; panels: Panel[]; auto: Auto; pilot: Pilot | null;
   name: string; takes: Take[]; mics: Mic[]; preview: string; program: string; fadeMs: number; graphics: Graphic[]; designs: Graphic[]; output: Output;
   has: Record<string, boolean>; air: Air | null; nodo: NodoState | null; mixer: MixerState | null; recording: { since: number; file: string; ending: boolean } | null; networks: Network[];

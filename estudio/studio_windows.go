@@ -76,6 +76,7 @@ type Studio struct {
 	cut       Doing    // what the last run left without ending
 	beats     atomic.Uint64
 	pilot     pilot
+	replays   replays
 	panels    map[string]*Panel // those that are not open
 	lostPanel bool              // one could not be read
 	closing   bool
@@ -143,6 +144,7 @@ func Open(opt Options) (*Studio, error) {
 		s.cells()
 		e.Sheet(6, func(m *image.RGBA) { s.sheet.Store(m) })
 	})
+	s.tidyReplays()
 	s.openLayer()
 	ways, lost := networks(set.Output)
 	s.lostNets = lost
@@ -201,6 +203,7 @@ func (s *Studio) Close() {
 		s.warm.close()
 		s.warm = nil
 	}
+	s.forgetReplays()
 	s.e.Do(func() {
 		for k, m := range s.monitors {
 			m.Close()
@@ -430,6 +433,9 @@ func (s *Studio) watch() {
 			s.useNetworks(nets)
 		}
 		s.follow(now)
+		if i%4 == 0 {
+			s.tendRings(now)
+		}
 		s.mu.Unlock()
 		s.beats.Add(1)
 	}

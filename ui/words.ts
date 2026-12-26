@@ -22,6 +22,7 @@ const ERRORS: Record<string, string> = {
   "srtla in": "Las señales por varias conexiones (srtla) las recibe un servidor Nodo. Pon aquí la dirección SRT o HLS con que él entrega esa señal.",
   empty: "Todavía no hay nada que pasar. Agrégalo en Automático.",
   busy: "Ya está en uso.",
+  memory: "No hay memoria libre para tanto. Elige menos cámaras o menos segundos.",
   "no connection": "Esta computadora no está en ninguna red.",
   "no mixer": "El ATEM no está conectado.",
   "nodo gone": "El panel quitó este estudio. Pide otro enlace.",

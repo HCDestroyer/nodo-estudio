@@ -136,6 +136,7 @@ func (s *Studio) drawing(now time.Time, under bool) Drawing {
 		}
 		d.Graphics = append(d.Graphics, x)
 	}
+	d.Graphics = append(d.Graphics, s.replayTag()...)
 	if f.in {
 		d.Frame = &[4]float32{f.at.X, f.at.Y, f.at.W, f.at.H}
 	}

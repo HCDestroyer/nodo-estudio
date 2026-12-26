@@ -5,6 +5,7 @@ import { act, type State, type Take } from "./api";
 import { NodoLine } from "./Nodo";
 import { MixerPanel, useTwice } from "./Mixer";
 import { Monitors } from "./Monitors";
+import { mainReplay, ReplayBar } from "./Replay";
 import { useCell } from "./sheet";
 import { Sound } from "./Sound";
 import { TakeEditor } from "./TakeEditor";
@@ -50,6 +51,8 @@ export function Live({ s, onView }: { s: State; onView: (v: View) => void }) {
   const seen = s.takes.filter((t) => (!chosen || t.group === chosen) && (!words.trim() || plain(`${t.name} ${t.group ?? ""}`).includes(plain(words.trim()))));
   const takes = useRef(seen); // the numbers are of those that are seen
   takes.current = seen;
+  const now = useRef(s);
+  now.current = s;
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const on = e.target as HTMLElement;
@@ -58,6 +61,11 @@ export function Live({ s, onView }: { s: State; onView: (v: View) => void }) {
       if (e.key >= "1" && e.key <= "9" && t) act("prepare", { id: t.id }).catch(say);
       else if (e.key.toLowerCase() === "f") act("go", {}).catch(say);
       else if (e.key.toLowerCase() === "c") act("go", { cut: true }).catch(say);
+      else if (e.key.toLowerCase() === "r" && now.current.replay.on) {
+        const id = mainReplay(now.current), { last, speed } = now.current.replay;
+        if (now.current.again.playing) act("stopReplay").catch(say);
+        else if (id) act("again", { id, last, speed }).catch(say);
+      }
     };
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
@@ -89,6 +97,7 @@ export function Live({ s, onView }: { s: State; onView: (v: View) => void }) {
           <div className="grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-3">
             {seen.map((t, n) => <Tile key={t.id} s={s} t={t} n={n} i={s.takes.indexOf(t)} onEdit={() => setEditing(t.id)} />)}
           </div>
+          <ReplayBar s={s} />
           <MixerPanel s={s} />
         </section>
         <Sound s={s} onGraphics={() => onView("graphics")} />

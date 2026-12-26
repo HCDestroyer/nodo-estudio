@@ -57,6 +57,7 @@ type Take struct {
 	// Mixer is the ATEM that sends this camera, to control it.
 	Mixer *Mixer `json:"mixer,omitempty"`
 	Saver *Saver `json:"saver,omitempty"`
+	slow  int    // a file seen at another speed: percent
 }
 
 // Mic is a sound device that is always open.
@@ -99,6 +100,7 @@ type Settings struct {
 	Output   Output    `json:"output"`
 	Nodo     NodoLink  `json:"nodo"`
 	Auto     Auto      `json:"auto"`
+	Replay   Replay    `json:"replay"`
 	Doing    Doing     `json:"doing"`
 }
 
@@ -120,6 +122,7 @@ func defaults() Settings {
 	s := Settings{Name: "Mi programa", FadeMs: 500, Preview: "wait", Program: "wait", Graphics: firstGraphics(),
 		Takes:  []Take{{ID: "wait", Name: "Espera", Kind: KindWait, Title: "", Volume: 100}},
 		Output: Output{Kbps: 6000, Height: 1080, FPS: 30, RecordOnAir: true, AutoQuality: true, EmergencyCut: true}}
+	s.Replay = firstReplay()
 	s.Auto.Channel.Exact, s.Auto.Ads.Count = true, 1
 	_ = s.Auto.check(nil)
 	return s
@@ -177,6 +180,10 @@ func (s *Settings) repair() {
 			s.Graphics[i].Items = []Item{}
 		}
 	}
+	if s.Replay.Seconds == 0 { // from before there were
+		s.Replay = d.Replay
+	}
+	s.Replay.check(s.moves)
 }
 
 func (o *Output) repair() {

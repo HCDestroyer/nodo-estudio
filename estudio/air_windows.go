@@ -26,6 +26,7 @@ type air struct {
 	video   motor.Encoder
 	audio   motor.Encoder
 	busy    atomic.Bool // it is being opened
+	refused atomic.Bool // the engine could not even begin
 	road    *road       // of srtla
 	courier *courier    // of SRT
 	began   bool        // the engine has started to give
@@ -228,7 +229,9 @@ func (a *air) open(now time.Time) {
 	a.busy.Store(true)
 	go func() {
 		defer a.busy.Store(false)
-		a.out.Start(a.video, a.audio)
+		if !a.out.Start(a.video, a.audio) {
+			a.refused.Store(true)
+		}
 	}()
 }
 
@@ -316,6 +319,9 @@ func (s *Studio) follow(now time.Time) {
 			s.finishAir()
 		}
 		return
+	}
+	if a.refused.Swap(false) && s.makeRoom() { // the graphics card can compress only so many pictures at once
+		a.tried = time.Time{}
 	}
 	if !active {
 		if now.Sub(a.since) < time.Second {
@@ -427,7 +433,7 @@ func (s *Studio) startRecording() error {
 	}
 	r := &recording{since: time.Now(), file: fileName(dir, s.set.Name, time.Now())}
 	ok := false
-	s.e.Do(func() {
+	begin := func() {
 		// It has its own encoder, so that a bad connection does not spoil the file.
 		set := motor.Settings{"rate_control": "VBR", "bitrate": s.recordKbps(), "max_bitrate": s.recordKbps() * 3 / 2, "keyint_sec": 2}
 		if s.encoder == "obs_x264" {
@@ -437,10 +443,17 @@ func (s *Studio) startRecording() error {
 		r.audio = motor.NewAudioEncoder("recording sound", 192)
 		r.out = motor.NewOutput("mp4_output", "recording", motor.Settings{"path": filepath.ToSlash(r.file)}, "", "")
 		ok = r.out != nil && r.video != 0 && r.out.Start(r.video, r.audio)
-	})
+	}
+	s.e.Do(begin)
 	s.rec = r
+	if !ok && s.finishRecording() && s.makeRoom() { // the graphics card can compress only so many pictures at once
+		s.e.Do(begin)
+		s.rec = r
+		if !ok {
+			s.finishRecording()
+		}
+	}
 	if !ok {
-		s.finishRecording()
 		return ErrOpen
 	}
 	s.doing(func(d *Doing) { d.Record = true })
@@ -509,7 +522,7 @@ func (s *Studio) followRecording(r *recording, now time.Time) {
 	s.finishRecording()
 }
 
-func (s *Studio) finishRecording() {
+func (s *Studio) finishRecording() bool {
 	r := s.rec
 	s.rec = nil
 	s.doing(func(d *Doing) { d.Record = false })
@@ -520,6 +533,7 @@ func (s *Studio) finishRecording() {
 		r.video.Release()
 		r.audio.Release()
 	})
+	return true
 }
 
 // dial tells whether something answers at an address of TCP.
