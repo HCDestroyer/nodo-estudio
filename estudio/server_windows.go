@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -31,6 +32,8 @@ type Spot struct{ X, Y, W, H int }
 
 // Server is the page and its API. The one of this computer can do everything; the phone's, only run the program.
 type Server struct {
+	pages  atomic.Int32 // that are open and listening
+	loose  atomic.Bool  // the window lost its page for good
 	s      *Studio
 	ui     fs.FS
 	desk   Desk
@@ -53,6 +56,20 @@ func word() string {
 
 // Enter is the first address of a server that listens at addr: it carries the key, and the cookie it leaves opens the rest.
 func (v *Server) Enter(addr string) string { return "http://" + addr + "/enter?k=" + v.key }
+
+// window is what does things in Windows for the page, or nil when there is no such window.
+func (v *Server) window() Desk {
+	if v.loose.Load() {
+		return nil
+	}
+	return v.desk
+}
+
+// Loose leaves the page to a browser: from now on it draws the monitors itself.
+func (v *Server) Loose() { v.loose.Store(true) }
+
+// Watched is whether a page is open: the window reloads its own when it dies.
+func (v *Server) Watched() bool { return v.pages.Load() > 0 }
 
 // Close ends the phone's page.
 func (v *Server) Close() { v.remote.set(false) }
@@ -219,18 +236,19 @@ func (v *Server) do(d deed) (any, error) {
 	case "phone":
 		return s.phoneLink(d.ID)
 	case "pick":
-		if v.desk == nil {
+		w := v.window()
+		if w == nil {
 			return nil, errUnknown
 		}
-		return map[string]string{"path": v.desk.PickFile(d.Kind)}, nil
+		return map[string]string{"path": w.PickFile(d.Kind)}, nil
 	case "openFolder":
-		if v.desk != nil {
-			v.desk.Open(s.State().Folder)
+		if w := v.window(); w != nil {
+			w.Open(s.State().Folder)
 		}
 		return nil, nil
 	case "monitors":
-		if v.desk != nil {
-			v.desk.Place(d.Monitors)
+		if w := v.window(); w != nil {
+			w.Place(d.Monitors)
 		}
 		return nil, nil
 	}
@@ -239,6 +257,8 @@ func (v *Server) do(d deed) (any, error) {
 
 // events sends the state when it changes and the sound levels ten times a second.
 func (v *Server) events(w http.ResponseWriter, r *http.Request) {
+	v.pages.Add(1)
+	defer v.pages.Add(-1)
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	c := http.NewResponseController(w)
@@ -253,7 +273,7 @@ func (v *Server) events(w http.ResponseWriter, r *http.Request) {
 	for i := 0; ; i++ {
 		if i%2 == 0 {
 			st := v.s.State()
-			st.Native = v.desk != nil
+			st.Native = v.window() != nil
 			if v.phone {
 				st = st.forPhone()
 			}

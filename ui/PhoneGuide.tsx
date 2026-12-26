@@ -23,7 +23,7 @@ export function PhoneGuide({ s, id }: { s: State; id: string }) {
           {here ? <><Check size={18} aria-hidden className="text-[var(--accent)]" />El teléfono ya se ve</> : <><Spinner size="sm" />Esperando al teléfono</>}
         </p>
         <p className="text-sm text-[var(--muted)]">La primera vez, Windows pregunta si permite la conexión: acéptala en redes privadas.</p>
-        {link ? <p className="break-all text-[13px] text-[var(--muted)]">Con otro programa que envíe por SRT, como Larix en Android, usa esta dirección: <span className="select-all font-mono">{link.url}</span></p> : null}
+        {link ? <p className="text-[13px] text-[var(--muted)]">Con otro programa que envíe por SRT, como Larix en Android, usa esta dirección: <span className="select-all break-all font-mono">{link.url}</span></p> : null}
       </div>
     </div>
   );

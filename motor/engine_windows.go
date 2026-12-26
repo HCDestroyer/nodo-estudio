@@ -96,7 +96,17 @@ func (e *Engine) Close() {
 	<-e.done
 }
 
+var procDpiAwareness = windows.NewLazySystemDLL("user32.dll").NewProc("SetProcessDpiAwarenessContext")
+
+// realPixels asks Windows for the pixels as they are. Capturing the screen does not work without it.
+func realPixels() {
+	if procDpiAwareness.Find() == nil { // Windows 10 1703 and later
+		procDpiAwareness.Call(^uintptr(3)) // per monitor, v2
+	}
+}
+
 func (e *Engine) start() error {
+	realPixels()
 	bin := filepath.Join(e.cfg.Root, "bin", "64bit")
 	// The library looks for its helpers from its own folder.
 	if err := os.Chdir(bin); err != nil {

@@ -86,6 +86,9 @@ export function OutputView({ s }: { s: State }) {
           </Card>
           <RemoteCard />
         </div>
+        <p className="text-[13px] leading-relaxed text-[var(--muted)]">
+          Nodo Estudio {s.version}. Programa libre con licencia GPL‑3.0, sin garantía. Usa el motor de OBS Studio; los créditos y las licencias están en su carpeta.
+        </p>
       </div>
     </main>
   );

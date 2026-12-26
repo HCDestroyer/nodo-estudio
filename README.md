@@ -3,19 +3,45 @@
 Programa libre para producir en vivo desde la computadora: cámaras, capturadoras, mezcladores, sonido y teléfonos como
 cámaras, con vista previa y programa.
 
-> **Estado:** en preparación. Todavía no hay una versión para descargar.
+> **Estado:** la versión 0.1.0 funciona en Windows 10 y 11 de 64 bits, todavía sin publicar.
 
-## Qué va a hacer
+## Qué hace
 
-- **Modo estudio:** preparar en la previa y pasar al aire con corte o fundido.
-- **Cámaras y equipos:** cámaras USB, capturadoras HDMI, mezcladores que se conectan por USB, pantalla, imágenes, video y texto.
-- **Sonido:** elegir consola, micrófonos y otros dispositivos, con medidores y ajuste por canal.
-- **Teléfonos como cámaras:** se conectan con un código QR.
-- **Transmitir y grabar:** SRT y RTMP a cualquier servidor, y grabación en la computadora.
-- **Varias conexiones a la vez:** sumar cable, Wi‑Fi y datos móviles hacia un servidor que lo admita.
+- **Todo es una toma.** Una cámara, una capturadora, un teléfono, la pantalla, un video, una imagen o varias juntas. Un clic
+  la prepara en la previa y «Fundir» o «Cortar» la pasa al aire. Doble clic la pasa directo.
+- **Rótulo y reloj** encima de la imagen; el rótulo sigue a la toma que está al aire.
+- **Sonido** de consolas, micrófonos, tomas y de la propia computadora, con medidor, volumen, silencio y retraso por canal.
+- **Teléfonos como cámaras** con un código QR, y **mando desde el teléfono** para cambiar de toma.
+- **Revisión antes de salir:** tomas, sonido, destino, conexiones, tarjeta de video y disco.
+- **Transmite** por SRT o RTMP a cualquier servidor. Si se corta, vuelve a conectar solo y las tomas siguen cambiando.
+- **Varias conexiones a la vez** (cable, Wi‑Fi y datos móviles) hacia un servidor que lo admita, bajando la calidad cuando
+  no alcanza y subiéndola cuando hay lugar.
+- **Graba aparte** en la computadora, con buena calidad aunque el internet falle.
+- **Pantalla de espera automática** si la toma al aire se queda sin imagen.
 
 El programa es completo y gratuito. Un servidor Nodo con licencia añade lo que se hace fuera de la computadora: juntar
 varias conexiones, seguir al aire si la computadora se apaga y repartir la señal a las plataformas.
+
+## Teclas
+
+| Tecla | Hace |
+|---|---|
+| `1` a `9` | Prepara esa toma |
+| `F` | Fundir |
+| `C` | Cortar |
+
+## Construirlo
+
+Hacen falta Go, Node, Docker (para el instalador) y una copia de OBS Studio 32.2.2 para Windows, descomprimida.
+
+```bash
+OBS=/ruta/a/obs bash build.sh 0.1.0
+```
+
+Deja el programa en `build/Nodo Estudio` y el instalador al lado. Se instala para la persona que lo usa, sin permisos de
+administrador. Los ajustes quedan en `%APPDATA%\NodoEstudio`.
+
+Pruebas: `npm test`, `go test ./uplink` y `scripts/probar.sh`, que usa el motor de verdad.
 
 ## Documentos
 

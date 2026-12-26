@@ -17,16 +17,16 @@ export NODO_MOTOR=$(cygpath -m "$MOTOR") NODO_CLIPS=$(cygpath -m "$CLIPS") NODO_
 for p in motor estudio; do go test -c -o "$MOTOR/bin/64bit/$p.test.exe" "./$p"; done
 cd "$MOTOR/bin/64bit"
 export APPDATA=$(cygpath -w "$OUT/appdata")
-# Every test has its own engine, so they run at the same time.
-pids=()
+# Every test has its own engine, so several run at the same time: not too many, or what fails is the computer.
+one() {
+  if "./$1.test.exe" -test.v -test.timeout 45s -test.run "^$2\$" >"$OUT/$2.txt" 2>&1; then echo "ok   $2"; else
+    echo "FAIL $2"
+    grep -v '^\[aac' "$OUT/$2.txt" | tail -30
+    return 1
+  fi
+}
+export -f one
+export OUT
 for p in motor estudio; do
-  for t in $("./$p.test.exe" -test.list "${1:-.}" | grep ^Test); do
-    "./$p.test.exe" -test.v -test.timeout 45s -test.run "^$t\$" >"$OUT/$t.txt" 2>&1 &
-    pids+=("$!:$t")
-  done
-done
-bad=0
-for x in "${pids[@]}"; do
-  if wait "${x%%:*}"; then echo "ok   ${x#*:}"; else echo "FAIL ${x#*:}"; grep -v '^\[aac' "$OUT/${x#*:}.txt" | tail -30; bad=1; fi
-done
-exit $bad
+  "./$p.test.exe" -test.list "${1:-.}" | tr -d '\r' | sed -n "s/^Test/$p Test/p"
+done | xargs -P "${JUNTAS:-4}" -L 1 bash -c 'one "$@"' _

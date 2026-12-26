@@ -17,7 +17,7 @@ export interface State {
   name: string; takes: Take[]; mics: Mic[]; preview: string; program: string; fadeMs: number; caption: boolean; clock: boolean; output: Output;
   has: Record<string, boolean>; air: Air | null; recording: { since: number; file: string; ending: boolean } | null; networks: Network[];
   review: { checks: Check[] | null; at: number; running: boolean };
-  encoder: "card" | "processor"; folder: string; freeGB: number; late: number; notice: string; saveError: boolean; restart: boolean; native: boolean;
+  encoder: "card" | "processor"; folder: string; freeGB: number; late: number; notice: string; saveError: boolean; version: string; restart: boolean; native: boolean;
 }
 export interface Device { id: string; name: string }
 export interface Devices { cameras: Device[]; screens: Device[]; windows: Device[]; mics: Device[]; speakers: Device[] }

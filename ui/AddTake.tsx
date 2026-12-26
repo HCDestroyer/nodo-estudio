@@ -122,7 +122,7 @@ function Mix({ s, busy, onAdd }: { s: State; busy: boolean; onAdd: (t: Partial<T
     <Block title="Elige cómo se reparten" help="Después toca las tomas en orden: la primera va en el lugar 1.">
       <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
         {LAYOUTS.map((l) => (
-          <Button key={l.id} variant="ghost" aria-pressed={l.id === layout.id} className={`big-button flex h-auto flex-col gap-2 rounded-xl p-2 ${l.id === layout.id ? "ring-2 ring-[var(--accent)]" : "ring-1 ring-[var(--border)]"}`} onPress={() => setLayout(l)}>
+          <Button key={l.id} variant="ghost" aria-pressed={l.id === layout.id} className={`big-button flex h-auto w-full flex-col gap-2 rounded-xl p-2 ${l.id === layout.id ? "ring-2 ring-[var(--accent)]" : "ring-1 ring-[var(--border)]"}`} onPress={() => setLayout(l)}>
             <span className="relative block aspect-video w-full overflow-hidden rounded-md bg-black">{l.boxes.map((b, i) => <span key={b} className={`absolute grid place-items-center border border-black bg-[var(--surface-tertiary)] text-xs font-semibold ${b}`}>{i + 1}</span>)}</span>
             <span className="text-sm">{l.name}</span>
           </Button>

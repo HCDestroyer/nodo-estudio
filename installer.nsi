@@ -56,6 +56,7 @@ VIAddVersionKey "LegalCopyright" "GPL-3.0"
   RMDir "$INSTDIR\data"
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\NOTICE.md"
+  Delete "$INSTDIR\LICENCIAS.txt"
 !macroend
 
 Section "Nodo Estudio"

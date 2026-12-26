@@ -258,3 +258,18 @@ func TestPageAndPhonePage(t *testing.T) {
 		t.Error("a dead server passes the check")
 	}
 }
+
+// Screens are captured only by a program that asks for real pixels; without it the picture stays empty and nothing is said.
+func TestScreenHasAPicture(t *testing.T) {
+	s := engine(t, defaults())
+	defer s.Close()
+	d := s.Devices()
+	if len(d.Screens) == 0 {
+		t.Skip("no screen here")
+	}
+	k, err := s.AddTake(Take{Name: "pantalla", Kind: KindScreen, Device: d.Screens[0].ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	until(t, "the screen has a picture", 8*time.Second, func() bool { return s.State().Has[k.ID] })
+}

@@ -19,6 +19,7 @@ type Options struct {
 	Data     string // settings of the engine
 	Settings string // the file with ours
 	Phones   string // the address phones dial; empty is every network of this computer
+	Version  string // of this program, for the page
 	Log      func(string)
 }
 

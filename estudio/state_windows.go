@@ -27,6 +27,7 @@ type State struct {
 	Late      float64         `json:"late"` // % of pictures this computer could not draw in time
 	Notice    string          `json:"notice"`
 	SaveError bool            `json:"saveError"`
+	Version   string          `json:"version"`
 	Restart   bool            `json:"restart"` // another size of picture waits for the next start
 	Native    bool            `json:"native"`  // the window draws the monitors
 }
@@ -70,6 +71,7 @@ func (s *Studio) State() State {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st := State{Settings: s.set, Has: map[string]bool{}, Review: s.review, Encoder: "card", Folder: s.folder(), Notice: s.notice, SaveError: s.saveErr != nil, Networks: []Network{}}
+	st.Version = s.opt.Version
 	st.Restart = s.set.Output.Height != s.video.Height || s.set.Output.FPS != s.video.FPS
 	st.Takes, st.Mics = slices.Clone(s.set.Takes), slices.Clone(s.set.Mics)
 	if st.Mics == nil {

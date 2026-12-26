@@ -60,6 +60,10 @@ func window() {
 	}
 	dir := home()
 	logTo(dir)
+	// With the computer busy, the program on air goes before the rest.
+	if err := windows.SetPriorityClass(windows.CurrentProcess(), windows.ABOVE_NORMAL_PRIORITY_CLASS); err != nil {
+		log.Printf("priority: %v", err)
+	}
 	s, err := open(dir)
 	if err != nil {
 		log.Printf("start: %v", err)
@@ -98,8 +102,34 @@ func window() {
 	srv := newServer(v)
 	go func() { _ = srv.Serve(ln) }()
 	defer srv.Close()
-	w.Navigate(v.Enter(ln.Addr().String()))
+	page := v.Enter(ln.Addr().String())
+	w.Navigate(page)
+	go func() { // the page is another program of Windows and may die; the air does not depend on it
+		began := time.Now()
+		for gone, tried := -30, false; ctx.Err() == nil; time.Sleep(time.Second) { // the first time ever takes longer
+			if gone++; v.Watched() {
+				if gone < 0 {
+					log.Printf("page ready in %.1f s", time.Since(began).Seconds())
+				}
+				gone, tried = 0, false
+			}
+			if gone < 8 {
+				continue
+			}
+			if gone = 0; !tried {
+				log.Print("the page went away: opening it again")
+				w.Dispatch(func() { w.Navigate(page) })
+				tried = true
+				continue
+			}
+			log.Print("the window lost its page: opening it in the browser")
+			v.Loose()
+			shell(page)
+			return
+		}
+	}()
 	w.Run()
+	cancel()
 	d.close()
 }
 

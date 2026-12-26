@@ -4,11 +4,24 @@ Nodo Estudio es un proyecto independiente. No está afiliado a los proyectos que
 
 | Proyecto | Licencia | Relación |
 |---|---|---|
-| [OBS Studio](https://github.com/obsproject/obs-studio) | GPL‑2.0 o posterior | Motor de video (`libobs`) |
-| [OBS Studio Rust](https://github.com/obs-rust/obs-studio) | GPL‑2.0 o posterior | Motor alternativo, compatible con el anterior |
-| [Midulive](https://github.com/midudev/midulive) | GPL‑3.0 | Referencia de funciones; por ahora no hay código suyo |
+| [OBS Studio](https://github.com/obsproject/obs-studio) 32.2.2 | GPL‑2.0 o posterior | Motor de video (`libobs`), sus complementos y las bibliotecas que trae, sin cambios |
+| [gosrt](https://github.com/datarhei/gosrt) | MIT | Envío por SRT |
+| [go-webview2](https://github.com/jchv/go-webview2) | MIT | La ventana |
+| [React](https://react.dev), [HeroUI](https://heroui.com), [Lucide](https://lucide.dev), [qrcode](https://github.com/soldair/node-qrcode) | MIT, Apache‑2.0, ISC, MIT | La interfaz |
+| [OBS Studio Rust](https://github.com/obs-rust/obs-studio) | GPL‑2.0 o posterior | Motor alternativo, compatible con el anterior; no se incluye |
+| [Midulive](https://github.com/midudev/midulive) | GPL‑3.0 | Referencia de funciones; no hay código suyo |
 
-Si se incorpora código de Midulive, aquí y en la ventana «Acerca de» debe aparecer:
+El instalador incluye `LICENCIAS.txt`, con el texto de la licencia de cada biblioteca de la interfaz y del programa.
+
+## El motor
+
+`scripts/motor.sh` toma los archivos del motor de una copia de OBS Studio para Windows tal como la reparte su proyecto.
+Su código está en <https://github.com/obsproject/obs-studio/tree/32.2.2> y el de las bibliotecas que lo acompañan (FFmpeg,
+x264, libsrt, librist, curl, zlib, entre otras) en <https://github.com/obsproject/obs-deps>.
+
+## Midulive
+
+Si se incorpora código de Midulive, aquí y en la ventana debe aparecer:
 
 > Based on Midulive by midudev (https://github.com/midudev/midulive)
 
