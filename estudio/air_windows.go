@@ -28,6 +28,7 @@ type air struct {
 	busy    atomic.Bool // it is being opened
 	road    *road       // of srtla
 	courier *courier    // of SRT
+	began   bool        // the engine has started to give
 	since   time.Time
 	ending  time.Time // when it was asked to end
 	tried   time.Time
@@ -267,6 +268,8 @@ func (s *Studio) finishAir() {
 const (
 	giveTime = 4 * time.Second // to an output that is asked to end
 	tryEvery = 2 * time.Second
+	// slowStart is what a loaded computer may need to begin: until then nothing has fallen.
+	slowStart = 5 * time.Second
 )
 
 // follow looks after the air and the recording: it ends what was asked to end, opens again what fell and keeps the quality
@@ -290,12 +293,15 @@ func (s *Studio) follow(now time.Time) {
 		if now.Sub(a.since) < time.Second {
 			return
 		}
-		a.fell(now, "cut")
+		if a.began || now.Sub(a.since) > slowStart {
+			a.fell(now, "cut")
+		}
 		if now.Sub(a.tried) >= tryEvery && !a.busy.Load() && !a.out.Trying() { // two attempts at once would break each other
 			a.open(now)
 		}
 		return
 	}
+	a.began = true
 	if now.Sub(a.lastAt) >= time.Second {
 		a.measure(now)
 	}
@@ -319,8 +325,8 @@ func (a *air) measure(now time.Time) {
 	if k := a.courier; k != nil {
 		b, dropped = k.sent.Load(), int(k.lost.Load())
 		if !k.up.Load() {
-			if now.Sub(a.since) > time.Second {
-				a.fell(now, k.why.Load().(string))
+			if why := k.why.Load().(string); why != "" || now.Sub(a.since) > slowStart {
+				a.fell(now, why)
 			}
 			a.lastB, a.lastAt = b, now
 			return
@@ -330,7 +336,7 @@ func (a *air) measure(now time.Time) {
 	case b > a.lastB:
 		a.broken, a.why = time.Time{}, ""
 		a.mbps = float64(b-a.lastB) * 8 / now.Sub(a.lastAt).Seconds() / 1e6
-	case now.Sub(a.since) > 5*time.Second:
+	case now.Sub(a.since) > slowStart:
 		a.fell(now, "cut")
 	}
 	a.lastB, a.lastAt, a.dropped = b, now, dropped
