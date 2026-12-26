@@ -217,7 +217,7 @@ func (m *netMixer) learn(name string, d []byte) {
 		if d[35]&1 == 0 { // it cannot go on air
 			return
 		}
-		x := Input{ID: u16(0), Name: text(d[2:22]), Camera: d[32] == 0}
+		x := Input{ID: u16(0), Name: text(d[2:22]), Camera: d[32] == 0, Kind: map[byte]string{1: Black, 4: Still}[d[32]]}
 		if x.Name == "" {
 			x.Name = text(d[22:26])
 		}

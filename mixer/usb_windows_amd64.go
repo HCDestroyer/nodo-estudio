@@ -50,6 +50,8 @@ const (
 	inTransition = 12
 
 	portExternal = 0x6578746E // 'extn'
+	portBlack    = 0x626C616B // 'blak'
+	portStill    = 0x6D70666C // 'mpfl'
 	toTheFirst   = 1          // it can go on the first row
 
 	failNone, failOld, failCorrupt  = 0x63666E72, 0x63666966, 0x63666364
@@ -193,7 +195,7 @@ func inputs(sw *object) []Input {
 		o.call(portType, uintptr(unsafe.Pointer(&kind)))
 		o.call(availability, uintptr(unsafe.Pointer(&where)))
 		if where&toTheFirst != 0 {
-			out = append(out, Input{ID: int(id), Name: o.text(longName), Camera: kind == portExternal})
+			out = append(out, Input{ID: int(id), Name: o.text(longName), Camera: kind == portExternal, Kind: map[uint32]string{portBlack: Black, portStill: Still}[kind]})
 		}
 		return true
 	})

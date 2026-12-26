@@ -22,6 +22,14 @@ const WHY: Record<string, { usb: string; net: string }> = {
   lost: { usb: "Se perdió el control. Volviendo a conectar. La imagen no depende de esto.", net: "Se perdió el control. Volviendo a conectar. La imagen no depende de esto." },
 };
 
+/** Its own names, and in Spanish those that have a button on every ATEM. */
+function nameOf(i: MixerInput, all: MixerInput[]) {
+  if (i.kind === "black") return "Negro";
+  if (i.kind !== "still") return i.name;
+  const stills = all.filter((x) => x.kind === "still");
+  return stills.length > 1 ? `Still ${stills.indexOf(i) + 1}` : "Still";
+}
+
 const order = (text: string, input = 0) => void act("mix", { text, input }).catch(say);
 
 function Camera({ s, m, i }: { s: State; m: NonNullable<State["mixer"]>; i: MixerInput }) {
@@ -31,12 +39,12 @@ function Camera({ s, m, i }: { s: State; m: NonNullable<State["mixer"]>; i: Mixe
   const program = s.takes.find((t) => t.id === s.program);
   const air = chosen && (s.program === m.take || Boolean(program?.parts?.includes(m.take)));
   const ready = i.id === m.preview && !chosen;
-  const press = useTwice(() => { if (!chosen) order("preview", i.id); }, () => order("program", i.id));
+  const press = useTwice(() => { if (!chosen) order("preview", i.id); }, () => order("take", i.id));
   const ring = air ? "0 0 0 3px var(--air)" : chosen ? "0 0 0 3px #f4f5f7" : ready ? "0 0 0 3px var(--accent)" : "0 0 0 1px var(--border)";
   const how = air ? (s.air ? "Al aire" : "Programa") : chosen ? "Elegida" : ready ? "Siguiente" : "";
   return (
     <Button variant="ghost" className="big-button flex min-h-16 w-full flex-col items-start justify-center gap-0.5 rounded-[10px] bg-[#181b20] px-3 py-2 text-left" style={{ boxShadow: ring }} onPress={press} aria-pressed={chosen} data-testid="mixer-input" data-id={i.id} data-how={how}>
-      <span className="w-full break-words text-[15px] font-semibold">{who || i.name}</span>
+      <span className="w-full break-words text-[15px] font-semibold">{who || nameOf(i, m.inputs)}</span>
       <span className="flex w-full flex-wrap gap-x-2 text-xs font-normal text-[var(--muted)]">
         {who ? <span>{i.name}</span> : null}
         {how ? <span className={`font-semibold ${air ? "text-[var(--air-text)]" : ready ? "text-[var(--accent)]" : "text-[#f4f5f7]"}`}>{how}</span> : null}
@@ -50,17 +58,17 @@ export function MixerPanel({ s }: { s: State }) {
   const m = s.mixer;
   const [all, setAll] = useState(false);
   if (!m) return null;
-  const cameras = m.inputs.filter((i) => i.camera);
-  const others = m.inputs.filter((i) => !i.camera);
+  const cameras = [...m.inputs.filter((i) => i.camera), ...m.inputs.filter((i) => i.kind === "still"), ...m.inputs.filter((i) => i.kind === "black")];
+  const others = m.inputs.filter((i) => !cameras.includes(i));
   const other = others.find((i) => i.id === m.program || i.id === m.preview);
-  const seen = all ? m.inputs : other ? [...cameras, other] : cameras;
+  const seen = all ? [...cameras, ...others] : other ? [...cameras, other] : cameras;
   const still = m.moving || m.preview === m.program;
   return (
     <section aria-labelledby="mixer" className="flex shrink-0 flex-col gap-3 rounded-2xl bg-[var(--surface)] p-4" data-testid="mixer" data-on={m.on}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <h2 id="mixer" className="text-base font-semibold">{m.on && m.model ? m.model : "ATEM"}</h2>
         <p className="min-w-0 flex-1 basis-48 text-sm text-[var(--muted)]">{m.on ? "Un clic prepara, doble clic pasa al aire" : m.why ? WHY[m.why]?.[m.by] ?? WHY.lost?.[m.by] : "Conectando"}</p>
-        {m.on && others.length ? <Button variant="ghost" size="sm" className="min-h-10" onPress={() => setAll(!all)} aria-expanded={all}>{all ? "Solo cámaras" : "Más entradas"}</Button> : null}
+        {m.on && others.length ? <Button variant="ghost" size="sm" className="min-h-10" onPress={() => setAll(!all)} aria-expanded={all}>{all ? "Menos entradas" : "Más entradas"}</Button> : null}
       </div>
       {m.on ? (
         <div className="flex flex-wrap items-stretch gap-3">

@@ -3,7 +3,7 @@
 Programa libre para producir en vivo desde la computadora: cámaras, capturadoras, mezcladores, sonido y teléfonos como
 cámaras, con vista previa y programa.
 
-> **Estado:** la versión 0.2.0 funciona en Windows 10 y 11 de 64 bits, todavía sin publicar.
+> **Estado:** la versión 0.3.0 funciona en Windows 10 y 11 de 64 bits, todavía sin publicar.
 
 ## Qué hace
 
@@ -18,6 +18,10 @@ cámaras, con vista previa y programa.
 - **Transmite** por SRT o RTMP a cualquier servidor. Si se corta, vuelve a conectar solo y las tomas siguen cambiando.
 - **Varias conexiones a la vez** (cable, Wi‑Fi y datos móviles) hacia un servidor que lo admita, bajando la calidad cuando
   no alcanza y subiéndola cuando hay lugar.
+- **Un servidor Nodo, desde aquí:** se conecta con un enlace del panel. Título, descripción y destinos se manejan desde el
+  estudio, también los servidores RTMP propios, y «Salir al aire» los abre todos.
+- **Control de un ATEM**, por USB o por red: elegir cámara, cortar y fundir, ver cuál está al aire y poner en pantalla el
+  nombre de quien está en ella. Su imagen entra como una cámara más.
 - **Graba aparte** en la computadora, con buena calidad aunque el internet falle.
 - **Pantalla de espera automática** si la toma al aire se queda sin imagen.
 
@@ -37,13 +41,14 @@ varias conexiones, seguir al aire si la computadora se apaga y repartir la seña
 Hacen falta Go, Node, Docker (para el instalador) y una copia de OBS Studio 32.2.2 para Windows, descomprimida.
 
 ```bash
-OBS=/ruta/a/obs bash build.sh 0.2.0
+OBS=/ruta/a/obs bash build.sh 0.3.0
 ```
 
 Deja el programa en `build/Nodo Estudio` y el instalador al lado. Se instala para la persona que lo usa, sin permisos de
 administrador. Los ajustes quedan en `%APPDATA%\NodoEstudio`.
 
-Pruebas: `npm test`, `go test ./uplink` y `scripts/probar.sh`, que usa el motor de verdad.
+Pruebas: `npm test`, `go test ./uplink ./mixer` y `scripts/probar.sh`, que usa el motor de verdad. `go run ./scripts/atem-simulado` hace
+de ATEM para probar el control sin uno.
 
 ## Documentos
 

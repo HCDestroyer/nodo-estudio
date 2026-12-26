@@ -245,7 +245,19 @@ func (d *desk) state(t *Take) *MixerState {
 	return st
 }
 
-// Mix tells the mixer to do something.
-func (s *Studio) Mix(do string, input int) error {
-	return s.desk.order(mixer.Order{Do: do, Input: input})
+// Mix tells the mixer to do something. "take" puts an input on air and leaves in the preview the one that was there, so a
+// cut goes back to it.
+func (s *Studio) Mix(do string, input int) error { return s.desk.mix(do, input) }
+
+func (d *desk) mix(do string, input int) error {
+	if do != "take" {
+		return d.order(mixer.Order{Do: do, Input: input})
+	}
+	if d.chosen().input == input {
+		return nil
+	}
+	if err := d.order(mixer.Order{Do: mixer.Preview, Input: input}); err != nil {
+		return err
+	}
+	return d.order(mixer.Order{Do: mixer.Cut})
 }

@@ -51,7 +51,7 @@ func TestTheMixerByTheNetwork(t *testing.T) {
 		m.Lose = lose
 		d := open(t, m.Addr())
 		d.until(t, "everything", func(s mixer.State) bool {
-			return s.Model == "ATEM Mini Pro" && len(s.Inputs) == 7 && s.Program == 1 && s.Preview == 2 && s.Inputs[1] == mixer.Input{ID: 1, Name: "Camera 1", Camera: true} && !s.Inputs[0].Camera
+			return s.Model == "ATEM Mini Pro" && len(s.Inputs) == 7 && s.Program == 1 && s.Preview == 2 && s.Inputs[1] == mixer.Input{ID: 1, Name: "Camera 1", Camera: true} && s.Inputs[0].Kind == mixer.Black && s.Inputs[6].Kind == mixer.Still
 		})
 		d.orders <- mixer.Order{Do: mixer.Preview, Input: 3}
 		d.orders <- mixer.Order{Do: mixer.Cut}
@@ -61,6 +61,8 @@ func TestTheMixerByTheNetwork(t *testing.T) {
 		d.until(t, "its end", func(s mixer.State) bool { return !s.Moving && s.Program == 1 && s.Preview == 3 })
 		d.orders <- mixer.Order{Do: mixer.Program, Input: 4}
 		d.until(t, "straight to the air", func(s mixer.State) bool { return s.Program == 4 })
+		d.orders <- mixer.Order{Do: mixer.Program, Input: 3010}
+		d.until(t, "the still", func(s mixer.State) bool { return s.Program == 3010 })
 		m.Press(2)
 		d.until(t, "somebody at the mixer", func(s mixer.State) bool { return s.Program == 2 })
 		m.Mute(true)

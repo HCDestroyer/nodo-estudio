@@ -5,7 +5,9 @@
    desde el teléfono; revisión antes de salir y pantalla de espera automática.
 2. **Gráficos, hecha (0.2.0):** biblioteca de tercios inferiores, logo, publicidad en pantalla, texto que corre, reloj y
    páginas web, colocados con el ratón; páginas web como tomas; ventanas, avisos e instalador con el estilo del programa.
-3. **Con equipos reales:** probar con capturadoras, consolas, teléfonos y sesiones de horas, y corregir lo que aparezca.
-4. **Control:** mezclador por red, grabación de cada cámara y repetición instantánea.
-5. **Más formatos y fuentes:** vertical, radio con imagen, importar escenas de otros programas, tarjetas profesionales y
+3. **Servidor y ATEM, hecha (0.3.0):** título, destinos y RTMP propios de un servidor Nodo desde el estudio; control de un
+   ATEM por USB y por red, con el nombre de cada una de sus cámaras.
+4. **Con equipos reales:** probar con capturadoras, consolas, teléfonos y sesiones de horas, y corregir lo que aparezca.
+5. **Grabación:** cada cámara en su archivo, repetición instantánea y clips.
+6. **Más formatos y fuentes:** vertical, radio con imagen, importar escenas de otros programas, tarjetas profesionales y
    video por red.

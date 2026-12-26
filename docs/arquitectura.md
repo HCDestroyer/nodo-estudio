@@ -7,6 +7,7 @@ Para quien lo usa es una sola app. Por dentro tiene partes que pueden fallar sin
 | `motor/` | Usa la biblioteca de OBS (`libobs`) desde Go, sin su ventana: captura, mezcla, comprime y graba. |
 | `estudio/` | El programa: tomas, sonido, gráficos, aire, grabación, revisión y lo que la página puede pedir. |
 | `uplink/` | Reparte la señal entre las redes de la computadora. |
+| `mixer/` | Controla un ATEM. Por red habla su protocolo; por USB usa el componente de Blackmagic. `mixer/sim` hace de ATEM en las pruebas. |
 | `ui/` | La interfaz, una página. Vive en otro proceso de Windows. |
 | `main.go`, `window_windows.go`, `desk_windows.go` | La ventana, los dos monitores nativos y los diálogos de Windows. |
 
@@ -18,6 +19,10 @@ Para quien lo usa es una sola app. Por dentro tiene partes que pueden fallar sin
   La salida SRT de OBS podía quedarse colgada para siempre al reconectar; con esto, un servidor caído no toca al motor.
 - **Nunca se espera a la red con el estudio detenido.** Abrir y cerrar una salida puede tardar segundos: las tomas siguen
   cambiando. Hay un solo intento de conexión a la vez.
+- **El control del ATEM no toca la imagen.** Su imagen entra como una cámara; si el control se pierde, nada se corta. Por
+  USB corre en un proceso aparte (`nodo-estudio atem`): un fallo del componente de Blackmagic no llega al programa.
+- **Un saludo a la vez, y con el camino abierto.** SRT saluda una sola vez y espera: si se pierde, se paga la espera entera.
+  Por eso el mensajero espera a que haya una conexión, y sus primeros intentos son cortos.
 - **La grabación tiene su propio codificador:** cuando baja la calidad del envío, el archivo no lo nota.
 - **Si la página se cae**, la ventana la abre otra vez y la transmisión sigue. Cerrar la ventana al aire pide confirmación.
 - El motor se usa por la interfaz C pública de `libobs`. Así se puede cambiar entre OBS y OBS Rust sin rehacer la app.
@@ -30,6 +35,8 @@ Para quien lo usa es una sola app. Por dentro tiene partes que pueden fallar sin
 - El mando del teléfono está apagado de serie. Encendido, solo puede preparar y cambiar tomas: no recibe direcciones, claves,
   archivos ni dispositivos.
 - Un teléfono que quiera ser cámara necesita la clave que va en su código QR; la señal viaja cifrada.
+- La clave que da un servidor Nodo sirve para una sola transmisión y se guarda en los ajustes; la página y el teléfono no la
+  reciben. Las claves de los destinos se guardan en el servidor y no vuelven.
 - El registro (`%APPDATA%\NodoEstudio\registro.txt`) guarda las claves tapadas.
 
 ## Hilos

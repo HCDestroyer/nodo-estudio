@@ -9,7 +9,7 @@ export interface Take {
 }
 /** The ATEM that sends a camera. */
 export interface Mixer { by: "usb" | "net"; address?: string; names?: Record<number, { title: string; subtitle: string }> }
-export interface MixerInput { id: number; name: string; camera: boolean }
+export interface MixerInput { id: number; name: string; camera: boolean; kind?: "still" | "black" }
 export interface MixerState { take: string; by: "usb" | "net"; on: boolean; why: string; model: string; inputs: MixerInput[]; program: number; preview: number; moving: boolean }
 export interface Mic { id: string; name: string; device: string; system?: boolean; volume: number; muted: boolean; delayMs: number }
 export interface Output {

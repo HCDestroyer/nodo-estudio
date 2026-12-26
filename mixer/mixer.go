@@ -13,7 +13,14 @@ type Input struct {
 	Name string `json:"name"`
 	// Camera is whether it comes in by one of its plugs: the rest are colours, stills and the like.
 	Camera bool `json:"camera"`
+	// Kind is still for the picture its media player shows and black for black: they have a button of their own on the mixer.
+	Kind string `json:"kind,omitempty"`
 }
+
+const (
+	Still = "still"
+	Black = "black"
+)
 
 // State is what the mixer says of itself.
 type State struct {

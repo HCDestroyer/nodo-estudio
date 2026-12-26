@@ -55,6 +55,10 @@ func TestTheNameFollowsTheCameraOfTheMixer(t *testing.T) {
 		t.Fatal(err)
 	}
 	soon(t, "one with no name of its own", func() bool { return title() == "Todos" })
+	if err := d.mix("take", 3010); err != nil {
+		t.Fatal(err)
+	}
+	soon(t, "the still, with the camera before it ready", func() bool { p, v := m.Now(); return p == 3010 && v == 2 })
 	m.Press(1)
 	soon(t, "somebody at the mixer", func() bool { return title() == "Lucía" })
 
