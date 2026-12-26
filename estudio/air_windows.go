@@ -293,7 +293,8 @@ func (s *Studio) follow(now time.Time) {
 		if now.Sub(a.since) < time.Second {
 			return
 		}
-		if a.began || now.Sub(a.since) > slowStart {
+		// With the courier the engine only has to begin; without it, it is the server that does not answer.
+		if a.began || a.courier == nil || now.Sub(a.since) > slowStart {
 			a.fell(now, "cut")
 		}
 		if now.Sub(a.tried) >= tryEvery && !a.busy.Load() && !a.out.Trying() { // two attempts at once would break each other
