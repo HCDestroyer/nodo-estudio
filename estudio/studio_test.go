@@ -246,9 +246,14 @@ func TestPageAndPhonePage(t *testing.T) {
 			t.Fatal(err)
 		}
 		in := bufio.NewReader(r.Body)
-		in.ReadString('\n')
-		all, _ := in.ReadString('\n') // the data of the first event
+		all := ""
+		for err == nil && !strings.HasPrefix(all, "data: {") { // the state is the first thing that comes
+			all, err = in.ReadString('\n')
+		}
 		r.Body.Close()
+		if !strings.Contains(all, `"takes"`) {
+			t.Fatalf("phone %v: no state: %v", phone, err)
+		}
 		if strings.Contains(all, "secreto") == phone {
 			t.Errorf("phone %v: %s", phone, all)
 		}

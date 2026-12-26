@@ -125,9 +125,9 @@ const (
 
 // Open starts the engine and opens every take.
 func Open(opt Options) (*Studio, error) {
-	set, err := Load(opt.Settings)
-	if err != nil {
-		log.Printf("settings: %v", err)
+	set, damage := Load(opt.Settings)
+	if damage != nil {
+		log.Printf("settings: %v", damage)
 		putAside(opt.Settings)
 	}
 	h := set.Output.Height
@@ -145,16 +145,16 @@ func Open(opt Options) (*Studio, error) {
 	s.small.rate = sheetsEach
 	s.small.asked.Store(time.Now().UnixMilli())
 	switch {
-	case errors.Is(err, errOld):
+	case errors.Is(damage, errOld):
 		s.notice = "settings"
 		s.keep()
-	case err != nil:
+	case damage != nil:
 		s.notice = "settings lost"
 	default:
 		s.keepCopy(time.Now())
 	}
 	s.loadPanels()
-	s.lostPanel = s.lostPanel || err != nil // what the damaged file used is not to be deleted
+	s.lostPanel = s.lostPanel || damage != nil // what the damaged file used is not to be deleted
 	s.listenLayer()
 	e.Do(func() {
 		s.fade = motor.NewFade(s.size())

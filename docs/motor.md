@@ -17,6 +17,23 @@ tarjeta de video, uno a pantalla completa y tres en recuadro, codificados en H.2
 Chromium). Chromium no mezclaba sonido, ni grababa a disco, ni cargaba una interfaz completa: su cifra es la de un mínimo.
 Falta probar cámaras reales, sonido y sesiones de horas.
 
+## Nodo Estudio frente a OBS (0.5.0)
+
+La misma escena en los dos: cuatro videos 1080p30, fundido cada 4 s entre uno y los cuatro juntos, un rótulo con reloj hecho
+con una página, vista previa y programa a la vista, y grabación a 12 Mbit/s. Rondas alternadas de 16 s, por ciclos de
+procesador; mediana de cada uno, sin dos rondas en las que la computadora estaba ocupada con otra cosa.
+
+| | Nodo Estudio 0.5.0 | OBS Studio 32.2.2 |
+|---|---|---|
+| Con la tarjeta codificando (1 = un hilo de 12) | 0,64 | 0,49 |
+| Sin la tarjeta y con 2 núcleos | 1,71 | 1,56 |
+| Igual, en modo ligero (720p) | 0,90 | sin medir a 720p |
+| Memoria | 1,53 GB | 1,21 GB |
+
+El motor es el mismo y cuesta lo mismo. Lo que Nodo gasta de más es su ventana, que es una página (unas 0,07 y 300 MB, los del
+navegador de Windows), las miniaturas en JPEG y sus vigilantes. Pasar las miniaturas sin comprimir no ayudó: lo que ahorra el
+programa lo gasta la ventana.
+
 ## Decisión
 
 **La biblioteca de OBS (`libobs`), sin su ventana.** No se elige por consumo: Chromium gasta menos en esta prueba. Se elige

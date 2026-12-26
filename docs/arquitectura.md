@@ -14,7 +14,8 @@ Para quien lo usa es una sola app. Por dentro tiene partes que pueden fallar sin
 ## Reglas
 
 - **El video no pasa por la página.** El motor dibuja la previa y el programa con la tarjeta de video, en dos ventanas puestas
-  encima de la página. Las miniaturas van en una sola hoja JPEG, a 6 por segundo.
+  encima de la página. Las miniaturas van en una sola hoja JPEG, a 5 o 6 por segundo, y se
+  dibujan en el mismo instante que los medidores de sonido: cada vez que la ventana se redibuja cuesta.
 - **La red está fuera del motor.** El motor entrega la señal a un puerto de `127.0.0.1` y un mensajero propio la lleva por SRT.
   La salida SRT de OBS podía quedarse colgada para siempre al reconectar; con esto, un servidor caído no toca al motor.
 - **Nunca se espera a la red con el estudio detenido.** Abrir y cerrar una salida puede tardar segundos: las tomas siguen
@@ -71,6 +72,12 @@ arranque, y le dice qué dibujar cada vez que cambia algo. La biblioteca y el ed
 Mientras corre, el programa tiene un vigilante: el mismo ejecutable en otro proceso, que recibe un latido cada segundo. Si el
 programa cae estando al aire, o pasa 25 segundos sin latir, el vigilante lo abre otra vez y sigue donde iba. Tras cinco
 regresos seguidos se queda cerrado, y al abrirlo pregunta. Lo que la persona cierra no se reabre.
+
+- **Ajustes dañados:** se escriben en otro archivo que luego toma el nombre, y cada diez minutos se deja una copia
+  (`estudio-copia.json`). Si el archivo no se puede leer, se abre la copia, se avisa, el dañado se aparta con el nombre
+  `estudio-danado.json` y no se borra nada de la biblioteca. Una copia nunca sale al aire por sí sola.
+- **Los programas auxiliares pueden morir** (la página de la ventana, los gráficos, sus procesos de la tarjeta y de la red): se
+  abren otra vez en 2 a 4 segundos y la señal no lo nota. Si no vuelve la ventana, su página se abre en el navegador.
 
 ## Lo que gasta
 
