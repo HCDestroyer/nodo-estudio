@@ -208,6 +208,7 @@ type deed struct {
 	N        int             `json:"n"`
 	Setup    *Setup          `json:"setup"`
 	Prompter Prompter        `json:"prompter"`
+	Ears     Ears            `json:"ears"`
 	Sec      int             `json:"sec"`
 	Buttons  []Button        `json:"buttons"`
 	URL      string          `json:"url"`
@@ -294,6 +295,10 @@ func (v *Server) do(d deed) (any, error) {
 		return s.AddMic(d.Mic)
 	case "changeMic":
 		return nil, s.ChangeMic(d.Mic)
+	case "setEars":
+		return nil, s.SetEars(d.Ears)
+	case "listen":
+		return nil, s.Listen(d.ID, d.On)
 	case "removeMic":
 		return nil, s.RemoveMic(d.ID)
 	case "setPrompter":

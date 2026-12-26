@@ -21,15 +21,16 @@ func (s *Studio) openMic(m Mic) {
 		kind = "wasapi_output_capture"
 	}
 	c := &channel{src: motor.NewSource(kind, m.ID, motor.Settings{"device_id": m.Device}), at: at}
+	s.mics[m.ID] = c
 	c.apply(m)
+	s.route() // before it reaches the program
 	c.meter = s.e.NewMeter(c.src)
 	motor.SetChannel(at, c.src)
-	s.mics[m.ID] = c
 }
 
 func (c *channel) apply(m Mic) {
 	c.src.SetVolume(gain(m.Volume))
-	c.src.SetMuted(m.Muted)
+	c.quiet, c.listen = m.Muted, m.Listen
 	c.src.SetDelay(m.DelayMs)
 }
 
@@ -57,9 +58,10 @@ func (s *Studio) AddMic(m Mic) (Mic, error) {
 	if slices.ContainsFunc(s.set.Mics, func(x Mic) bool { return x.Device == m.Device && x.System == m.System }) {
 		return m, ErrBusy
 	}
-	m.ID, m.Volume, m.Muted, m.DelayMs = random(8), 100, false, 0
+	m.ID, m.Volume, m.Muted, m.DelayMs, m.Listen = random(8), 100, false, 0, false
 	s.set.Mics = append(s.set.Mics, m)
 	s.e.Do(func() { s.openMic(m) })
+	s.tendEars()
 	s.keep()
 	return m, nil
 }
@@ -79,6 +81,7 @@ func (s *Studio) ChangeMic(n Mic) error {
 		m.Name, m.Muted = n.Name, n.Muted
 		m.Volume, m.DelayMs = min(max(n.Volume, 0), 100), min(max(n.DelayMs, 0), 2000)
 		s.e.Do(func() { s.mics[m.ID].apply(*m) })
+		s.tendEars()
 		s.keep()
 		return nil
 	}
@@ -94,6 +97,7 @@ func (s *Studio) RemoveMic(id string) error {
 	s.set.Mics = slices.DeleteFunc(s.set.Mics, func(m Mic) bool { return m.ID == id })
 	_ = s.set.checkAuto()
 	s.e.Do(func() { s.closeMic(id) })
+	s.tendEars()
 	s.keep()
 	return nil
 }
@@ -105,6 +109,7 @@ type Devices struct {
 	Windows  []motor.Device `json:"windows"`
 	Mics     []motor.Device `json:"mics"`
 	Speakers []motor.Device `json:"speakers"`
+	Playing  string         `json:"playing"` // the speaker Windows uses now
 }
 
 func (s *Studio) Devices() Devices {
@@ -120,5 +125,6 @@ func (s *Studio) Devices() Devices {
 		}
 		*l = slices.DeleteFunc(*l, func(x motor.Device) bool { return x.ID == "DUMMY" })
 	}
+	d.Playing = motor.DefaultSpeaker()
 	return d
 }

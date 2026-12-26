@@ -50,12 +50,19 @@ type one struct {
 	movedAt time.Time
 	again   time.Time
 	deaf    bool // a window whose sound is being taken again
+	// Its sound: out of the program, in the headphones, without any, and where it goes now.
+	quiet, listen, dumb bool
+	once                bool // a video that starts when it goes on air: it is not woken before
+	way                 way
 }
 
 type channel struct {
 	src   motor.Source
 	meter *motor.Meter
 	at    int // of the program
+
+	quiet, listen bool
+	way           way
 }
 
 // Studio is the open studio.
@@ -96,6 +103,8 @@ type Studio struct {
 	encoder   string
 	monitors  map[string]*motor.Monitor
 	saveErr   error
+	earsHeld  bool        // nothing is heard: it would go out twice
+	earsLater bool        // a change of what is heard is not finished
 	easy      atomic.Bool // the page has to cost as little as it can
 	copied    time.Time   // when the last copy of the settings was made
 	notice    string      // something the person should know, by code
@@ -162,6 +171,9 @@ func Open(opt Options) (*Studio, error) {
 	s.listenLayer()
 	e.Do(func() {
 		s.fade = motor.NewFade(s.size())
+		if d := s.set.Ears; d.Device != "" {
+			motor.SetEars(motor.Device{ID: d.Device, Name: d.Name})
+		}
 		s.openStage()
 		s.openAll()
 		if o := s.open[s.set.Program]; o != nil {
@@ -350,6 +362,7 @@ func (s *Studio) goTo(id string, cut bool) error {
 		if files {
 			s.cells()
 		}
+		s.route()
 	})
 	s.show()
 	s.keep()
@@ -467,6 +480,9 @@ func (s *Studio) watch() {
 			})
 			s.rescue(now)
 			s.tendGraphics(now)
+			s.tendEars()
+		} else if s.earsLater {
+			s.e.Do(s.route)
 		}
 		if nets != nil {
 			s.lostNets = lost

@@ -89,7 +89,7 @@ export function Editor({ s, first, onDone }: { s: State; first: Graphic; onDone:
           <Part title="Contenido">
             {g.kind === "lower" ? (
               <>
-                <Toggle label="Usar el nombre de cada toma" help="Cambia solo al pasar de una toma a otra. El nombre se escribe en los ajustes de la toma." on={g.follow} onChange={(follow) => set({ follow })} testId="follow" />
+                <Toggle label="Usar el nombre de cada escena" help="Cambia solo al pasar de una escena a otra. El nombre se escribe en los ajustes de la escena." on={g.follow} onChange={(follow) => set({ follow })} testId="follow" />
                 {g.follow ? null : <><Field label="Nombre" value={g.title} onChange={(title) => set({ title })} placeholder="Lucía Marroquín" testId="g-title" /><Field label="Segunda línea" value={g.subtitle} onChange={(subtitle) => set({ subtitle })} placeholder="Conductora" testId="g-subtitle" /></>}
               </>
             ) : null}

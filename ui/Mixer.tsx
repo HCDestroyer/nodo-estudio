@@ -107,7 +107,7 @@ export function MixerFields({ s, take, mixer, onChange }: { s: State; take: stri
       {mixer?.by === "net" ? <Field label="Dirección del ATEM" value={mixer.address ?? ""} onChange={(address) => onChange({ ...mixer, address })} placeholder="192.168.1.240" help="La muestra el programa ATEM Setup. No hace falta instalar nada más." testId="mixer-address" /> : null}
       {mixer && live.length ? (
         <>
-          <p className="text-[13px] text-[var(--muted)]">El nombre en pantalla cambia con la cámara del ATEM. Sin nombre, sale el de la toma.</p>
+          <p className="text-[13px] text-[var(--muted)]">El nombre en pantalla cambia con la cámara del ATEM. Sin nombre, sale el de la escena.</p>
           {live.map((i) => (
             <div key={i.id} className="flex flex-wrap gap-3">
               <div className="min-w-0 flex-1 basis-40"><Field label={i.name} value={mixer.names?.[i.id]?.title ?? ""} onChange={(title) => name(i.id, { title })} placeholder="Nombre" testId={`mixer-name-${i.id}`} /></div>

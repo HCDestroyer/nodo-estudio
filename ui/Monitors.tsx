@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
 import { Button, Label, Slider } from "@heroui/react";
 import { act, type State } from "./api";
 import { useCell } from "./sheet";
@@ -15,6 +15,9 @@ export function coverMonitors() {
     watchers.forEach((f) => f());
   };
 }
+
+/** While something covers the monitors the page draws them itself: their places would be black. */
+const useCovered = () => useSyncExternalStore((f) => { watchers.add(f); return () => void watchers.delete(f); }, () => covers > 0);
 
 /** The top of what the page may use without passing under a monitor that the program draws, at the bottom of the window. */
 let lowest = () => 0;
@@ -69,7 +72,8 @@ function usePlaces(on: boolean, places: Record<string, RefObject<HTMLDivElement 
 }
 
 function Screen({ title, name, tone, cell, place, native }: { title: string; name: string; tone: "ready" | "air"; cell: number; place: RefObject<HTMLDivElement | null>; native: boolean }) {
-  const canvas = useCell(native ? -1 : cell);
+  const covered = useCovered();
+  const canvas = useCell(native && !covered ? -1 : cell);
   const air = tone === "air";
   return (
     // As wide as there is room for, without pushing the takes out of the window.
@@ -80,7 +84,7 @@ function Screen({ title, name, tone, cell, place, native }: { title: string; nam
       </div>
       <div className="p-0.5" style={{ background: air ? "var(--air)" : "var(--accent)" }}>
         <div ref={place} className="aspect-video w-full bg-black">
-          {native ? null : <canvas ref={canvas} width={320} height={180} className="block h-full w-full" />}
+          <canvas ref={canvas} width={320} height={180} className="block h-full w-full" data-testid={`monitor-${tone}`} />
         </div>
       </div>
     </div>

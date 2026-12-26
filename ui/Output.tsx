@@ -61,7 +61,7 @@ export function OutputView({ s }: { s: State }) {
         {more ? (
           <>
             <Card title="Si algo falla">
-              <Toggle label="Pasar a la espera si una cámara se cae" help="Si la toma al aire se queda sin imagen, sale la pantalla de espera en vez de cortarse." on={o.emergencyCut} onChange={(emergencyCut) => set({ emergencyCut })} />
+              <Toggle label="Pasar a la espera si una cámara se cae" help="Si la escena al aire se queda sin imagen, sale la pantalla de espera en vez de cortarse." on={o.emergencyCut} onChange={(emergencyCut) => set({ emergencyCut })} />
               <Toggle label="Seguir al aire si la computadora se reinicia" help="Al entrar a Windows se abre solo y sigue donde iba. Si lo terminas tú, no vuelve." on={o.startup} onChange={(startup) => set({ startup })} testId="startup" />
             </Card>
             <Card title="Nombre del programa">
@@ -114,7 +114,7 @@ function RemoteCard() {
   const [url, setUrl] = useState("");
   const turn = (on: boolean) => act<{ url: string }>("remote", { on }).then((r) => setUrl(r.url), say);
   return (
-    <Card title="Mando desde el teléfono" help="Cambia de toma desde un teléfono que esté en la misma red. Solo puede manejar el programa: no ve la dirección ni las claves.">
+    <Card title="Mando desde el teléfono" help="Cambia de escena desde un teléfono que esté en la misma red. Solo puede manejar el programa: no ve la dirección ni las claves.">
       <Toggle label="Encender el mando" on={Boolean(url)} onChange={turn} testId="remote" />
       {url ? <><Code text={url} label="Código para abrir el mando" /><p className="text-sm text-[var(--muted)]">Escanéalo con la cámara del teléfono. Al apagar el mando, el código deja de servir.</p></> : null}
     </Card>

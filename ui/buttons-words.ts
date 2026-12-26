@@ -6,7 +6,7 @@ export interface Pad { id: string; name: string; color: string; key: string; ste
 
 /** What a button can do (as in estudio/buttons.go). `of` says what has to be chosen next. */
 export const DEEDS: { id: string; name: string; of?: "take" | "graphic" | "mic" | "game" }[] = [
-  { id: "take", name: "Pasar una toma al aire", of: "take" },
+  { id: "take", name: "Pasar una escena al aire", of: "take" },
   { id: "go", name: "Pasar lo que está en previa" },
   { id: "graphic", name: "Mostrar u ocultar un gráfico", of: "graphic" },
   { id: "play", name: "Marcador, tiempo o letras", of: "game" },

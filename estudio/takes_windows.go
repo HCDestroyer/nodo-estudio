@@ -115,7 +115,9 @@ func (s *Studio) fillMix(o *one, t Take) {
 func (s *Studio) soundOf(o *one, t Take) {
 	if o.src != 0 {
 		o.src.SetVolume(gain(t.Volume))
-		o.src.SetMuted(t.Muted || !t.Sound)
+		o.quiet, o.listen, o.dumb = t.Muted || !t.Sound, t.Listen && t.Sound, !t.Sound
+		o.once = t.Kind == KindVideo && !t.Loop
+		s.route()
 	}
 }
 
@@ -134,6 +136,7 @@ func (s *Studio) closeTake(id string) {
 	}
 	o.scene.Release()
 	if o.src != 0 {
+		o.way.wake(o.src, false)
 		o.src.Keep(false)
 		o.src.Release()
 	}
@@ -218,7 +221,7 @@ func (s *Studio) ChangeTake(n Take) error {
 	}
 	next := *t
 	next.Name, next.Title, next.Subtitle, next.Sound, next.Volume, next.Muted, next.Loop = n.Name, n.Title, n.Subtitle, n.Sound, n.Volume, n.Muted, n.Loop
-	next.Mixer, next.Group = n.Mixer, n.Group
+	next.Mixer, next.Group, next.Listen = n.Mixer, n.Group, t.Listen && n.Sound
 	moved := (t.Kind == KindStream || t.Kind == KindWeb) && n.URL != "" && n.URL != t.URL
 	if moved {
 		next.URL = n.URL

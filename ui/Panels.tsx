@@ -24,7 +24,7 @@ export function Panels({ s, open, onClose }: { s: State; open: boolean; onClose:
     act(what, more).then(() => { setName(""); setMine(null); onClose(); }, say).finally(() => setBusy(false));
   };
   const rename = () => { if (mine?.trim() && mine.trim() !== s.name) act("over", { name: mine.trim() }).catch(say); setMine(null); };
-  const takes = (n: number) => (n === 1 ? "1 toma" : `${n} tomas`);
+  const takes = (n: number) => (n === 1 ? "1 escena" : `${n} escenas`);
   return (
     <>
       <Dialog open={open && !removing} onClose={onClose} title="Paneles" footer={<Button variant="secondary" onPress={onClose}>Volver</Button>}>
@@ -59,7 +59,7 @@ export function Panels({ s, open, onClose }: { s: State; open: boolean; onClose:
         </div>
       </Dialog>
       <Ask open={Boolean(removing)} onClose={() => setRemoving(null)} title={`¿Borrar «${removing?.name ?? ""}»?`} yes="Borrar" danger onYes={() => act("removePanel", { id: removing?.id }).catch(say)}>
-        <p>Se borran sus tomas, sus gráficos y su programación. No se puede deshacer. Tus videos y fotos originales no se tocan.</p>
+        <p>Se borran sus escenas, sus gráficos y su programación. No se puede deshacer. Tus videos y fotos originales no se tocan.</p>
       </Ask>
     </>
   );

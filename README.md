@@ -9,36 +9,36 @@ cámaras, con vista previa y programa.
 
 ## Qué hace
 
-- **Todo es una toma.** Una cámara, una capturadora, un teléfono, una señal por red, la pantalla, un video, una imagen, una página web o varias juntas. Un clic
+- **Todo es una escena.** Una cámara, una capturadora, un teléfono, una señal por red, la pantalla, un video, una imagen, una página web o varias juntas. Un clic
   la prepara en la previa y «Fundir» o «Cortar» la pasa al aire. Doble clic la pasa directo.
-- **Hasta 32 tomas en orden:** grupos con nombre y un buscador. Las teclas `1` a `9` siguen a las que se ven.
+- **Hasta 32 escenas en orden:** grupos con nombre y un buscador. Las teclas `1` a `9` siguen a las que se ven.
 - **Cambio automático:** pasa de una cámara a otra con el tiempo de cada una y se salta las que no tengan imagen. Si alguien
   cambia a mano, espera hasta que le digan que siga.
-- **Canal automático:** listas de videos, imágenes y tomas, cada una a su hora y en sus días, con publicidad cada cierto tiempo
+- **Canal automático:** listas de videos, imágenes y escenas, cada una a su hora y en sus días, con publicidad cada cierto tiempo
   o con un botón. Un video interrumpido sigue donde iba.
 - **Cámaras por música o por voz:** cambian con los golpes de la música, o muestran a quien habla.
-- **Paneles:** el estudio entero (tomas, sonido, gráficos y programación) se guarda con un nombre. Al crear uno se elige para
+- **Paneles:** el estudio entero (escenas, sonido, gráficos y programación) se guarda con un nombre. Al crear uno se elige para
   qué es: Deportes, Noticias, Canal, En la calle, Concierto, Entrevista o podcast, e Iglesia o conferencia. Llega con sus
-  tomas, gráficos y botones preparados.
-- **Repeticiones:** guarda los últimos segundos y los pasa otra vez, más lento si se quiere, y vuelve a la toma de antes.
+  escenas, gráficos y botones preparados.
+- **Repeticiones:** guarda los últimos segundos y los pasa otra vez, más lento si se quiere, y vuelve a la escena de antes.
 - **Marcador deportivo** con cronómetro y cuenta atrás, que se lleva también desde el teléfono. Los patrocinadores salen debajo,
   al lado, por turnos en su lugar o en cada anotación.
-- **Panel de botones** propio: cada botón hace uno o varios pasos (toma, gráfico, repetición, publicidad, sonido, grabación,
+- **Panel de botones** propio: cada botón hace uno o varios pasos (escena, gráfico, repetición, publicidad, sonido, grabación,
   enlace), con color y tecla, y se usa también desde el teléfono.
 - **ReelStore:** su salida va encima de la imagen, sus capas se encienden con los botones y el programa se acomoda solo en el
   hueco de una publicidad en L.
 - **Apuntador** en otra pantalla y **letras de canciones** por páginas.
-- **Ventanas, videos que se repiten y salvapantallas** como tomas.
+- **Ventanas, videos que se repiten y salvapantallas** como escenas.
 - **Gráficos encima de la imagen**, con su biblioteca: tercios inferiores en diez estilos, logo, publicidad (imágenes y
   videos con su orden, tiempo y transición), texto que corre, reloj y páginas web con fondo transparente. Cada uno se
-  arrastra a donde haga falta y se enciende con un botón. El nombre de la toma al aire puede salir solo.
-- **Sonido** de consolas, micrófonos, tomas y de la propia computadora, con medidor, volumen, silencio y retraso por canal.
-- **Teléfonos como cámaras** con un código QR, y **mando desde el teléfono** para cambiar de toma.
+  arrastra a donde haga falta y se enciende con un botón. El nombre de la escena al aire puede salir solo.
+- **Sonido** de consolas, micrófonos, escenas y de la propia computadora, con medidor, volumen, silencio y retraso por canal.
+- **Teléfonos como cámaras** con un código QR, y **mando desde el teléfono** para cambiar de escena.
 - **Barra de estadísticas** siempre a la vista: la computadora, el programa y la transmisión, con cada conexión
   por separado cuando sale por varias. El detalle aparece al pasar el ratón o con un clic, y en color lo que va mal.
-- **Revisión antes de salir:** tomas, sonido, destino, conexiones, tarjeta de video y disco.
-- **Señales por red como tomas:** SRT (llamando o esperando), UDP y RTP (también multicast), HLS, RTSP y RTMP, con su sonido.
-- **Transmite** por SRT, RTMP, HLS, UDP o RTP a cualquier servidor. Si se corta, vuelve a conectar solo y las tomas siguen cambiando.
+- **Revisión antes de salir:** escenas, sonido, destino, conexiones, tarjeta de video y disco.
+- **Señales por red como escenas:** SRT (llamando o esperando), UDP y RTP (también multicast), HLS, RTSP y RTMP, con su sonido.
+- **Transmite** por SRT, RTMP, HLS, UDP o RTP a cualquier servidor. Si se corta, vuelve a conectar solo y las escenas siguen cambiando.
 - **Varias conexiones a la vez** (cable, Wi‑Fi, datos móviles o varias direcciones de una misma tarjeta) hacia un servidor que lo admita, bajando la calidad cuando
   no alcanza y subiéndola cuando hay lugar.
 - **Un servidor Nodo, desde aquí:** se conecta con un enlace del panel. Título, descripción y destinos se manejan desde el
@@ -46,7 +46,7 @@ cámaras, con vista previa y programa.
 - **Control de un ATEM**, por USB o por red: elegir cámara, cortar y fundir, ver cuál está al aire y poner en pantalla el
   nombre de quien está en ella. Su imagen entra como una cámara más.
 - **Graba aparte** en la computadora, con buena calidad aunque el internet falle.
-- **Pantalla de espera automática** si la toma al aire se queda sin imagen.
+- **Pantalla de espera automática** si la escena al aire se queda sin imagen.
 - **Vuelve sola al aire** si el programa se cierra por un fallo o se congela, y al encender la computadora si se le pide.
 - **Computadoras modestas:** el modo ligero trabaja a 720p y 30 cuadros, y las miniaturas solo se dibujan cuando alguien las mira.
 
@@ -57,7 +57,7 @@ varias conexiones, seguir al aire si la computadora se apaga y repartir la seña
 
 | Tecla | Hace |
 |---|---|
-| `1` a `9` | Prepara esa toma |
+| `1` a `9` | Prepara esa escena |
 | `F` | Fundir |
 | `C` | Cortar |
 

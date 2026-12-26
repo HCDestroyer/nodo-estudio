@@ -39,11 +39,11 @@ export function TakeEditor({ s, take, onClose }: { s: State; take: Take; onClose
         </>
       )}>
         <div className="flex flex-col gap-5">
-          <Field label="Nombre de la toma" value={t.name} onChange={(name) => set({ name })} testId="take-name" />
-          <Field label="Nombre en pantalla" value={t.title ?? ""} onChange={(title) => set({ title })} placeholder="Lucía Marroquín" help="Sale con «Nombre de la toma» cuando está al aire. El estilo se elige en Gráficos." testId="take-title" />
+          <Field label="Nombre de la escena" value={t.name} onChange={(name) => set({ name })} testId="take-name" />
+          <Field label="Nombre en pantalla" value={t.title ?? ""} onChange={(title) => set({ title })} placeholder="Lucía Marroquín" help="Sale con «Nombre de la escena» cuando está al aire. El estilo se elige en Gráficos." testId="take-title" />
           <Field label="Segunda línea" value={t.subtitle ?? ""} onChange={(subtitle) => set({ subtitle })} placeholder="Conductora" />
           <GroupField takes={s.takes} value={t.group ?? ""} onChange={(group) => set({ group })} />
-          {take.kind === "stream" ? <Field label="Dirección de la señal" value={t.url ?? ""} onChange={(url) => set({ url })} help="Al cambiarla, la toma pasa a la señal nueva, también si está al aire." testId="take-url" /> : null}
+          {take.kind === "stream" ? <Field label="Dirección de la señal" value={t.url ?? ""} onChange={(url) => set({ url })} help="Al cambiarla, la escena pasa a la señal nueva, también si está al aire." testId="take-url" /> : null}
           {take.kind === "web" ? (
             <>
               <div className="flex flex-col gap-1.5">
@@ -59,7 +59,7 @@ export function TakeEditor({ s, take, onClose }: { s: State; take: Take; onClose
           ) : null}
           {take.kind === "saver" && t.saver ? <SaverForm v={t.saver} onChange={(saver) => set({ saver })} /> : null}
           {take.kind === "video" ? <Toggle label="Repetir sin parar" help={t.loop ? "Al terminar empieza de nuevo." : "Empieza desde el principio cada vez que pasa al aire, y al terminar se queda en la última imagen."} on={t.loop ?? false} onChange={(loop) => set({ loop })} testId="take-loop" /> : null}
-          {hasSound ? <Toggle label="Usar su sonido" help="Se oye solo mientras la toma está al aire." on={t.sound} onChange={(sound) => set({ sound })} testId="take-sound" /> : null}
+          {hasSound ? <Toggle label="Usar su sonido" help="Se oye solo mientras la escena está al aire." on={t.sound} onChange={(sound) => set({ sound })} testId="take-sound" /> : null}
           {take.kind === "camera" ? <MixerFields s={s} take={take.id} mixer={t.mixer} onChange={(mixer) => set({ mixer })} /> : null}
           <div className="flex flex-wrap items-center gap-3">
             <span className="min-w-0 flex-1 basis-40 text-[15px] font-medium">Lugar: {at + 1} de {s.takes.length}</span>
@@ -67,7 +67,7 @@ export function TakeEditor({ s, take, onClose }: { s: State; take: Take; onClose
             <Button variant="secondary" isIconOnly className="size-11" isDisabled={at === s.takes.length - 1} aria-label="Mover después" onPress={() => move(1)}><ArrowRight size={18} aria-hidden /></Button>
           </div>
           {take.kind === "phone" ? <PhoneGuide s={s} id={take.id} /> : null}
-          {air ? <p className="text-sm text-[var(--muted)]">Está al aire: para quitarla, pasa antes a otra toma.</p> : null}
+          {air ? <p className="text-sm text-[var(--muted)]">Está al aire: para quitarla, pasa antes a otra escena.</p> : null}
         </div>
       </Dialog>
       <Ask open={removing} onClose={() => setRemoving(false)} title={`¿Quitar «${take.name}»?`} yes="Quitar" danger onYes={() => act("removeTake", { id: take.id }).then(onClose, say)}>

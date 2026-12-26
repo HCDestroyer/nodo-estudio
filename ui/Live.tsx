@@ -7,7 +7,7 @@ import { Buttons } from "./Buttons";
 import { MixerPanel, useTwice } from "./Mixer";
 import { Monitors } from "./Monitors";
 import { PrompterBar } from "./Prompter";
-import { mainReplay, ReplayBar } from "./Replay";
+import { mainReplay, ReplayBar, ReplayNow } from "./Replay";
 import { useCell } from "./sheet";
 import { ScoreControls } from "./ScoreControls";
 import { Sound } from "./Sound";
@@ -47,9 +47,16 @@ function Tile({ s, t, i, n, onEdit }: { s: State; t: Take; i: number; n: number;
   );
 }
 
+const DECKS = [{ id: "scenes", name: "Escenas" }, { id: "buttons", name: "Botones" }, { id: "replay", name: "Repetición" }] as const;
+type Deck = (typeof DECKS)[number]["id"];
+/** The one that was open, for when the person comes back from another screen. */
+let lastDeck: Deck = "scenes";
+
 export function Live({ s, onView }: { s: State; onView: (v: View) => void }) {
   const [editing, setEditing] = useState("");
   const [choosing, setChoosing] = useState(false);
+  const [deck, setDeck] = useState<Deck>(lastDeck);
+  const open = (d: Deck) => { lastDeck = d; setDeck(d); };
   const [group, setGroup] = useState("");
   const [words, setWords] = useState("");
   const groups = groupsOf(s.takes);
@@ -84,12 +91,16 @@ export function Live({ s, onView }: { s: State; onView: (v: View) => void }) {
       <AutoBar s={s} onOpen={() => onView("auto")} />
       <NodoLine s={s} onOpen={() => onView("output")} />
       <div className="flex flex-wrap items-start gap-5">
-        <section aria-labelledby="takes" className="flex min-w-0 flex-[3_1_34rem] flex-col gap-3">
+        <section aria-label="Escenas, botones y repetición" className="flex min-w-0 flex-[3_1_34rem] flex-col gap-3">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <h2 id="takes" className="text-base font-semibold">Tomas</h2>
-            <p className="min-w-0 flex-1 basis-56 text-sm text-[var(--muted)]">Un clic prepara, doble clic pasa al aire</p>
-            <Button variant="secondary" onPress={() => onView("add")} isDisabled={s.takes.length >= 32} data-testid="add"><Plus size={16} aria-hidden />Agregar toma</Button>
+            <div role="group" aria-label="Qué ver" className="flex min-w-0 flex-wrap gap-1">
+              {DECKS.map((d) => <Button key={d.id} variant={d.id === deck ? "secondary" : "ghost"} aria-pressed={d.id === deck} className="min-h-10 px-3.5 text-[15px] font-semibold" onPress={() => open(d.id)} data-testid={`deck-${d.id}`}>{d.name}</Button>)}
+            </div>
+            <p className="min-w-0 flex-1 basis-56 text-sm text-[var(--muted)]">{deck === "scenes" ? "Un clic prepara, doble clic pasa al aire" : deck === "replay" && s.replay.on ? "Toca una cámara para repetirla, o la tecla R" : ""}</p>
+            {deck === "scenes" ? <Button variant="secondary" onPress={() => onView("add")} isDisabled={s.takes.length >= 32} data-testid="add"><Plus size={16} aria-hidden />Agregar escena</Button> : null}
           </div>
+          {deck === "replay" ? null : <ReplayNow s={s} />}
+          <div className={deck === "scenes" ? "contents" : "hidden"}>
           {groups.length || s.takes.length > 8 ? (
             <div className="flex flex-wrap items-center gap-2">
               {groups.length ? (
@@ -97,18 +108,17 @@ export function Live({ s, onView }: { s: State; onView: (v: View) => void }) {
                   {["", ...groups].map((g) => <Button key={g} size="sm" variant={g === chosen ? "primary" : "secondary"} aria-pressed={g === chosen} className="min-h-9" onPress={() => setGroup(g)} data-testid="group">{g || "Todas"} <span className="opacity-70">{g ? s.takes.filter((t) => t.group === g).length : s.takes.length}</span></Button>)}
                 </div>
               ) : null}
-              {s.takes.length > 8 ? <SearchField aria-label="Buscar una toma" value={words} onChange={setWords} className="min-w-0 flex-[1_1_12rem]"><SearchField.Group><SearchField.SearchIcon /><SearchField.Input placeholder="Buscar una toma" data-testid="search" /><SearchField.ClearButton /></SearchField.Group></SearchField> : null}
+              {s.takes.length > 8 ? <SearchField aria-label="Buscar una escena" value={words} onChange={setWords} className="min-w-0 flex-[1_1_12rem]"><SearchField.Group><SearchField.SearchIcon /><SearchField.Input placeholder="Buscar una escena" data-testid="search" /><SearchField.ClearButton /></SearchField.Group></SearchField> : null}
             </div>
           ) : null}
-          {seen.length ? null : <p className="text-sm text-[var(--muted)]">Ninguna toma se llama así.</p>}
+          {seen.length ? null : <p className="text-sm text-[var(--muted)]">Ninguna escena se llama así.</p>}
           <div className="grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-3">
             {seen.map((t, n) => <Tile key={t.id} s={s} t={t} n={n} i={s.takes.indexOf(t)} onEdit={() => setEditing(t.id)} />)}
           </div>
-          {/* With nothing prepared they are two buttons in a row; before there is a take, nothing. */}
-          <div className={s.buttons.length || s.replay.on ? "contents" : s.takes.length > 1 ? "flex flex-wrap gap-3" : "hidden"}>
-            <Buttons s={s} />
-            <ReplayBar s={s} />
           </div>
+          {/* Always there: their keys work from any of the three. */}
+          <div className={deck === "buttons" ? "contents" : "hidden"}><Buttons s={s} /></div>
+          {deck === "replay" ? <ReplayBar s={s} /> : null}
           <ScoreControls s={s} />
           <WordsControls s={s} />
           <PrompterBar s={s} />

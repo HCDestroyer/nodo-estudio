@@ -62,11 +62,11 @@ export function AddTake({ s, onDone }: { s: State; onDone: () => void }) {
   const body: Record<Way, () => ReactNode> = {
     camera: () => (
       <Block title="Conectadas a esta computadora" help="Un mezclador ATEM o una capturadora por USB aparece aquí como una cámara. Si está abierta en otro programa, ciérralo primero." again={look}>
-        {found ? found.cameras.length ? <ul className="divide-y divide-[var(--separator)]">{found.cameras.map((d) => row(d.id, d.name, { kind: "camera", device: d.id, name: d.name }, used(d.id) ? "Ya está en tus tomas" : undefined))}</ul> : <p>No hay ninguna. Conéctala y busca otra vez.</p> : <Looking />}
+        {found ? found.cameras.length ? <ul className="divide-y divide-[var(--separator)]">{found.cameras.map((d) => row(d.id, d.name, { kind: "camera", device: d.id, name: d.name }, used(d.id) ? "Ya está en tus escenas" : undefined))}</ul> : <p>No hay ninguna. Conéctala y busca otra vez.</p> : <Looking />}
       </Block>
     ),
     phone: () => phone ? (
-      <Block title="Usa un teléfono como cámara"><PhoneGuide s={s} id={phone} /><div><Button onPress={onDone}>{s.has[phone] ? "Listo" : "Seguir en las tomas"}</Button></div></Block>
+      <Block title="Usa un teléfono como cámara"><PhoneGuide s={s} id={phone} /><div><Button onPress={onDone}>{s.has[phone] ? "Listo" : "Seguir en las escenas"}</Button></div></Block>
     ) : (
       <Block title="Usa un teléfono como cámara" help="Llega por la red Wi-Fi, con su sonido. Puedes agregar varios.">
         <div><Button isDisabled={busy} onPress={() => add({ kind: "phone", name: "Teléfono" }, true)} data-testid="add-phone">Mostrar el código</Button></div>
@@ -75,11 +75,11 @@ export function AddTake({ s, onDone }: { s: State; onDone: () => void }) {
     screen: () => (
       <>
         <Block title="Pantallas" again={look}>{found ? <ul className="divide-y divide-[var(--separator)]">{found.screens.map((d, i) => row(d.id, found.screens.length > 1 ? `Pantalla ${i + 1}` : "Esta pantalla", { kind: "screen", device: d.id, name: found.screens.length > 1 ? `Pantalla ${i + 1}` : "Pantalla" }, d.name))}</ul> : <Looking />}</Block>
-        <Block title="Programas abiertos" help="Solo sale esa ventana, aunque la tape otra, pero no la minimices. Su sonido se enciende en los ajustes de la toma.">{found ? found.windows.length ? <ul className="divide-y divide-[var(--separator)]">{found.windows.map((d) => row(d.id, d.name, { kind: "window", device: d.id, name: d.name.replace(/^\[.*?\]:?\s*/, "").slice(0, 40) || "Programa" }))}</ul> : <p>No hay ninguno abierto.</p> : <Looking />}</Block>
+        <Block title="Programas abiertos" help="Solo sale esa ventana, aunque la tape otra, pero no la minimices. Su sonido se enciende en los ajustes de la escena.">{found ? found.windows.length ? <ul className="divide-y divide-[var(--separator)]">{found.windows.map((d) => row(d.id, d.name, { kind: "window", device: d.id, name: d.name.replace(/^\[.*?\]:?\s*/, "").slice(0, 40) || "Programa" }))}</ul> : <p>No hay ninguno abierto.</p> : <Looking />}</Block>
       </>
     ),
     file: () => (
-      <Block title="Un archivo de esta computadora" help="El video empieza de nuevo al terminar. Puedes cambiarlo en los ajustes de la toma.">
+      <Block title="Un archivo de esta computadora" help="El video empieza de nuevo al terminar. Puedes cambiarlo en los ajustes de la escena.">
         <div className="flex flex-wrap gap-3">
           <Button variant="secondary" isDisabled={busy} onPress={() => pick("image")}><Image size={18} aria-hidden />Elegir imagen</Button>
           <Button variant="secondary" isDisabled={busy} onPress={() => pick("video")}><AppWindow size={18} aria-hidden />Elegir video</Button>
@@ -98,7 +98,7 @@ export function AddTake({ s, onDone }: { s: State; onDone: () => void }) {
   return (
     <main className="min-h-0 flex-1 overflow-y-auto p-5">
       <div className="mx-auto flex max-w-5xl flex-col gap-5">
-        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Agregar una toma</h2><Button variant="secondary" onPress={onDone}>Volver</Button></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Agregar una escena</h2><Button variant="secondary" onPress={onDone}>Volver</Button></div>
         <div className="flex flex-wrap items-start gap-6">
           <nav aria-label="Qué agregar" className="flex min-w-0 flex-[1_1_15rem] flex-col gap-1.5">
             {KINDS.map((k) => <Button key={k.id} variant={way === k.id ? "secondary" : "ghost"} aria-current={way === k.id} className="big-button min-h-12 w-full justify-start gap-3 text-left" onPress={() => setWay(k.id)} data-testid={`way-${k.id}`}><k.icon size={20} aria-hidden className={`shrink-0 ${way === k.id ? "text-[var(--accent)]" : ""}`} />{k.name}</Button>)}
@@ -147,7 +147,7 @@ function Web({ s, busy, onAdd }: { s: State; busy: boolean; onAdd: (t: Partial<T
     <Block title="Una página web" help="Se abre dentro del estudio, del tamaño de la imagen. Sirve para un marcador, un mapa, una presentación o la pantalla de publicidad de otro programa.">
       <Field label="Dirección" value={url} onChange={setUrl} placeholder="https://" testId="web-url" />
       <Field label="Nombre" value={name} onChange={setName} placeholder="Marcador" />
-      <Toggle label="Usar su sonido" help="Se oye solo mientras la toma está al aire." on={sound} onChange={setSound} testId="web-sound" />
+      <Toggle label="Usar su sonido" help="Se oye solo mientras la escena está al aire." on={sound} onChange={setSound} testId="web-sound" />
       <div><Button isDisabled={busy || !url.trim()} onPress={add} data-testid="add-web">Agregar</Button></div>
     </Block>
   );
@@ -161,7 +161,7 @@ function Mix({ s, busy, onAdd }: { s: State; busy: boolean; onAdd: (t: Partial<T
   const chosen = parts.slice(0, layout.parts);
   const name = (id: string) => s.takes.find((t) => t.id === id)?.name ?? "";
   return (
-    <Block title="Elige cómo se reparten" help="Después toca las tomas en orden: la primera va en el lugar 1.">
+    <Block title="Elige cómo se reparten" help="Después toca las escenas en orden: la primera va en el lugar 1.">
       <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
         {LAYOUTS.map((l) => (
           <Button key={l.id} variant="ghost" aria-pressed={l.id === layout.id} className={`big-button flex h-auto w-full flex-col gap-2 rounded-xl p-2 ${l.id === layout.id ? "ring-2 ring-[var(--accent)]" : "ring-1 ring-[var(--border)]"}`} onPress={() => setLayout(l)}>
@@ -177,8 +177,8 @@ function Mix({ s, busy, onAdd }: { s: State; busy: boolean; onAdd: (t: Partial<T
         })}
       </ul>
       <div className="flex flex-wrap items-center gap-4">
-        <Button isDisabled={busy || chosen.length !== layout.parts} onPress={() => onAdd({ kind: "mix", layout: layout.id, parts: chosen, name: chosen.map(name).join(" y ").slice(0, 60) })} data-testid="add-mix">Agregar toma</Button>
-        {usable.length < layout.parts ? <p className="text-sm text-[var(--muted)]">Primero agrega {layout.parts} tomas.</p> : chosen.length !== layout.parts ? <p className="text-sm text-[var(--muted)]">Faltan {layout.parts - chosen.length} por elegir.</p> : null}
+        <Button isDisabled={busy || chosen.length !== layout.parts} onPress={() => onAdd({ kind: "mix", layout: layout.id, parts: chosen, name: chosen.map(name).join(" y ").slice(0, 60) })} data-testid="add-mix">Agregar escena</Button>
+        {usable.length < layout.parts ? <p className="text-sm text-[var(--muted)]">Primero agrega {layout.parts} escenas.</p> : chosen.length !== layout.parts ? <p className="text-sm text-[var(--muted)]">Faltan {layout.parts - chosen.length} por elegir.</p> : null}
       </div>
     </Block>
   );

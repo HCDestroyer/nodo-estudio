@@ -1,6 +1,7 @@
 package estudio
 
 import (
+	"maps"
 	"math"
 	"sync"
 	"time"
@@ -41,20 +42,23 @@ func (s *Studio) listen() {
 		if !s.mu.TryLock() {
 			continue
 		}
-		meters := map[string]*motor.Meter{}
+		meters, quiet := map[string]*motor.Meter{}, map[string]bool{}
 		for id, o := range s.open {
 			if o.meter != nil {
-				meters[id] = o.meter
+				meters[id], quiet[id] = o.meter, o.quiet
 			}
 		}
 		for id, c := range s.mics {
-			meters[id] = c.meter
+			meters[id], quiet[id] = c.meter, c.quiet
 		}
 		got := make(map[string]float32, len(meters))
 		s.level.mu.Lock()
 		for id, m := range meters {
 			v := m.Peak()
 			got[id] = float32(math.Round(float64(max(v, -100)*10)) / 10)
+			if quiet[id] { // only in the headphones: the program does not have it
+				continue
+			}
 			if v > audible {
 				s.level.heard[id] = now
 			}
@@ -65,7 +69,9 @@ func (s *Studio) listen() {
 		s.level.now = got
 		s.level.mu.Unlock()
 		if len(got) > 0 {
-			s.hear(got, now)
+			out := maps.Clone(got)
+			maps.DeleteFunc(out, func(id string, _ float32) bool { return quiet[id] })
+			s.hear(out, now)
 		}
 		s.mu.Unlock()
 	}

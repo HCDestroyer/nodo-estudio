@@ -73,7 +73,7 @@ var (
 func firstGraphics() []Graphic {
 	base := Graphic{Color: "#b8ff3d", Font: "modern", Size: 100, Motion: "slide-left", Items: []Item{}}
 	names, clock := base, base
-	names.ID, names.Name, names.Kind, names.Style, names.Follow, names.On, names.X, names.Y = "names", "Nombre de la toma", GraphicLower, "barra", true, true, 5, 90
+	names.ID, names.Name, names.Kind, names.Style, names.Follow, names.On, names.X, names.Y = "names", "Nombre de la escena", GraphicLower, "barra", true, true, 5, 90
 	clock.ID, clock.Name, clock.Kind, clock.Style, clock.Motion, clock.X, clock.Y = "clock", "Reloj", GraphicClock, "caja", "fade", 96, 6
 	return []Graphic{names, clock}
 }

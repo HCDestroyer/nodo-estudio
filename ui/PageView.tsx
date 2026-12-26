@@ -114,7 +114,7 @@ export function PageView({ take, onClose }: { take: Take; onClose: () => void })
     )}>
       <div className="flex flex-col items-center gap-3">
         <canvas ref={canvas} width={1280} height={720} tabIndex={0} role="application" aria-label={`Página de ${take.name}. Escape para salir.`} aria-busy={!seen} className="block aspect-video w-full touch-none bg-black outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--accent)]" style={{ maxWidth: "calc((100vh - 19rem) * 16 / 9)" }} data-testid="page" />
-        <p className="text-sm text-[var(--muted)]">Lo que haces aquí se ve igual en la toma. Si está al aire, lo ve el público: para escribir una contraseña, sácala antes.</p>
+        <p className="text-sm text-[var(--muted)]">Lo que haces aquí se ve igual en la escena. Si está al aire, lo ve el público: para escribir una contraseña, sácala antes.</p>
       </div>
     </Dialog>
   );

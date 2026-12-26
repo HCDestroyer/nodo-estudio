@@ -160,6 +160,7 @@ func (s *Studio) mute(id, how string) error {
 		if m := &s.set.Mics[i]; m.ID == id {
 			m.Muted = how == "off" || how == "" && !m.Muted
 			s.e.Do(func() { s.mics[id].apply(*m) })
+			s.tendEars()
 			s.keep()
 			return nil
 		}

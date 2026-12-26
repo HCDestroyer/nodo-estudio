@@ -5,7 +5,7 @@ Para quien lo usa es una sola app. Por dentro tiene partes que pueden fallar sin
 | Carpeta | Qué hace |
 |---|---|
 | `motor/` | Usa la biblioteca de OBS (`libobs`) desde Go, sin su ventana: captura, mezcla, comprime y graba. |
-| `estudio/` | El programa: tomas, sonido, gráficos, aire, grabación, revisión y lo que la página puede pedir. |
+| `estudio/` | El programa: escenas, sonido, gráficos, aire, grabación, revisión y lo que la página puede pedir. |
 | `uplink/` | Reparte la señal entre las redes de la computadora. |
 | `mixer/` | Controla un ATEM. Por red habla su protocolo; por USB usa el componente de Blackmagic. `mixer/sim` hace de ATEM en las pruebas. |
 | `ui/` | La interfaz, una página. Vive en otro proceso de Windows. |
@@ -18,7 +18,7 @@ Para quien lo usa es una sola app. Por dentro tiene partes que pueden fallar sin
   dibujan en el mismo instante que los medidores de sonido: cada vez que la ventana se redibuja cuesta.
 - **La red está fuera del motor.** El motor entrega la señal a un puerto de `127.0.0.1` y un mensajero propio la lleva por SRT.
   La salida SRT de OBS podía quedarse colgada para siempre al reconectar; con esto, un servidor caído no toca al motor.
-- **Nunca se espera a la red con el estudio detenido.** Abrir y cerrar una salida puede tardar segundos: las tomas siguen
+- **Nunca se espera a la red con el estudio detenido.** Abrir y cerrar una salida puede tardar segundos: las escenas siguen
   cambiando. Hay un solo intento de conexión a la vez.
 - **El control del ATEM no toca la imagen.** Su imagen entra como una cámara; si el control se pierde, nada se corta. Por
   USB corre en un proceso aparte (`nodo-estudio atem`): un fallo del componente de Blackmagic no llega al programa.
@@ -28,7 +28,7 @@ Para quien lo usa es una sola app. Por dentro tiene partes que pueden fallar sin
   no puede abrir archivos. RIST queda fuera: la biblioteca que trae el motor cierra el programa si su puerto está ocupado.
   Una señal que deja de llegar se nota a los 3 segundos (`still`) y se abre otra vez.
 - **Por UDP y RTP** la señal la pone en la red el propio programa (`estudio/wire.go`), con la red y el alcance del multicast.
-- **Los archivos del canal** son tomas escondidas (`roll-…`): se abren unos segundos antes, se dejan quietos en su primer cuadro
+- **Los archivos del canal** son escenas escondidas (`roll-…`): se abren unos segundos antes, se dejan quietos en su primer cuadro
   y al salir solo se suelta la pausa. Reiniciar un video que ya se ve deja un cuadro negro (`TestNoEmptyPicture` lo vigila).
 - **Un disco de red que no contesta no detiene el estudio:** el canal pregunta por cada archivo aparte (`reach`), se lo salta y
   lo dice.
@@ -43,7 +43,7 @@ Para quien lo usa es una sola app. Por dentro tiene partes que pueden fallar sin
 ## Seguridad
 
 - La página solo se sirve en `127.0.0.1`, con una clave que cambia en cada arranque.
-- El mando del teléfono está apagado de serie. Encendido, solo maneja lo que ya está preparado (tomas, gráficos, marcador,
+- El mando del teléfono está apagado de serie. Encendido, solo maneja lo que ya está preparado (escenas, gráficos, marcador,
   apuntador, repeticiones, publicidad y botones): no recibe direcciones, claves, enlaces, archivos ni dispositivos.
 - Un teléfono que quiera ser cámara necesita la clave que va en su código QR; la señal viaja cifrada.
 - La clave que da un servidor Nodo sirve para una sola transmisión y se guarda en los ajustes; la página y el teléfono no la

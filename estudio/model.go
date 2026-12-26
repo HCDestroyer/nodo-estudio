@@ -51,7 +51,8 @@ type Take struct {
 	Subtitle string `json:"subtitle,omitempty"`
 	// Sound says that the take's own sound is used, only while it is on air.
 	Sound  bool `json:"sound"`
-	Volume int  `json:"volume"` // 0 to 100; 100 is as it comes
+	Listen bool `json:"listen,omitempty"` // in the headphones, on air or not
+	Volume int  `json:"volume"`           // 0 to 100; 100 is as it comes
 	Muted  bool `json:"muted"`
 	// Mixer is the ATEM that sends this camera, to control it.
 	Mixer *Mixer `json:"mixer,omitempty"`
@@ -68,6 +69,7 @@ type Mic struct {
 	Volume  int    `json:"volume"`
 	Muted   bool   `json:"muted"`
 	DelayMs int    `json:"delayMs"`
+	Listen  bool   `json:"listen,omitempty"` // in the headphones
 }
 
 // Output is where the program goes and how.
@@ -98,6 +100,7 @@ type Settings struct {
 	Graphics []Graphic `json:"graphics"`
 	Designs  []Graphic `json:"designs"` // kept to be used again in any panel
 	Output   Output    `json:"output"`
+	Ears     Ears      `json:"ears"`
 	Nodo     NodoLink  `json:"nodo"`
 	Auto     Auto      `json:"auto"`
 	Replay   Replay    `json:"replay"`
@@ -116,6 +119,7 @@ var (
 	ErrOpen     = errors.New("cannot open")
 	ErrAddress  = errors.New("address")
 	ErrBusy     = errors.New("busy")
+	ErrEars     = errors.New("no ears") // the headphones were not chosen
 	ErrNoWay    = errors.New("no connection")
 	ErrEmpty    = errors.New("empty")    // nothing to play
 	ErrJoined   = errors.New("srtla in") // only a server puts together what comes by several connections
@@ -172,6 +176,9 @@ func (s *Settings) repair() {
 		s.Designs = []Graphic{}
 	}
 	for i := range s.Graphics {
+		if s.Graphics[i].Name == "Nombre de la toma" { // what a scene was called before
+			s.Graphics[i].Name = "Nombre de la escena"
+		}
 		if s.Graphics[i].Items == nil {
 			s.Graphics[i].Items = []Item{}
 		}

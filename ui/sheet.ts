@@ -10,18 +10,22 @@ const W = 320;
 const H = 180;
 const canvases = new Map<HTMLCanvasElement, number>();
 let running = false;
+let last: ImageBitmap | null = null;
+
+function paint(c: HTMLCanvasElement, cell: number, sheet: ImageBitmap) {
+  const x = (cell % COLS) * W;
+  const y = Math.floor(cell / COLS) * H;
+  if (y + H <= sheet.height) c.getContext("2d", { alpha: false })?.drawImage(sheet, x, y, W, H, 0, 0, c.width, c.height);
+}
 
 async function draw() {
   const r = await fetch("api/sheet.jpg");
   if (!r.ok) return;
   const sheet = await createImageBitmap(await r.blob());
   await nextLevels(220);
-  for (const [c, cell] of canvases) {
-    const x = (cell % COLS) * W;
-    const y = Math.floor(cell / COLS) * H;
-    if (y + H <= sheet.height) c.getContext("2d", { alpha: false })?.drawImage(sheet, x, y, W, H, 0, 0, c.width, c.height);
-  }
-  sheet.close();
+  for (const [c, cell] of canvases) paint(c, cell, sheet);
+  last?.close();
+  last = sheet;
 }
 
 async function run() {
@@ -45,6 +49,7 @@ export function useCell(cell: number) {
   useEffect(() => {
     const c = ref.current;
     if (!c || cell < 0) return;
+    if (last) paint(c, cell, last); // the next sheet takes a moment
     canvases.set(c, cell);
     if (!running) void run();
     return () => void canvases.delete(c);

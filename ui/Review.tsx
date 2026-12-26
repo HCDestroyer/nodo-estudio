@@ -7,7 +7,7 @@ import { checkWords, say } from "./words";
 
 const ICON = { ok: CheckCircle2, warn: AlertTriangle, bad: XCircle };
 const TONE = { ok: "text-[var(--accent)]", warn: "text-[var(--amber)]", bad: "text-[var(--air-text)]" };
-const FIX = { live: "Ver las tomas", sound: "Elegir sonido", output: "Abrir ajustes", add: "Agregar toma" };
+const FIX = { live: "Ver las escenas", sound: "Elegir sonido", output: "Abrir ajustes", add: "Agregar escena" };
 
 function Line({ c, s, onView }: { c: Check; s: State; onView: (v: View) => void }) {
   const w = checkWords(c, s);

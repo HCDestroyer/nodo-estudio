@@ -90,7 +90,7 @@ export function Library({ s }: { s: State }) {
         <div className="mx-auto flex max-w-6xl flex-col gap-4">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <h2 className="text-xl font-semibold">Gráficos</h2>
-            <p className="min-w-0 flex-1 basis-56 text-sm text-[var(--muted)]">Lo que va encima de la imagen, sea cual sea la toma. Sale también en la grabación.</p>
+            <p className="min-w-0 flex-1 basis-56 text-sm text-[var(--muted)]">Lo que va encima de la imagen, sea cual sea la escena. Sale también en la grabación.</p>
             <Button onPress={() => setChoosing(true)} data-testid="add-graphic"><Plus size={16} aria-hidden />Agregar gráfico</Button>
           </div>
           {s.noWeb ? <p role="alert" className="rounded-xl bg-[#2a2310] p-4 text-sm">Falta el componente que dibuja los gráficos: no saldrán en la imagen. Instala Nodo Estudio otra vez.</p> : null}

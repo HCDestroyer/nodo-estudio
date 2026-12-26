@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Label, Slider, Spinner } from "@heroui/react";
-import { Trash2, Volume2, VolumeX } from "lucide-react";
+import { Headphones, Trash2, Volume2, VolumeX } from "lucide-react";
 import { act, devices, onLevels, type Device, type Mic, type State, type Take } from "./api";
-import { Dialog } from "./Dialog";
+import { Ask, Dialog } from "./Dialog";
+import { EarsButton, EarsDialog, EarsHeld, type EarsFor } from "./Ears";
 import { GraphicSwitches } from "./graphics/Switches";
 import { say } from "./words";
 
 const FLOOR = -60;
+/** The takes that can bring sound of their own. */
+const WITH_SOUND = new Set(["camera", "phone", "window", "video", "web", "stream"]);
 
 /** The meter of a sound, drawn without React: it moves up to ten times a second, and its number, which nobody could read so fast, three. */
 export function Meter({ id, off }: { id: string; off?: boolean }) {
@@ -39,9 +42,9 @@ export function Meter({ id, off }: { id: string; off?: boolean }) {
   );
 }
 
-interface Channel { id: string; name: string; note?: string; volume: number; muted: boolean; set: (c: { volume?: number; muted?: boolean }) => void }
+interface Channel { id: string; name: string; note?: string; volume: number; muted: boolean; listen?: boolean; set: (c: { volume?: number; muted?: boolean }) => void; remove: () => void; take?: boolean }
 
-function Row({ c }: { c: Channel }) {
+function Row({ c, onListen, onRemove }: { c: Channel; onListen: () => void; onRemove: () => void }) {
   const [volume, setVolume] = useState(c.volume);
   const moving = useRef(false);
   const sent = useRef(0);
@@ -55,42 +58,55 @@ function Row({ c }: { c: Channel }) {
   };
   const one = (v: number | number[]) => (Array.isArray(v) ? v[0] ?? 0 : v);
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_2.75rem] items-center gap-x-3" data-testid="channel" data-name={c.name}>
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1.5 text-sm">
-          <span className="min-w-0 flex-1 break-words">{c.name}{c.note ? <span className="block text-xs text-[var(--muted)]">{c.note}</span> : null}</span>
-          <Meter id={c.id} off={c.muted} />
-        </div>
-        <Slider value={volume} minValue={0} maxValue={100} onChange={(v) => send(one(v), false)} onChangeEnd={(v) => send(one(v), true)} aria-label={`Volumen: ${c.name}`} className="fader w-full">
+    <li className="flex min-w-0 flex-col gap-1.5" data-testid="channel" data-name={c.name}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1.5 text-sm">
+        <span className="min-w-0 flex-1 break-words">{c.name}{c.note ? <span className="block text-xs text-[var(--muted)]">{c.note}</span> : null}</span>
+        <Meter id={c.id} off={c.muted && !c.listen} />
+      </div>
+      <div className="flex items-center gap-1.5">
+        <Slider value={volume} minValue={0} maxValue={100} onChange={(v) => send(one(v), false)} onChangeEnd={(v) => send(one(v), true)} aria-label={`Volumen: ${c.name}`} className="fader min-w-0 flex-1 pr-2">
           <Slider.Track><Slider.Fill /><Slider.Thumb /></Slider.Track>
         </Slider>
+        <Button isIconOnly variant="ghost" className={`size-11 shrink-0 ${c.listen ? "bg-[var(--accent)] text-black" : ""}`} aria-pressed={Boolean(c.listen)} aria-label={`${c.listen ? "Dejar de escuchar" : "Escuchar"} ${c.name}`} onPress={onListen} data-testid="listen"><Headphones size={19} aria-hidden /></Button>
+        <Button isIconOnly className={`size-11 shrink-0 ${c.muted ? "bg-[var(--foreground)] text-black" : "bg-[var(--default)] text-[var(--foreground)]"}`} aria-pressed={c.muted} aria-label={`${c.muted ? "Activar" : "Silenciar"} ${c.name}`} onPress={() => c.set({ muted: !c.muted })}>
+          {c.muted ? <VolumeX size={20} aria-hidden /> : <Volume2 size={20} aria-hidden />}
+        </Button>
+        <Button isIconOnly variant="ghost" className="size-11 shrink-0" aria-label={`Quitar ${c.name}`} onPress={onRemove} data-testid="sound-remove"><Trash2 size={18} aria-hidden /></Button>
       </div>
-      <Button isIconOnly className={`size-11 ${c.muted ? "bg-[var(--foreground)] text-black" : "bg-[var(--default)] text-[var(--foreground)]"}`} aria-pressed={c.muted} aria-label={`${c.muted ? "Activar" : "Silenciar"} ${c.name}`} onPress={() => c.set({ muted: !c.muted })}>
-        {c.muted ? <VolumeX size={20} aria-hidden /> : <Volume2 size={20} aria-hidden />}
-      </Button>
     </li>
   );
 }
 
 export function Sound({ s, onGraphics, choosing, onChoose }: { s: State; onGraphics: () => void; choosing: boolean; onChoose: (open: boolean) => void }) {
-  const ofMic = (m: Mic): Channel => ({ ...m, set: (c) => void act("changeMic", { mic: { ...m, ...c } }).catch(say) });
+  const [ears, setEars] = useState<EarsFor>(null);
+  const [leaving, setLeaving] = useState<Channel | null>(null);
+  const listen = (c: Channel) => (s.ears.device ? void act("listen", { id: c.id, on: !c.listen }).catch(say) : setEars({ id: c.id }));
+  const ofMic = (m: Mic): Channel => ({ ...m, remove: () => void act("removeMic", { id: m.id }).catch(say), set: (c) => void act("changeMic", { mic: { ...m, ...c } }).catch(say) });
   const program = s.takes.find((t) => t.id === s.program);
   const onAir = (t: Take) => t === program || Boolean(program?.parts?.includes(t.id));
-  const ofTake = (t: Take): Channel => ({ id: t.id, name: t.name, note: onAir(t) ? undefined : "Se oye cuando pasa al aire", volume: t.volume, muted: t.muted, set: (c) => void act("changeTake", { take: { ...t, ...c } }).catch(say) });
+  const ofTake = (t: Take): Channel => ({ id: t.id, name: t.name, take: true, listen: t.listen, remove: () => void act("changeTake", { take: { ...t, sound: false } }).catch(say), note: onAir(t) ? undefined : "Se oye cuando pasa al aire", volume: t.volume, muted: t.muted, set: (c) => void act("changeTake", { take: { ...t, ...c } }).catch(say) });
   const channels = [...s.mics.map(ofMic), ...s.takes.filter((t) => t.sound).map(ofTake)];
   return (
     <section aria-labelledby="sound" className="flex min-w-0 flex-[1_1_20rem] flex-col gap-4 rounded-2xl bg-[var(--surface)] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="sound" className="text-base font-semibold">Sonido</h2>
-        <Button variant="secondary" onPress={() => onChoose(true)} data-testid="equipment">Elegir sonido</Button>
+        <div className="flex flex-wrap gap-2">
+          <EarsButton s={s} onOpen={() => setEars({})} />
+          <Button variant="secondary" onPress={() => onChoose(true)} data-testid="equipment">Elegir sonido</Button>
+        </div>
       </div>
-      {channels.length ? <ul className="flex flex-col gap-4">{channels.map((c) => <Row key={c.id} c={c} />)}</ul> : <p className="text-sm text-[var(--muted)]">Aún no se oye nada.</p>}
+      <EarsHeld s={s} onOpen={() => setEars({})} />
+      {channels.length ? <ul className="flex flex-col gap-4">{channels.map((c) => <Row key={c.id} c={c} onListen={() => listen(c)} onRemove={() => setLeaving(c)} />)}</ul> : <p className="text-sm text-[var(--muted)]">Aún no se oye nada.</p>}
       <div className="flex flex-col gap-2.5 border-t border-[var(--border)] pt-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold">Gráficos en pantalla</h2><Button variant="secondary" onPress={onGraphics} data-testid="to-graphics">Cambiar</Button></div>
         <GraphicSwitches s={s} />
-        {s.takes.length > 1 && s.graphics.some((g) => g.on && g.follow) && !s.takes.some((t) => t.title || Object.values(t.mixer?.names ?? {}).some((n) => n.title)) ? <p className="text-sm text-[var(--muted)]">Escribe el nombre en los ajustes de cada toma, y saldrá con ella.</p> : null}
+        {s.takes.length > 1 && s.graphics.some((g) => g.on && g.follow) && !s.takes.some((t) => t.title || Object.values(t.mixer?.names ?? {}).some((n) => n.title)) ? <p className="text-sm text-[var(--muted)]">Escribe el nombre en los ajustes de cada escena, y saldrá con ella.</p> : null}
       </div>
       <Equipment s={s} open={choosing} onClose={() => onChoose(false)} />
+      <EarsDialog s={s} what={ears} onClose={() => setEars(null)} />
+      <Ask open={leaving !== null} onClose={() => setLeaving(null)} title={`Quitar el sonido de ${leaving?.name ?? ""}`} yes="Quitar" danger onYes={() => leaving?.remove()}>
+        <p className="text-sm">{leaving?.take ? "La escena se queda, pero ya no se oye." : "Deja de oírse en el programa."} Puedes volver a agregarlo en «Elegir sonido».</p>
+      </Ask>
     </section>
   );
 }
@@ -103,6 +119,7 @@ function Equipment({ s, open, onClose }: { s: State; open: boolean; onClose: () 
     setFound(null);
     devices().then(setFound).catch(say);
   }, [open]);
+  const mute = s.takes.filter((t) => WITH_SOUND.has(t.kind) && !t.sound);
   const free = (list: Device[], system: boolean) => list.filter((d) => !s.mics.some((m) => m.device === d.id && Boolean(m.system) === system));
   const add = (d: Device, system: boolean) => act("addMic", { mic: { name: system ? "Esta computadora" : d.name, device: d.id, system } }).catch(say);
   const row = (d: Device, system: boolean) => (
@@ -134,6 +151,14 @@ function Equipment({ s, open, onClose }: { s: State; open: boolean; onClose: () 
         {found ? (
           <>
             <div><h3 className="font-semibold">Micrófonos y consolas</h3>{free(found.mics, false).length ? <ul className="divide-y divide-[var(--separator)]">{free(found.mics, false).map((d) => row(d, false))}</ul> : <p className="pt-2 text-sm text-[var(--muted)]">No hay más conectados.</p>}</div>
+            {mute.length ? (
+              <div>
+                <h3 className="font-semibold">El sonido de las escenas</h3>
+                <ul className="divide-y divide-[var(--separator)]">
+                  {mute.map((t) => <li key={t.id} className="flex items-center gap-3 py-2.5"><span className="min-w-0 flex-1 break-words text-sm">{t.name}</span><Button size="sm" variant="secondary" onPress={() => void act("changeTake", { take: { ...t, sound: true } }).catch(say)} aria-label={`Agregar el sonido de ${t.name}`}>Agregar</Button></li>)}
+                </ul>
+              </div>
+            ) : null}
             <div><h3 className="font-semibold">Lo que suena en esta computadora</h3>{free(found.speakers, true).length ? <ul className="divide-y divide-[var(--separator)]">{free(found.speakers, true).map((d) => row(d, true))}</ul> : <p className="pt-2 text-sm text-[var(--muted)]">Ya está todo agregado.</p>}</div>
           </>
         ) : <div className="flex items-center gap-3 text-sm"><Spinner size="sm" />Buscando equipos</div>}

@@ -73,12 +73,12 @@ export function ChannelPart({ s, a, change }: { s: State; a: Auto; change: Chang
               <div className="min-w-0 flex-1 basis-56"><Field label="Nombre de la lista" value={list.name} onChange={(name) => put({ name })} testId="list-name" /></div>
               <Button variant="ghost" onPress={() => setRemoving(true)}><Trash2 size={18} aria-hidden />Borrar lista</Button>
             </div>
-            {list.items.length ? <Rows items={list.items} takes={s.takes} open onChange={(items) => put({ items })} /> : <p className="text-sm text-[var(--muted)]">Está vacía. Agrega videos, imágenes o tomas: pasan en orden y vuelven a empezar.</p>}
+            {list.items.length ? <Rows items={list.items} takes={s.takes} open onChange={(items) => put({ items })} /> : <p className="text-sm text-[var(--muted)]">Está vacía. Agrega videos, imágenes o escenas: pasan en orden y vuelven a empezar.</p>}
             <div className="flex flex-wrap items-center gap-3"><Button variant="secondary" onPress={() => void bring().then(more)} data-testid="list-files"><FilmIcon size={18} aria-hidden />Agregar videos e imágenes</Button></div>
-            <TakePicker takes={s.takes} label="O agrega una toma, para salir en vivo" onPick={(take) => more([{ take, seconds: 600 }])} />
+            <TakePicker takes={s.takes} label="O agrega una escena, para salir en vivo" onPick={(take) => more([{ take, seconds: 600 }])} />
             <Toggle label="En orden al azar" on={list.random} onChange={(random) => put({ random })} />
           </div>
-        ) : <p className="text-sm text-[var(--muted)]">Una lista son los videos, imágenes y tomas que pasan uno tras otro. Crea la primera.</p>}
+        ) : <p className="text-sm text-[var(--muted)]">Una lista son los videos, imágenes y escenas que pasan uno tras otro. Crea la primera.</p>}
       </div>
       {c.lists.length ? (
         <div className="flex flex-col gap-3 border-t border-[var(--separator)] pt-5">

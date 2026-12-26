@@ -34,6 +34,7 @@ type State struct {
 	Notice    string          `json:"notice"`
 	Again     ReplayState     `json:"again"`
 	SaveError bool            `json:"saveError"`
+	EarsHeld  bool            `json:"earsHeld"` // the headphones are taken by the program too
 	Version   string          `json:"version"`
 	Restart   bool            `json:"restart"` // another size of picture waits for the next start
 	Closing   bool            `json:"closing"` // someone pressed the X while on air
@@ -84,7 +85,7 @@ func (s *Studio) State() State {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st := State{Settings: s.set, Has: map[string]bool{}, Review: s.review, Encoder: "card", Folder: s.folder(), Notice: s.notice, SaveError: s.saveErr != nil, Networks: []Network{}}
-	st.Version, st.Closing, st.NoWeb = s.opt.Version, s.closing, s.noWeb
+	st.Version, st.Closing, st.NoWeb, st.EarsHeld = s.opt.Version, s.closing, s.noWeb, s.earsHeld
 	st.Nodo = s.nodo.state()
 	st.Settings.Nodo = NodoLink{}
 	st.Mixer = s.desk.state(s.set.deskTake())

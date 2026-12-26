@@ -64,16 +64,16 @@ export function AutoView({ s }: { s: State }) {
       <div className="mx-auto flex max-w-5xl flex-col gap-5">
         <h2 className="text-xl font-semibold">Automático</h2>
         <AutoBar s={s} />
-        <Part title="Cambio de cámaras" help="Pasa de una toma a otra: con el tiempo de cada una, con la música o según quién habla. Se salta las que no tengan imagen. Si cambias a mano, se detiene hasta que le digas que siga.">
+        <Part title="Cambio de cámaras" help="Pasa de una escena a otra: con el tiempo de cada una, con la música o según quién habla. Se salta las que no tengan imagen. Si cambias a mano, se detiene hasta que le digas que siga.">
           <Choice label="Cuándo cambia" value={a.cameras.way || "time"} options={WAYS} onChange={(w) => cameras({ way: w === "time" ? "" : (w as Auto["cameras"]["way"]) })} />
           {a.cameras.way ? <Range label="Cada cámara se queda al menos" value={a.cameras.leastSec} min={1} max={30} unit={(v) => `${v} s`} onChange={(leastSec) => cameras({ leastSec })} /> : null}
           {a.cameras.way === "voice" ? <Voices s={s} c={a.cameras} onChange={cameras} /> : <>
           {a.cameras.steps.length ? <Rows items={a.cameras.steps} takes={s.takes} most={600} onChange={(steps) => cameras({ steps })} /> : null}
-          <TakePicker takes={s.takes.filter((t) => t.kind !== "wait")} label={a.cameras.steps.length ? "Agrega otra" : "Toca las tomas en el orden en que van a salir"} onPick={(take) => change((o) => ({ ...o, cameras: { ...o.cameras, steps: [...o.cameras.steps, { take, seconds: 8 }] } }))} />
+          <TakePicker takes={s.takes.filter((t) => t.kind !== "wait")} label={a.cameras.steps.length ? "Agrega otra" : "Toca las escenas en el orden en que van a salir"} onPick={(take) => change((o) => ({ ...o, cameras: { ...o.cameras, steps: [...o.cameras.steps, { take, seconds: 8 }] } }))} />
           {a.cameras.steps.length ? <div><Toggle label="En orden al azar" on={a.cameras.random} onChange={(random) => cameras({ random })} /><Toggle label="Cortar en vez de fundir" on={a.cameras.cut} onChange={(cut) => cameras({ cut })} /></div> : null}
           </>}
         </Part>
-        <Part title="Canal" help="Pasa listas de videos, imágenes y tomas todo el día, cada una a su hora. Los archivos se usan desde su carpeta: no los muevas ni los borres.">
+        <Part title="Canal" help="Pasa listas de videos, imágenes y escenas todo el día, cada una a su hora. Los archivos se usan desde su carpeta: no los muevas ni los borres.">
           <ChannelPart s={s} a={a} change={change} />
         </Part>
         <Part title="Publicidad" help="Con el botón «Publicidad» interrumpe lo que esté al aire y al terminar vuelve a donde iba. En el canal también puede salir sola.">

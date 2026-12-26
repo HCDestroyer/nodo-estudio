@@ -12,7 +12,7 @@ export function clock(seconds: number): string {
 }
 
 const ERRORS: Record<string, string> = {
-  "on air": "Está al aire: pasa antes a otra toma.",
+  "on air": "Está al aire: pasa antes a otra escena.",
   "not found": "Ya no está. Puede que lo hayan quitado o movido.",
   full: "Ya no caben más. Quita uno para agregar otro.",
   file: "Ese tipo de archivo no sirve. Usa imágenes PNG, JPG, GIF o WebP y videos MP4. Las listas del canal también admiten MOV, MKV, AVI y TS.",
@@ -25,6 +25,7 @@ const ERRORS: Record<string, string> = {
   "link refused": "El otro programa no aceptó la orden. Puede que el enlace haya cambiado.",
   empty: "Todavía no hay nada que pasar. Agrégalo en Automático.",
   busy: "Ya está en uso.",
+  "no ears": "Elige primero en qué audífonos escuchar.",
   memory: "No hay memoria libre para tanto. Elige menos cámaras o menos segundos.",
   "no connection": "Esta computadora no está en ninguna red.",
   "no mixer": "El ATEM no está conectado.",
@@ -95,8 +96,8 @@ export function checkWords(c: Check, s: State): { title: string; text: string; f
   const busy = c.state === "busy";
   switch (c.id) {
     case "cameras":
-      if (c.why === "none") return { title: "Tomas", text: "Solo está la pantalla de espera.", fix: "add" };
-      return { title: "Tomas", text: c.why === "dark" ? `Sin imagen: ${names}.` : `${plural(v, "toma", "tomas")} con imagen.`, fix: c.why ? "live" : undefined };
+      if (c.why === "none") return { title: "Escenas", text: "Solo está la pantalla de espera.", fix: "add" };
+      return { title: "Escenas", text: c.why === "dark" ? `Sin imagen: ${names}.` : `${plural(v, "escena", "escenas")} con imagen.`, fix: c.why ? "live" : undefined };
     case "sound":
       if (c.why === "none") return { title: "Sonido", text: "No hay ningún sonido encendido.", fix: "sound" };
       if (c.why === "silent") return { title: "Sonido", text: "No se ha oído nada en los últimos segundos. Habla al micrófono y revisa otra vez.", fix: "live" };

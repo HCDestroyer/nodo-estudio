@@ -32,7 +32,7 @@ export function Buttons({ s, phone }: { s: State; phone?: boolean }) {
       {s.buttons.length ? (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="min-w-0 flex-1 text-base font-semibold">Botones</h2>
+            {phone ? <h2 className="min-w-0 flex-1 text-base font-semibold">Botones</h2> : <p className="min-w-0 flex-1 text-sm text-[var(--muted)]">Un toque, o su tecla, y hace todo lo que tenga preparado.</p>}
             {phone ? null : <Button variant="ghost" className="min-h-10" onPress={() => setEditing(true)} data-testid="buttons-edit"><Pencil size={16} aria-hidden />Cambiar</Button>}
           </div>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(6.75rem,1fr))] gap-3">
@@ -49,7 +49,10 @@ export function Buttons({ s, phone }: { s: State; phone?: boolean }) {
           </div>
         </>
       ) : (
-        <Button variant="secondary" className="self-start" onPress={() => setEditing(true)} data-testid="buttons-edit"><Grid2x2Plus size={16} aria-hidden />Crear botones</Button>
+        <div className="flex flex-col items-start gap-3 rounded-xl bg-[var(--surface)] p-4">
+          <p className="text-sm text-[var(--muted)]">Un botón hace varias cosas de un toque: cambiar de escena, mostrar un gráfico o pasar la repetición. También se usan desde el teléfono.</p>
+          <Button variant="secondary" onPress={() => setEditing(true)} data-testid="buttons-edit"><Grid2x2Plus size={16} aria-hidden />Crear botones</Button>
+        </div>
       )}
       {editing ? <Panel s={s} onClose={() => setEditing(false)} /> : null}
     </section>
@@ -104,7 +107,7 @@ function Panel({ s, onClose }: { s: State; onClose: () => void }) {
               </li>
             ))}
           </ul>
-        ) : <p className="text-sm text-[var(--muted)]">Un toque hace varias cosas: cambiar de toma, mostrar un gráfico, pasar la repetición.</p>}
+        ) : <p className="text-sm text-[var(--muted)]">Un toque hace varias cosas: cambiar de escena, mostrar un gráfico, pasar la repetición.</p>}
         <div><Button variant="secondary" isDisabled={pads.length >= 60} onPress={() => setOne({ id: "", name: "", color: "", key: "", steps: [] })} data-testid="pad-new"><Plus size={16} aria-hidden />Nuevo botón</Button></div>
         <section className="flex flex-col gap-3">
           <h3 className="font-semibold">Traer los de ReelStore</h3>

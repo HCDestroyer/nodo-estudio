@@ -4,12 +4,12 @@
    programa con corte y fundido; nombre y reloj; sonido; una o varias conexiones; grabación; teléfonos como cámaras; mando
    desde el teléfono; revisión antes de salir y pantalla de espera automática.
 2. **Gráficos, hecha (0.2.0):** biblioteca de tercios inferiores, logo, publicidad en pantalla, texto que corre, reloj y
-   páginas web, colocados con el ratón; páginas web como tomas; ventanas, avisos e instalador con el estilo del programa.
+   páginas web, colocados con el ratón; páginas web como escenas; ventanas, avisos e instalador con el estilo del programa.
 3. **Servidor, ATEM y señales por red, hecha (0.3.0):** título, destinos y RTMP propios de un servidor Nodo
-   desde el estudio; control de un ATEM por USB y por red, con el nombre de cada una de sus cámaras; tomas por SRT, UDP, RTP,
+   desde el estudio; control de un ATEM por USB y por red, con el nombre de cada una de sus cámaras; escenas por SRT, UDP, RTP,
    HLS, RTSP y RTMP.
 4. **Automático y paneles, hecha (0.4.0):** cambio de cámaras por tiempo, canal con listas, horarios y publicidad, grupos y
-   búsqueda de tomas, paneles guardados, salvapantallas y videos que se repiten.
+   búsqueda de escenas, paneles guardados, salvapantallas y videos que se repiten.
 5. **Regreso, repeticiones y modos, hecha (0.5.0):** vuelve al aire tras una caída, varias direcciones por un mismo router,
    repeticiones, marcador con patrocinadores, paneles preparados para cada clase de programa, panel de botones, ReelStore con
    publicidad en L, apuntador, letras, cámaras por música o voz y modo ligero.

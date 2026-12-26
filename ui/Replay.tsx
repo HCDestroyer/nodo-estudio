@@ -28,17 +28,29 @@ function Left({ to }: { to: number }) {
   return <span className="tabular-nums">{clock(Math.ceil(Math.max(0, to - now) / 1000))}</span>;
 }
 
+/** What is being repeated, and the way back: it is seen wherever the person is. */
+export function ReplayNow({ s }: { s: State }) {
+  const p = s.again.playing;
+  if (!p) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-3" role="status">
+      <span className="min-w-0 flex-1 basis-48 text-sm"><strong className="font-semibold">Repitiendo {p.name}</strong><span className="text-[var(--muted)]">{p.ends ? <>. Vuelve en <Left to={p.ends} /></> : ". Preparando"}</span></span>
+      <Button className="min-h-12" onPress={() => act("stopReplay").catch(say)} data-testid="replay-stop"><Undo2 size={18} aria-hidden />Volver ya</Button>
+    </div>
+  );
+}
+
 /** What just happened, seen again: a touch and it goes on air, slow if wanted, and comes back by itself. */
 export function ReplayBar({ s, phone }: { s: State; phone?: boolean }) {
   const [setting, setSetting] = useState(false);
   const [mine, setMine] = useState({ last: s.replay.last, speed: s.replay.speed }); // each phone has its own
   const { last, speed } = phone ? mine : s.replay;
   const choose = (c: Partial<{ last: number; speed: number }>) => { if (phone) setMine({ ...mine, ...c }); else act("setReplay", { replay: { ...s.replay, ...c } }).catch(say); };
-  const p = s.again.playing;
   if (!s.replay.on) {
     if (phone) return null;
     return (
-      <section aria-label="Repetición" className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <section aria-label="Repetición" className="flex flex-col items-start gap-3 rounded-xl bg-[var(--surface)] p-4">
+        <p className="text-sm text-[var(--muted)]">Guarda los últimos segundos de las cámaras que elijas y los pasa otra vez al aire, más lento si quieres. Al terminar vuelve solo.</p>
         <Button variant="secondary" onPress={() => setSetting(true)} data-testid="replay-setup"><History size={17} aria-hidden />Activar repetición</Button>
         {setting ? <Setup s={s} onClose={() => setSetting(false)} /> : null}
       </section>
@@ -48,7 +60,7 @@ export function ReplayBar({ s, phone }: { s: State; phone?: boolean }) {
   return (
     <section aria-label="Repetición" className="flex flex-col gap-3 rounded-xl bg-[var(--surface)] p-4" data-testid="replay">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h2 className="min-w-0 flex-1 basis-40 text-base font-semibold">Repetición</h2>
+        {phone ? <h2 className="min-w-0 flex-1 basis-40 text-base font-semibold">Repetición</h2> : null}
         <div className="flex flex-wrap gap-1" role="group" aria-label="Cuánto se repite">
           {LASTS.filter((v) => v <= s.replay.seconds).map((v) => <Button key={v} size="sm" variant={last === v ? "primary" : "secondary"} aria-pressed={last === v} className="min-h-10" onPress={() => choose({ last: v })}>{v} s</Button>)}
         </div>
@@ -57,12 +69,7 @@ export function ReplayBar({ s, phone }: { s: State; phone?: boolean }) {
         </div>
         {phone ? null : <Button isIconOnly variant="ghost" className="size-10" aria-label="Ajustar la repetición" onPress={() => setSetting(true)} data-testid="replay-setup"><Settings2 size={18} aria-hidden /></Button>}
       </div>
-      {p ? (
-        <div className="flex flex-wrap items-center gap-3" role="status">
-          <span className="min-w-0 flex-1 basis-48 text-sm"><strong className="font-semibold">Repitiendo {p.name}</strong><span className="text-[var(--muted)]">{p.ends ? <>. Vuelve en <Left to={p.ends} /></> : ". Preparando"}</span></span>
-          <Button className="min-h-12" onPress={() => act("stopReplay").catch(say)} data-testid="replay-stop"><Undo2 size={18} aria-hidden />Volver ya</Button>
-        </div>
-      ) : null}
+      <ReplayNow s={s} />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-2">
         {s.replay.sources.map((id) => {
           const held = s.again.held[id] ?? 0;
