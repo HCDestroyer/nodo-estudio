@@ -1,0 +1,28 @@
+//! The window of Nodo Estudio. It only draws and asks: the studio is another program, that goes on if this one falls.
+pub mod app;
+mod arrange;
+mod auto_bar;
+mod clock;
+mod columns;
+mod cx;
+mod figures;
+mod game;
+mod header;
+pub mod link;
+mod live;
+mod mixer;
+mod model;
+mod monitors;
+mod pads;
+mod pieces;
+mod prompter;
+mod replay;
+mod score;
+mod shared;
+mod songs;
+mod sound;
+mod space;
+mod start;
+mod stats;
+mod take_editor;
+mod words;

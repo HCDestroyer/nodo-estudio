@@ -69,10 +69,13 @@ func window() {
 	name, _ := windows.UTF16PtrFromString(`Local\NodoEstudio`)
 	if _, err := windows.CreateMutex(nil, false, name); err == windows.ERROR_ALREADY_EXISTS {
 		title, _ := windows.UTF16PtrFromString(windowTitle)
-		class, _ := windows.UTF16PtrFromString("webview") // another program's window may have the same title
-		if h, _, _ := procFindWindowW.Call(uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(title))); h != 0 {
-			procShowWindow.Call(h, swRestore)
-			procSetForeground.Call(h)
+		for _, name := range []string{"Window Class", "webview"} { // another program's window may have the same title
+			class, _ := windows.UTF16PtrFromString(name)
+			if h, _, _ := procFindWindowW.Call(uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(title))); h != 0 {
+				procShowWindow.Call(h, swRestore)
+				procSetForeground.Call(h)
+				break
+			}
 		}
 		return
 	}
@@ -82,6 +85,10 @@ func window() {
 		log.Printf("priority: %v", err)
 	}
 	goDark()
+	if file := paneFile(); file != "" {
+		nativeWindow(file, dir, again)
+		return
+	}
 	_ = os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "FF0B0C0F") // no white flash
 	painted := paintFirst()
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
@@ -151,11 +158,14 @@ func (r *running) start(ctx context.Context, w webview2.WebView, h uintptr, dir 
 		fail("No hay un puerto libre en esta computadora.", err)
 		return
 	}
-	made := make(chan *desk, 1)
-	w.Dispatch(func() { made <- newDesk(w, h, s) })
-	var d *desk
+	made := make(chan struct{})
+	d := newDesk(w.Dispatch, func() { w.Dispatch(w.Terminate) }, s)
+	go func() {
+		d.enter(h)
+		close(made)
+	}()
 	select {
-	case d = <-made:
+	case <-made:
 	case <-ctx.Done(): // closed while it was opening
 		ln.Close()
 		return
@@ -176,9 +186,6 @@ func (r *running) start(ctx context.Context, w webview2.WebView, h uintptr, dir 
 }
 
 func (r *running) close() {
-	if r.d != nil {
-		r.d.close()
-	}
 	if r.srv != nil {
 		r.srv.Close()
 		r.v.Close()

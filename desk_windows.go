@@ -6,7 +6,6 @@ import (
 	"sync/atomic"
 	"unsafe"
 
-	webview2 "github.com/jchv/go-webview2"
 	"golang.org/x/sys/windows"
 
 	"nodo/estudio/estudio"
@@ -17,6 +16,7 @@ var (
 	procCreateWindowEx  = user32.NewProc("CreateWindowExW")
 	procDefWindowProc   = user32.NewProc("DefWindowProcW")
 	procSetWindowPos    = user32.NewProc("SetWindowPos")
+	procDestroyWindow   = user32.NewProc("DestroyWindow")
 	ole32               = windows.NewLazySystemDLL("ole32.dll")
 	procOleInitialize   = ole32.NewProc("OleInitialize")
 	procOleUninitialize = ole32.NewProc("OleUninitialize")
@@ -26,6 +26,7 @@ var (
 const (
 	wsChild        = 0x40000000
 	wsClipSiblings = 0x04000000
+	wsDisabled     = 0x08000000
 	wmEraseBkgnd   = 0x0014
 	swpNoActivate  = 0x0010
 	swpShow        = 0x0040
@@ -37,7 +38,8 @@ const (
 // desk is what the window does for the page. The monitors are windows of their own inside this one, over the page: the
 // engine draws in them with the graphics card.
 type desk struct {
-	w    webview2.WebView
+	on   func(func()) // runs something on the thread of the monitors
+	quit func()
 	hwnd uintptr
 	s    *estudio.Studio
 
@@ -48,8 +50,12 @@ type desk struct {
 	sure atomic.Bool // the person already said yes to closing
 }
 
-func newDesk(w webview2.WebView, hwnd uintptr, s *estudio.Studio) *desk {
-	d := &desk{w: w, hwnd: hwnd, s: s, mons: map[string]uintptr{}, last: map[string]estudio.Spot{}}
+// newDesk is a desk without a window yet. on runs things on the thread that will have the monitors, and quit closes the window.
+func newDesk(on func(func()), quit func(), s *estudio.Studio) *desk {
+	return &desk{on: on, quit: quit, s: s, off: true}
+}
+
+var monitorClass = sync.OnceValue(func() *uint16 {
 	class, _ := windows.UTF16PtrFromString("NodoEstudioMonitor")
 	type wndClass struct {
 		size, style                   uint32
@@ -68,10 +74,46 @@ func newDesk(w webview2.WebView, hwnd uintptr, s *estudio.Studio) *desk {
 	})}
 	c.size = uint32(unsafe.Sizeof(c))
 	procRegisterClassEx.Call(uintptr(unsafe.Pointer(&c)))
-	for _, name := range []string{"preview", "program"} {
-		d.mons[name], _, _ = procCreateWindowEx.Call(0, uintptr(unsafe.Pointer(class)), 0, wsChild|wsClipSiblings, 0, 0, 16, 9, hwnd, 0, 0, 0)
+	return class
+})
+
+// enter puts the monitors, still hidden, in a window. The mouse does not see them: what is done over them is for the window.
+func (d *desk) enter(hwnd uintptr) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.hwnd, d.mons, d.last = hwnd, map[string]uintptr{}, map[string]estudio.Spot{}
+	d.run(func() {
+		for _, name := range []string{"preview", "program"} {
+			d.mons[name], _, _ = procCreateWindowEx.Call(0, uintptr(unsafe.Pointer(monitorClass())), 0, wsChild|wsClipSiblings|wsDisabled, 0, 0, 16, 9, hwnd, 0, 0, 0)
+		}
+	})
+	d.off = false
+}
+
+// leave takes them away: the window goes, or is gone already.
+func (d *desk) leave() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.off = true
+	for name := range d.last {
+		d.s.CloseMonitor(name)
 	}
-	return d
+	d.run(func() {
+		for _, h := range d.mons {
+			procDestroyWindow.Call(h)
+		}
+	})
+	d.hwnd, d.mons, d.last = 0, nil, nil
+}
+
+// run does something on the thread of the monitors and waits for it.
+func (d *desk) run(f func()) {
+	done := make(chan struct{})
+	d.on(func() {
+		defer close(done)
+		f()
+	})
+	<-done
 }
 
 // Place puts the monitors where the page says and hides the ones it leaves out.
@@ -81,9 +123,7 @@ func (d *desk) Place(spots map[string]estudio.Spot) {
 	if d.off {
 		return
 	}
-	moved := make(chan struct{})
-	d.w.Dispatch(func() { // windows are moved from their own thread
-		defer close(moved)
+	d.run(func() { // windows are moved from their own thread
 		for name, h := range d.mons {
 			if p, ok := spots[name]; ok && p.W > 0 && p.H > 0 {
 				procSetWindowPos.Call(h, 0, uintptr(p.X), uintptr(p.Y), uintptr(p.W), uintptr(p.H), swpNoActivate|swpShow)
@@ -92,7 +132,6 @@ func (d *desk) Place(spots map[string]estudio.Spot) {
 			}
 		}
 	})
-	<-moved
 	for name, h := range d.mons {
 		p, on := spots[name]
 		was, known := d.last[name]
@@ -107,15 +146,6 @@ func (d *desk) Place(spots map[string]estudio.Spot) {
 	}
 }
 
-// close is run on the window's thread once it is gone: nobody would answer to Place any more.
-func (d *desk) close() {
-	go func() { // one may be waiting for the thread
-		d.mu.Lock()
-		d.off = true
-		d.mu.Unlock()
-	}()
-}
-
 func (d *desk) Open(path string) {
 	_ = os.MkdirAll(path, 0o755)
 	shell(path)
@@ -124,5 +154,5 @@ func (d *desk) Open(path string) {
 // Quit closes the window, with nothing more to ask.
 func (d *desk) Quit() {
 	d.sure.Store(true)
-	d.w.Dispatch(d.w.Terminate)
+	d.quit()
 }

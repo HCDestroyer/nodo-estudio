@@ -1,0 +1,10 @@
+[package]
+name = "reelstore-ui"
+description = "Interface components for egui with the look of ReelStore and Nodo (HeroUI tokens)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+egui.workspace = true

@@ -1,0 +1,186 @@
+//! The cameras of an ATEM and its two buttons, and the settings of the camera that it sends.
+use egui::{pos2, vec2, Color32, CornerRadius, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo};
+use reelstore_ui::{card, choice, fit, font, grid, grid_fixed, heading, look, muted, row, semibold, small, Button, Field};
+use serde_json::json;
+
+use crate::cx::{Cx, Twice, AIR, AIR_TEXT, TILE_BACK};
+use crate::model::{Mixer, MixerInput, MixerState, State};
+
+#[derive(Default)]
+pub struct MixerPanel {
+    all: bool,
+    twice: Twice,
+}
+
+fn why(m: &MixerState) -> &'static str {
+    let net = m.by == "net";
+    match m.why.as_str() {
+        "" => "Conectando",
+        "none" if net => "No responde. Revisa que esté encendido y que la dirección sea la suya.",
+        "none" => "No se encuentra. Revisa que esté encendido y con su cable USB en esta computadora.",
+        "driver" => "Falta el programa ATEM Software Control de Blackmagic. Instálalo, o conecta el ATEM por red.",
+        "other" if net => "Respondió, pero no se entiende. Actualiza el ATEM con el programa de Blackmagic.",
+        "other" => "El ATEM y el programa de Blackmagic son de versiones distintas. Actualiza los dos.",
+        _ => "Se perdió el control. Volviendo a conectar. La imagen no depende de esto.",
+    }
+}
+
+/// Its own names, and in Spanish those that have a button on every ATEM.
+fn name(i: &MixerInput, all: &[MixerInput]) -> String {
+    match i.kind.as_str() {
+        "black" => "Negro".into(),
+        "still" => {
+            let stills: Vec<i64> = all.iter().filter(|x| x.kind == "still").map(|x| x.id).collect();
+            if stills.len() > 1 {
+                format!("Still {}", stills.iter().position(|x| *x == i.id).unwrap_or(0) + 1)
+            } else {
+                "Still".into()
+            }
+        }
+        _ => i.name.clone(),
+    }
+}
+
+fn order(cx: &mut Cx, text: &str, input: i64) {
+    cx.act(json!({ "do": "mix", "text": text, "input": input }));
+}
+
+impl MixerPanel {
+    pub fn show(&mut self, ui: &mut Ui, cx: &mut Cx) {
+        let Some(m) = &cx.s.mixer else { return };
+        let kind = |k: &'static str| m.inputs.iter().filter(move |i| i.kind == k);
+        let mut seen: Vec<&MixerInput> = m.inputs.iter().filter(|i| i.camera).chain(kind("still")).chain(kind("black")).collect();
+        let others: Vec<&MixerInput> = m.inputs.iter().filter(|i| !seen.iter().any(|x| x.id == i.id)).collect();
+        card(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 12.0;
+            row(
+                ui,
+                |ui| {
+                    if m.on && !others.is_empty() && Button::ghost(if self.all { "Menos entradas" } else { "Más entradas" }).selected(self.all).clicked(ui) {
+                        self.all = !self.all;
+                    }
+                },
+                |ui| {
+                    ui.label(heading(if m.on && !m.model.is_empty() { &m.model } else { "ATEM" }));
+                    ui.label(muted(if m.on { "Un clic prepara, doble clic pasa al aire" } else { why(m) }));
+                },
+            );
+            if !m.on {
+                return;
+            }
+            if self.all {
+                seen.extend(&others);
+            } else {
+                seen.extend(others.iter().find(|i| i.id == m.program || i.id == m.preview));
+            }
+            grid_fixed(ui, seen.len(), 128.0, 12.0, |ui, i| self.camera(ui, cx, m, seen[i]));
+            grid(ui, 2, 130.0, 12.0, |ui, i| {
+                if i == 0 {
+                    if Button::secondary("Cortar cámara").text_size(16.0).height(58.0).full().enabled(m.preview != m.program).clicked(ui) {
+                        order(cx, "cut", 0);
+                    }
+                } else if Button::secondary(if m.moving { "Pasando" } else { "Fundir cámara" })
+                    .text_size(16.0)
+                    .height(58.0)
+                    .full()
+                    .enabled(!m.moving && m.preview != m.program)
+                    .clicked(ui)
+                {
+                    order(cx, "auto", 0);
+                }
+            });
+        });
+    }
+
+    fn camera(&mut self, ui: &mut Ui, cx: &mut Cx, m: &MixerState, i: &MixerInput) {
+        let s = cx.s;
+        let who = s.take(&m.take).and_then(|t| t.mixer.as_ref()).and_then(|x| x.names.get(&i.id.to_string())).map_or("", |n| &n.title);
+        let chosen = i.id == m.program;
+        let air = chosen && s.take(&s.program).is_some_and(|p| p.id == m.take || p.parts.contains(&m.take));
+        let ready = i.id == m.preview && !chosen;
+        let l = look();
+        let light = Color32::from_rgb(0xf4, 0xf5, 0xf7);
+        let (how, ink, ring) = if air {
+            (if s.air.is_some() { "Al aire" } else { "Programa" }, AIR_TEXT, Stroke::new(3.0, AIR))
+        } else if chosen {
+            ("Elegida", light, Stroke::new(3.0, light))
+        } else if ready {
+            ("Siguiente", l.accent, Stroke::new(3.0, l.accent))
+        } else {
+            ("", l.muted, Stroke::new(1.0, l.border))
+        };
+        let title = if who.is_empty() { name(i, &m.inputs) } else { who.to_owned() };
+        let wide = ui.available_width();
+        let (r, resp) = ui.allocate_exact_size(vec2(wide, 64.0), Sense::click());
+        let enabled = ui.is_enabled();
+        resp.widget_info(|| WidgetInfo::selected(Role::Button, enabled, chosen, format!("{title} {how}")));
+        if resp.clicked() {
+            if self.twice.press(&i.id.to_string(), ui.input(|x| x.time)) {
+                order(cx, "take", i.id);
+            } else if !chosen {
+                order(cx, "preview", i.id);
+            }
+        }
+        let g = fit(ui, &title, semibold(15.0), wide - 24.0, 2);
+        let p = ui.painter();
+        p.rect_filled(r, CornerRadius::same(10), if resp.hovered() { l.surface_secondary } else { TILE_BACK });
+        p.rect_stroke(r, CornerRadius::same(10), ring, StrokeKind::Outside);
+        if resp.has_focus() {
+            p.rect_stroke(r.expand(4.0), CornerRadius::same(13), Stroke::new(2.0, l.foreground), StrokeKind::Outside);
+        }
+        let second = !who.is_empty() || !how.is_empty();
+        let tall = g.size().y + if second { 18.0 } else { 0.0 };
+        let top = r.center().y - tall / 2.0;
+        let y = top + g.size().y + 2.0;
+        p.galley(pos2(r.left() + 12.0, top), g, l.foreground);
+        let mut x = r.left() + 12.0;
+        if !who.is_empty() {
+            x = p.text(pos2(x, y), egui::Align2::LEFT_TOP, &i.name, font(12.0), l.muted).right() + 8.0;
+        }
+        if !how.is_empty() {
+            p.text(pos2(x, y), egui::Align2::LEFT_TOP, how, semibold(12.0), ink);
+        }
+    }
+}
+
+/// In the settings of a camera: whether an ATEM sends it, how to reach it, and who is in each of its cameras.
+pub fn fields(ui: &mut Ui, s: &State, take: &str, mixer: &mut Option<Mixer>) {
+    if s.takes.iter().any(|t| t.mixer.is_some() && t.id != take) {
+        return;
+    }
+    let at = match mixer.as_ref().map(|m| m.by.as_str()) {
+        None => 0,
+        Some("usb") => 1,
+        _ => 2,
+    };
+    if let Some(i) = choice(ui, "Controlar un ATEM con esta cámara", &["No", "Por USB", "Por red"], Some(at)) {
+        match i {
+            0 => *mixer = None,
+            i => mixer.get_or_insert_with(Mixer::default).by = if i == 1 { "usb" } else { "net" }.into(),
+        }
+    }
+    let Some(m) = mixer else { return };
+    if m.by == "usb" {
+        ui.label(small("Usa el mismo cable de la imagen. Necesita el programa ATEM Software Control de Blackmagic en esta computadora."));
+    } else {
+        Field::new("Dirección del ATEM").hint("192.168.1.240").help("La muestra el programa ATEM Setup. No hace falta instalar nada más.").show(ui, &mut m.address);
+    }
+    let live: Vec<&MixerInput> = s.mixer.iter().filter(|x| x.take == take && x.on).flat_map(|x| &x.inputs).filter(|i| i.camera).collect();
+    if live.is_empty() {
+        ui.label(small("Guarda y, cuando conecte, aquí podrás poner el nombre de quien está en cada cámara."));
+        return;
+    }
+    ui.label(small("El nombre en pantalla cambia con la cámara del ATEM. Sin nombre, sale el de la escena."));
+    for i in live {
+        let n = m.names.entry(i.id.to_string()).or_default();
+        ui.push_id(i.id, |ui| {
+            grid(ui, 2, 170.0, 12.0, |ui, k| {
+                if k == 0 {
+                    Field::new(&i.name).hint("Nombre").show(ui, &mut n.title);
+                } else {
+                    Field::new("Segunda línea").hint("Cargo").show(ui, &mut n.subtitle);
+                }
+            })
+        });
+    }
+}

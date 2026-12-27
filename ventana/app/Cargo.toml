@@ -1,0 +1,30 @@
+[package]
+name = "nodo-estudio-ventana"
+description = "The window of Nodo Estudio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "ventana"
+path = "src/lib.rs"
+
+[[bin]]
+name = "nodo-estudio-ventana"
+path = "src/main.rs"
+
+[dependencies]
+reelstore-ui = { path = "../kit" }
+egui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "default_fonts"] }
+raw-window-handle = "0.6"
+
+[target."cfg(windows)".dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Memory", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_System_Threading", "Win32_System_Time", "Win32_System_SystemInformation"] }
+
+[dev-dependencies]
+egui_kittest = { version = "0.38.1", features = ["wgpu"] }
+image = { version = "0.25", default-features = false, features = ["png"] }

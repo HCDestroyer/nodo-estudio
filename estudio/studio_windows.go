@@ -448,6 +448,16 @@ func (s *Studio) SizeMonitor(name string, w, h int, on bool) {
 	}
 }
 
+// CloseMonitor ends a monitor: its window goes away.
+func (s *Studio) CloseMonitor(name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if m := s.monitors[name]; m != nil {
+		delete(s.monitors, name)
+		s.e.Do(m.Close)
+	}
+}
+
 // show tells the preview monitor what to show. s.mu is held.
 func (s *Studio) show() {
 	if m := s.monitors["preview"]; m != nil {

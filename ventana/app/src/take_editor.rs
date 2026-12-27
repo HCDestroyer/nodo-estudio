@@ -1,0 +1,156 @@
+//! Everything about a take: its name, what is written over it, its sound and its place.
+use egui::Context;
+use reelstore_ui::{ask, body, flow, muted, row, semibold, small, toggle_row, Button, Dialog, Field, Icon, Kind};
+use serde_json::json;
+
+use crate::cx::Cx;
+use crate::live::groups_of;
+use crate::mixer;
+use crate::model::Take;
+use crate::sound::WITH_SOUND;
+
+const ZOOMS: [i64; 6] = [50, 75, 100, 125, 150, 200];
+
+pub struct TakeEditor {
+    id: String,
+    t: Take,
+    removing: bool,
+}
+
+impl TakeEditor {
+    pub fn new(t: &Take) -> Self {
+        TakeEditor { id: t.id.clone(), t: t.clone(), removing: false }
+    }
+
+    /// Says whether it was closed.
+    pub fn show(&mut self, ctx: &Context, cx: &mut Cx) -> bool {
+        let s = cx.s;
+        let Some(at) = s.takes.iter().position(|x| x.id == self.id) else { return true };
+        let take = &s.takes[at];
+        let users: Vec<&Take> = s.takes.iter().filter(|x| x.kind == "mix" && x.parts.contains(&take.id)).collect();
+        if self.removing {
+            let text = if users.is_empty() {
+                "Puedes agregarla otra vez cuando quieras.".into()
+            } else {
+                format!("También se quitará {}, que la usa.", users.iter().map(|u| format!("«{}»", u.name)).collect::<Vec<_>>().join(" y "))
+            };
+            return match ask(ctx, &format!("¿Quitar «{}»?", take.name), &text, "Quitar", true) {
+                Some(true) => {
+                    cx.act(json!({ "do": "removeTake", "id": take.id }));
+                    true
+                }
+                Some(false) => {
+                    self.removing = false;
+                    false
+                }
+                None => false,
+            };
+        }
+        let air = s.program == take.id || users.iter().any(|u| u.id == s.program);
+        let (mut back, mut save) = (false, false);
+        let t = &mut self.t;
+        let ready = !t.name.trim().is_empty() && !t.mixer.as_ref().is_some_and(|m| m.by == "net" && m.address.trim().is_empty());
+        let closed = Dialog::new(&take.name).show(
+            ctx,
+            |ui| {
+                save = Button::new("Guardar").enabled(ready).clicked(ui);
+                back = Button::secondary("Volver").clicked(ui);
+                if take.kind != "wait" {
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        if Button::ghost("Quitar").icon(Icon::Trash2).enabled(!air).clicked(ui) {
+                            self.removing = true;
+                        }
+                    });
+                }
+            },
+            |ui| {
+                Field::new("Nombre de la escena").show(ui, &mut t.name);
+                Field::new("Nombre en pantalla")
+                    .hint("Lucía Marroquín")
+                    .help("Sale con «Nombre de la escena» cuando está al aire. El estilo se elige en Gráficos.")
+                    .show(ui, &mut t.title);
+                Field::new("Segunda línea").hint("Conductora").show(ui, &mut t.subtitle);
+                group_field(ui, &s.takes, &mut t.group);
+                match take.kind.as_str() {
+                    "stream" => {
+                        Field::new("Dirección de la señal").help("Al cambiarla, la escena pasa a la señal nueva, también si está al aire.").show(ui, &mut t.url);
+                    }
+                    "web" => {
+                        Field::new("Dirección").help("Al cambiarla se abre la página nueva, también si está al aire.").show(ui, &mut t.url);
+                        ui.label(body("Tamaño del contenido").font(semibold(14.0)));
+                        flow(ui, |ui| {
+                            for z in ZOOMS {
+                                let on = (if t.zoom == 0 { 100 } else { t.zoom }) == z;
+                                if Button::new(&format!("{z} %")).kind(if on { Kind::Primary } else { Kind::Secondary }).small().selected(on).clicked(ui) {
+                                    t.zoom = if z == 100 { 0 } else { z };
+                                }
+                            }
+                        });
+                    }
+                    "video" => {
+                        let help = if t.again {
+                            "Al terminar empieza de nuevo."
+                        } else {
+                            "Empieza desde el principio cada vez que pasa al aire, y al terminar se queda en la última imagen."
+                        };
+                        toggle_row(ui, "Repetir sin parar", Some(help), &mut t.again);
+                    }
+                    _ => {}
+                }
+                if WITH_SOUND.contains(&take.kind.as_str()) {
+                    toggle_row(ui, "Usar su sonido", Some("Se oye solo mientras la escena está al aire."), &mut t.sound);
+                }
+                if take.kind == "camera" {
+                    mixer::fields(ui, s, &take.id, &mut t.mixer);
+                }
+                let mut by = 0;
+                row(
+                    ui,
+                    |ui| {
+                        if Button::icon_only(Icon::ArrowRight, "Mover después").kind(Kind::Secondary).enabled(at + 1 < s.takes.len()).clicked(ui) {
+                            by = 1;
+                        }
+                        if Button::icon_only(Icon::ArrowLeft, "Mover antes").kind(Kind::Secondary).enabled(at > 0).clicked(ui) {
+                            by = -1;
+                        }
+                    },
+                    |ui| ui.label(body(format!("Lugar: {} de {}", at + 1, s.takes.len())).font(semibold(14.0))),
+                );
+                if by != 0 {
+                    let mut ids: Vec<&str> = s.takes.iter().map(|x| x.id.as_str()).collect();
+                    ids.swap(at, (at as i32 + by) as usize);
+                    cx.link.act(json!({ "do": "order", "ids": ids }));
+                }
+                if air {
+                    ui.label(muted("Está al aire: para quitarla, pasa antes a otra escena."));
+                }
+            },
+        );
+        if save {
+            let mut t = Take { volume: take.volume, muted: take.muted, listen: take.listen, ..self.t.clone() };
+            if let Some(m) = &mut t.mixer {
+                m.names.retain(|_, n| !n.title.is_empty() || !n.subtitle.is_empty());
+            }
+            cx.link.then(json!({ "do": "changeTake", "take": t }), |app, _| app.live.editor = None);
+        }
+        closed || back
+    }
+}
+
+/// In which group a take is kept: one of those there are, or a new one.
+pub fn group_field(ui: &mut egui::Ui, takes: &[Take], value: &mut String) {
+    Field::new("Grupo").hint("Cámaras").show(ui, value);
+    let groups = groups_of(takes);
+    if groups.is_empty() {
+        ui.label(small("Para encontrarla rápido cuando hay muchas. Puede ir vacío."));
+        return;
+    }
+    flow(ui, |ui| {
+        for g in groups {
+            let on = g == value;
+            if Button::new(g).kind(if on { Kind::Lit } else { Kind::Secondary }).small().selected(on).clicked(ui) {
+                *value = if on { String::new() } else { g.to_owned() };
+            }
+        }
+    });
+}

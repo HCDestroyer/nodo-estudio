@@ -51,6 +51,9 @@ func NewServer(s *Studio, ui fs.FS, desk Desk) *Server {
 	return &Server{s: s, ui: ui, desk: desk, key: word(), ses: word(), remote: &Remote{s: s, ui: ui}}
 }
 
+// Word is one that nobody can guess.
+func Word() string { return word() }
+
 func word() string {
 	b := make([]byte, 32)
 	_, _ = rand.Read(b)
