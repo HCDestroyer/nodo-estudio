@@ -512,6 +512,34 @@ pub struct Watch {
     pub rest: Rest,
 }
 
+/// A piece of a design, in parts of a hundred of the picture.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Layer {
+    pub id: String,
+    pub name: String,
+    pub kind: String,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+    pub hidden: bool,
+    pub locked: bool,
+    pub opacity: i64,
+    pub radius: f64,
+    pub color: String,
+    pub fit: String,
+    #[serde(deserialize_with = "list")]
+    pub items: Vec<Item>,
+    pub text: String,
+    pub font: String,
+    pub bold: bool,
+    pub align: String,
+    pub size: f64,
+    #[serde(flatten)]
+    pub rest: Rest,
+}
+
 /// Something that goes over the picture.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -544,6 +572,8 @@ pub struct Graphic {
     pub pages: Vec<String>,
     #[serde(skip_serializing_if = "is_zero")]
     pub page: i64,
+    #[serde(deserialize_with = "list", skip_serializing_if = "Vec::is_empty")]
+    pub layers: Vec<Layer>,
     #[serde(flatten)]
     pub rest: Rest,
 }
@@ -625,6 +655,11 @@ pub struct State {
 impl State {
     pub fn take(&self, id: &str) -> Option<&Take> {
         self.takes.iter().find(|t| t.id == id)
+    }
+
+    /// Which of the small pictures is the one of the program.
+    pub fn program_cell(&self) -> usize {
+        self.takes.iter().position(|t| t.id == self.program).unwrap_or(self.takes.len())
     }
 
     pub fn live(&self) -> bool {

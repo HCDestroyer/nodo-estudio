@@ -82,6 +82,7 @@ type Studio struct {
 	mics      map[string]*channel
 	fade      motor.Transition
 	layer     layer
+	draft     drafts // what the window sees drawn
 	pace      pace
 	lostNets  []string // addresses of no use
 	cut       Doing    // what the last run left without ending
@@ -146,6 +147,7 @@ func Open(opt Options) (*Studio, error) {
 		return nil, err
 	}
 	s := &Studio{opt: opt, e: e, video: motor.Video{Width: h * 16 / 9, Height: h, FPS: set.Output.FPS}, set: set, open: map[string]*one{}, mics: map[string]*channel{}, monitors: map[string]*motor.Monitor{}, shown: map[string]time.Time{}, stop: make(chan struct{})}
+	s.draft.pics = make(chan Drawn, 1)
 	s.nodo = newNodo(set.Nodo, s.nodoTook)
 	s.desk = newDesk(opt.USB)
 	s.useDesk()
@@ -244,6 +246,7 @@ func (s *Studio) Close() {
 		s.warm = nil
 	}
 	s.forgetReplays()
+	s.endDraft()
 	s.e.Do(func() {
 		for k, m := range s.monitors {
 			m.Close()

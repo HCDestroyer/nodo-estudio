@@ -6,8 +6,11 @@ use egui::{pos2, Color32, Context, CornerRadius, Rect, TextureHandle, Ui};
 use reelstore_ui::{Toasts, Tone};
 use serde_json::Value;
 
+use crate::drafts::Drafts;
 use crate::link::{Levels, Link};
+use crate::media::Thumbs;
 use crate::model::State;
+use crate::phone::Phones;
 use crate::shared::{CELL, COLS};
 
 pub const AIR: Color32 = Color32::from_rgb(0xe5, 0x38, 0x3b);
@@ -36,6 +39,9 @@ pub struct Cx<'a> {
     /// Milliseconds since 1970.
     pub now: i64,
     pub view: &'a mut View,
+    pub thumbs: &'a mut Thumbs,
+    pub drafts: &'a mut Drafts,
+    pub phones: &'a mut Phones,
 }
 
 impl Cx<'_> {
@@ -57,7 +63,10 @@ pub struct Pics {
 impl Pics {
     /// Draws the picture of a cell. In black when there is none.
     pub fn paint(&self, ui: &Ui, rect: Rect, round: CornerRadius, cell: Option<usize>) {
-        let p = ui.painter();
+        self.paint_in(ui.painter(), rect, round, cell);
+    }
+
+    pub fn paint_in(&self, p: &egui::Painter, rect: Rect, round: CornerRadius, cell: Option<usize>) {
         let Some((t, cell)) = self.sheet.as_ref().zip(cell) else {
             p.rect_filled(rect, round, Color32::BLACK);
             return;

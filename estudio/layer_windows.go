@@ -34,6 +34,9 @@ type layer struct {
 	inside string      // what is in that scene
 }
 
+// MediaDir is where the pictures and videos of the library are.
+func (s *Studio) MediaDir() string { return s.graphicsDir() }
+
 func (s *Studio) graphicsDir() string {
 	return filepath.Join(filepath.Dir(s.opt.Settings), "graficos")
 }
@@ -217,8 +220,13 @@ func (s *Studio) serveLayer(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'")
 	switch {
+	case path == "events" && r.URL.Query().Has("draft"):
+		s.draftEvents(w, r)
 	case path == "events":
 		s.layerEvents(w, r)
+	case path == "drafted":
+		s.draftPainted(r.URL.Query())
+		w.WriteHeader(http.StatusNoContent)
 	case path == "painted":
 		s.layer.draws.Store(true)
 		w.WriteHeader(http.StatusNoContent)

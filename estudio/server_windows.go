@@ -227,6 +227,7 @@ type deed struct {
 	Input    int             `json:"input"`
 	Key      *string         `json:"key"`
 	Touches  []Touch         `json:"touches"`
+	Draft    Draft           `json:"draft"`
 	Monitors map[string]Spot `json:"monitors"`
 }
 
@@ -321,6 +322,10 @@ func (v *Server) do(d deed) (any, error) {
 	case "keepClip":
 		file, err := s.KeepClip(d.ID)
 		return map[string]string{"file": file}, err
+	case "draft":
+		return nil, s.SetDraft(d.Draft)
+	case "usePage":
+		return nil, s.UsePage(d.ID)
 	case "touchPage":
 		return nil, s.TouchPage(d.ID, d.Touches)
 	case "media":

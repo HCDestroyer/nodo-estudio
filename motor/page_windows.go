@@ -12,6 +12,7 @@ type look struct {
 	src    Source // held with a reference of its own
 	wants  bool
 	w, h   int
+	glass  bool // what is see-through stays so
 	onLook func(*image.RGBA)
 
 	// Only the library's graphics thread touches these.
@@ -21,11 +22,11 @@ type look struct {
 }
 
 // Look chooses the source of the large picture; 0 is none. Each picture must be asked for.
-func (e *Engine) Look(s Source, w, h int, fn func(*image.RGBA)) {
+func (e *Engine) Look(s Source, w, h int, glass bool, fn func(*image.RGBA)) {
 	l := &e.look
 	l.mu.Lock()
 	old := l.src
-	l.src, l.w, l.h, l.onLook, l.wants = 0, w, h, fn, false
+	l.src, l.w, l.h, l.glass, l.onLook, l.wants = 0, w, h, glass, fn, false
 	if s != 0 {
 		l.src = Source(call("obs_source_get_ref", uintptr(s)))
 	}
@@ -82,8 +83,11 @@ func (e *Engine) tickLook() {
 	if !yes("gs_texrender_begin", l.tex, uintptr(l.tw), uintptr(l.th)) {
 		return
 	}
-	white := [4]float32{1, 1, 1, 1} // a page without a background is written for a white one
-	call("gs_clear", 1, uintptr(unsafe.Pointer(&white)), 0, 0)
+	back := [4]float32{1, 1, 1, 1} // a page without a background is written for a white one
+	if l.glass {
+		back = [4]float32{}
+	}
+	call("gs_clear", 1, uintptr(unsafe.Pointer(&back)), 0, 0)
 	call("gs_ortho", 0, f32(float32(w)), 0, f32(float32(h)), f32(-100), f32(100))
 	call("gs_blend_state_push")
 	call("gs_blend_function", 1, 6) // what the page gives comes multiplied already

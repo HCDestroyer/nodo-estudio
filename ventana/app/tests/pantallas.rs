@@ -9,7 +9,7 @@ use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use serde_json::{json, Value};
 use ventana::app::{dress, App};
-use ventana::link::{listen, Link, News};
+use ventana::link::{listen, Drawn, Link, News};
 
 #[derive(Clone, Default)]
 struct Said(Arc<Mutex<Vec<u8>>>);
@@ -316,4 +316,205 @@ fn says_why_not() {
     s.turn(2);
     s.picture("error");
     assert!(s.h.state().toasts.last().is_some());
+}
+
+/// The studio answers the last thing that was asked for like that.
+impl Studio {
+    #[track_caller]
+    fn answer(&mut self, what: &str, ok: Value) {
+        let v = self.deed(what);
+        self.tell(&json!({ "ask": v["ask"], "ok": ok }));
+        self.turn(4);
+    }
+
+    /// Everything the engine is asked to draw is drawn.
+    fn draw(&mut self) {
+        for _ in 0..4 {
+            let Some(d) = self.asked().into_iter().rev().find(|v| v["do"] == "draft" && v["draft"]["n"].is_u64()) else { return };
+            let n = d["draft"]["n"].as_u64().unwrap();
+            let place = Some(egui::Rect::from_min_max(egui::pos2(0.3, 0.42), egui::pos2(0.7, 0.58)));
+            let dot = |i: usize| {
+                let (x, y) = (i % 1280, i / 1280);
+                let inside =
+                    if d["draft"]["way"] == "one" { (384..896).contains(&x) && (303..417).contains(&y) } else { x % 320 > 40 && x % 320 < 280 && y % 180 > 60 && y % 180 < 120 };
+                if inside {
+                    Color32::from_rgb(230, 80, 40)
+                } else {
+                    Color32::TRANSPARENT
+                }
+            };
+            let picture = ColorImage::new([1280, 720], (0..1280 * 720).map(dot).collect());
+            self.to.send(News::Drawn(Drawn { n, place, picture })).unwrap();
+            self.turn(3);
+        }
+    }
+}
+
+#[test]
+fn makes_a_graphic() {
+    let mut s = Studio::open(1500.0, 1100.0, |_| ());
+    s.click("Gráficos");
+    s.draw();
+    s.picture("graficos");
+    s.click("Agregar gráfico");
+    s.draw();
+    s.picture("graficos-elegir");
+    s.click("Barra");
+    s.draw();
+    s.picture("grafico");
+    s.click("Arriba a la derecha");
+    s.click("Guardar");
+    assert!(!s.asked().iter().any(|v| v["do"] == "addGraphic"), "without a name there is nothing to show");
+    let name = s.h.get_by_role_and_label(Role::TextInput, "Nombre");
+    name.focus();
+    name.type_text("Ana");
+    s.turn(3);
+    s.click("Guardar");
+    let g = s.deed("addGraphic")["graphic"].clone();
+    assert_eq!((g["kind"].as_str(), g["x"].as_f64(), g["y"].as_f64()), (Some("lower"), Some(96.0), Some(6.0)), "{g}");
+}
+
+#[test]
+fn changes_a_graphic_without_losing_anything() {
+    let mut s = Studio::open(1500.0, 1700.0, |_| ());
+    s.click("Gráficos");
+    let all = s.state["graphics"].as_array().unwrap().clone();
+    for g in all {
+        s.click(&format!("Editar {}", g["name"].as_str().unwrap()));
+        s.draw();
+        s.picture(&format!("grafico-{}", g["kind"].as_str().unwrap()));
+        s.click("Guardar");
+        let v = s.deed("changeGraphic");
+        for (k, x) in g.as_object().unwrap() {
+            let same = v["graphic"][k] == *x || x.is_number() && v["graphic"][k].as_f64().unwrap_or(0.0) == x.as_f64().unwrap();
+            assert!(same, "{k} of {}: {} and not {x}", g["name"], v["graphic"][k]);
+        }
+        s.tell(&json!({ "ask": v["ask"], "ok": null }));
+        s.turn(3);
+    }
+}
+
+#[test]
+fn puts_a_design_together() {
+    let mut s = Studio::open(1600.0, 1300.0, |_| ());
+    s.click("Gráficos");
+    s.click("Agregar gráfico");
+    s.click("En blanco");
+    s.click("Agregar: Texto");
+    s.click("Agregar: Fondo");
+    s.click("Agregar: Tu programa");
+    s.draw();
+    s.picture("diseno");
+    s.click("Quitar la capa");
+    s.click("Deshacer");
+    s.click("Enviar atrás");
+    s.click("Guardar");
+    let g = s.deed("addGraphic")["graphic"].clone();
+    let kinds: Vec<&str> = g["layers"].as_array().unwrap().iter().map(|l| l["kind"].as_str().unwrap()).collect();
+    assert_eq!(kinds, ["text", "text", "program", "box"]);
+}
+
+#[test]
+fn drags_a_layer() {
+    let mut s = Studio::open(1600.0, 1300.0, |_| ());
+    s.click("Gráficos");
+    s.click("Agregar gráfico");
+    s.click("En blanco");
+    s.click("Agregar: Fondo");
+    let r = s.h.get_by_label("El diseño: las flechas mueven la capa elegida, con Mayúsculas cambian su tamaño").rect();
+    let at = |x: f32, y: f32| r.min + vec2(x, y) * r.size();
+    // The box is born from 35 to 65; it is taken near a side, away from the handles.
+    s.h.drag_at(at(0.4, 0.45));
+    s.turn(2);
+    s.h.hover_at(at(0.3, 0.45));
+    s.turn(2);
+    s.h.drop_at(at(0.2, 0.45));
+    s.turn(3);
+    s.h.key_press(Key::ArrowDown);
+    s.turn(2);
+    s.click("Guardar");
+    let l = s.deed("addGraphic")["graphic"]["layers"][1].clone();
+    assert!((l["x"].as_f64().unwrap() - 15.0).abs() < 1.0 && l["y"].as_f64().unwrap() > 35.0, "{l}");
+}
+
+#[test]
+fn works_by_itself() {
+    let mut s = Studio::open(1500.0, 2600.0, |_| ());
+    s.click("Automático");
+    s.click("Nueva lista");
+    s.click("Agregar videos e imágenes");
+    s.answer("pick", json!({ "paths": ["C:\\videos\\Promo.mp4", "C:/fotos/Menú del día.png"] }));
+    s.click("Agregar horario");
+    s.turn(8);
+    s.picture("automatico");
+    let all = s.asked();
+    let v = all.iter().rfind(|v| v["do"] == "setAuto").unwrap();
+    let c = &v["auto"]["channel"];
+    assert_eq!((c["lists"][0]["items"][0]["name"].as_str(), c["lists"][0]["items"][1]["seconds"].as_i64()), (Some("Promo"), Some(8)));
+    assert_eq!((c["blocks"][0]["at"].as_str(), &c["list"]), (Some("08:00"), &c["lists"][0]["id"]));
+    assert_eq!(v["auto"]["cameras"]["steps"], s.state["auto"]["cameras"]["steps"]);
+    let mut now = s.state.clone();
+    now["auto"] = v["auto"].clone();
+    s.tell(&json!({ "state": now }));
+    s.click("Borrar lista");
+    s.click("Borrar");
+    s.click("En vivo");
+    let v = s.deed("setAuto");
+    assert_eq!((&v["auto"]["channel"]["lists"], &v["auto"]["channel"]["blocks"]), (&json!([]), &json!([])));
+}
+
+#[test]
+fn uses_the_page_of_a_scene() {
+    let mut s = Studio::open(1500.0, 1000.0, |v| v["takes"][1]["kind"] = json!("web"));
+    let name = s.state["takes"][1]["name"].as_str().unwrap().to_owned();
+    s.click(&format!("Ajustar {name}"));
+    s.picture("pagina-antes");
+    s.click("Usar la página");
+    s.picture("pagina-despues");
+    let id = s.deed("usePage")["id"].clone();
+    assert_eq!(id, s.state["takes"][1]["id"]);
+    s.to.send(News::Drawn(Drawn { n: 0, place: None, picture: ColorImage::filled([1280, 720], Color32::WHITE) })).unwrap();
+    s.done();
+    s.picture("pagina");
+    let label = format!("Página de {name}. Escape para salir.");
+    let r = s.h.get_by_label(&label).rect();
+    s.h.drag_at(r.center());
+    s.h.drop_at(r.center());
+    s.h.event(egui::Event::Text("ñ".into()));
+    s.h.key_press(Key::Enter);
+    s.turn(2);
+    s.done();
+    s.turn(2);
+    let all: Vec<Value> = s.asked().iter().filter(|v| v["do"] == "touchPage").flat_map(|v| v["touches"].as_array().unwrap().clone()).collect();
+    let kinds: Vec<&str> = all.iter().map(|t| t["kind"].as_str().unwrap()).collect();
+    assert!(kinds.windows(2).any(|k| k == ["down", "up"]), "{kinds:?}");
+    assert!(all.iter().any(|t| t["text"] == "ñ") && all.iter().any(|t| t["code"] == 13 && t["text"] == "\r"), "{all:?}");
+    s.click("Listo");
+    assert!(s.asked().iter().any(|v| v["do"] == "usePage" && v["id"].is_null()));
+}
+
+#[test]
+fn opens_the_other_screens() {
+    for (wide, tall, end) in [(1500.0, 2200.0, ""), (900.0, 1500.0, "-chico")] {
+        let mut s = Studio::open(wide, tall, |_| ());
+        for (button, name) in [("Agregar escena", "agregar"), ("Destino y ajustes", "ajustes"), ("Automático", "auto"), ("Gráficos", "graficos-lista")] {
+            assert!(s.button(button).is_some(), "no «{button}»");
+            s.click(button);
+            s.picture(&format!("{name}{end}"));
+        }
+        s.click("En vivo");
+        s.click("Panel Noticiero de la noche: abrir otro o crear uno");
+        s.picture(&format!("paneles-dialogo{end}"));
+    }
+}
+/// The buttons of a dialog are where they will be: the hand does not miss them.
+#[test]
+fn a_dialog_does_not_move_once_it_is_seen() {
+    let mut s = Studio::open(1500.0, 1000.0, |_| ());
+    s.button("Ajustar Cámara principal").unwrap().click();
+    s.turn(3);
+    let place = |s: &Studio| s.button("Guardar").unwrap().rect();
+    let first = place(&s);
+    s.turn(8);
+    assert_eq!(first, place(&s));
 }

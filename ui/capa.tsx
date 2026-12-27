@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { Draft } from "./draft";
 import { CanvasView } from "./graphics/Canvas";
 import { GraphicView, type Graphic } from "./graphics/Graphic";
 
@@ -88,4 +89,4 @@ function Under() {
 
 document.documentElement.style.background = "transparent";
 document.body.style.cssText = "margin:0;overflow:hidden;background:transparent";
-createRoot(document.getElementById("root")!).render(location.search === "?under" ? <Under /> : <Layer />);
+createRoot(document.getElementById("root")!).render(location.search === "?under" ? <Under /> : location.search === "?draft" ? <Draft /> : <Layer />);

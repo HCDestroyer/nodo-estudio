@@ -13,11 +13,13 @@ type Tick struct {
 	State  json.RawMessage
 	Levels json.RawMessage
 	Sheet  *image.RGBA // the small pictures of the takes, SheetCols in a row
+	Drawn  *Drawn      // what the window asked to see drawn
 }
 
 // Feed tells the window what changes, ten times a second at the most, until ctx ends or send says no. The small pictures are
 // made only while look says that they are seen. Everything of a moment goes together: the window is drawn once for all of it.
 func (v *Server) Feed(ctx context.Context, look func() bool, send func(Tick) bool) {
+	defer v.s.quiet()
 	v.pages.Add(1)
 	defer v.pages.Add(-1)
 	var last, heard []byte
@@ -46,12 +48,19 @@ func (v *Server) Feed(ctx context.Context, look func() bool, send func(Tick) boo
 		if (k.State != nil || k.Levels != nil || k.Sheet != nil) && !send(k) {
 			return
 		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-v.s.stop:
-			return
-		case <-t.C:
+		for waiting := true; waiting; {
+			select {
+			case <-ctx.Done():
+				return
+			case <-v.s.stop:
+				return
+			case d := <-v.s.pictures(): // it does not wait: someone is moving it
+				if !send(Tick{Drawn: &d}) {
+					return
+				}
+			case <-t.C:
+				waiting = false
+			}
 		}
 	}
 }

@@ -7,6 +7,8 @@ use crate::cx::Cx;
 use crate::live::groups_of;
 use crate::mixer;
 use crate::model::Take;
+use crate::page_view::PageView;
+use crate::saver::SaverForm;
 use crate::sound::WITH_SOUND;
 
 const ZOOMS: [i64; 6] = [50, 75, 100, 125, 150, 200];
@@ -15,11 +17,14 @@ pub struct TakeEditor {
     id: String,
     t: Take,
     removing: bool,
+    pub saver: Option<SaverForm>,
+    /// The page of the scene, while it is used.
+    pub page: Option<PageView>,
 }
 
 impl TakeEditor {
     pub fn new(t: &Take) -> Self {
-        TakeEditor { id: t.id.clone(), t: t.clone(), removing: false }
+        TakeEditor { id: t.id.clone(), t: t.clone(), removing: false, saver: t.saver.as_ref().map(SaverForm::new), page: None }
     }
 
     /// Says whether it was closed.
@@ -28,6 +33,12 @@ impl TakeEditor {
         let Some(at) = s.takes.iter().position(|x| x.id == self.id) else { return true };
         let take = &s.takes[at];
         let users: Vec<&Take> = s.takes.iter().filter(|x| x.kind == "mix" && x.parts.contains(&take.id)).collect();
+        if let Some(p) = &mut self.page {
+            if p.show(ctx, cx, &take.name) {
+                self.page = None;
+            }
+            return false;
+        }
         if self.removing {
             let text = if users.is_empty() {
                 "Puedes agregarla otra vez cuando quieras.".into()
@@ -49,7 +60,10 @@ impl TakeEditor {
         let air = s.program == take.id || users.iter().any(|u| u.id == s.program);
         let (mut back, mut save) = (false, false);
         let t = &mut self.t;
-        let ready = !t.name.trim().is_empty() && !t.mixer.as_ref().is_some_and(|m| m.by == "net" && m.address.trim().is_empty());
+        let ready =
+            !t.name.trim().is_empty() && !t.mixer.as_ref().is_some_and(|m| m.by == "net" && m.address.trim().is_empty()) && self.saver.as_ref().is_none_or(SaverForm::ready);
+        let saver = &mut self.saver;
+        let page = &mut self.page;
         let closed = Dialog::new(&take.name).show(
             ctx,
             |ui| {
@@ -76,6 +90,10 @@ impl TakeEditor {
                         Field::new("Dirección de la señal").help("Al cambiarla, la escena pasa a la señal nueva, también si está al aire.").show(ui, &mut t.url);
                     }
                     "web" => {
+                        if Button::secondary("Usar la página").icon(Icon::MousePointerClick).clicked(ui) {
+                            *page = Some(PageView::new(&take.id));
+                        }
+                        ui.label(small("Para tocarla, escribir en ella, iniciar sesión o bajar por su contenido."));
                         Field::new("Dirección").help("Al cambiarla se abre la página nueva, también si está al aire.").show(ui, &mut t.url);
                         ui.label(body("Tamaño del contenido").font(semibold(14.0)));
                         flow(ui, |ui| {
@@ -95,6 +113,12 @@ impl TakeEditor {
                         };
                         toggle_row(ui, "Repetir sin parar", Some(help), &mut t.again);
                     }
+                    "saver" => {
+                        if let Some(f) = saver {
+                            f.show(ui, cx, |app| app.live.editor.as_mut()?.saver.as_mut());
+                        }
+                    }
+                    "phone" => cx.phones.guide(ui, s, cx.link, &take.id),
                     _ => {}
                 }
                 if WITH_SOUND.contains(&take.kind.as_str()) {
@@ -130,6 +154,9 @@ impl TakeEditor {
             let mut t = Take { volume: take.volume, muted: take.muted, listen: take.listen, ..self.t.clone() };
             if let Some(m) = &mut t.mixer {
                 m.names.retain(|_, n| !n.title.is_empty() || !n.subtitle.is_empty());
+            }
+            if let Some(f) = &self.saver {
+                t.saver = Some(f.done());
             }
             cx.link.then(json!({ "do": "changeTake", "take": t }), |app, _| app.live.editor = None);
         }

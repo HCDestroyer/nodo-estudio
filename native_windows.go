@@ -152,16 +152,16 @@ type sheets struct {
 
 const sheetHead = 64
 
-func newSheets() *sheets {
-	size := sheetHead + motor.CellW*motor.SheetCols*motor.CellH*motor.SheetRows*4
+func newSheets(w, h int) *sheets {
+	size := sheetHead + w*h*4
 	name := `Local\NodoEstudio-` + estudio.Word()
 	n, _ := windows.UTF16PtrFromString(name)
-	h, err := windows.CreateFileMapping(windows.InvalidHandle, nil, windows.PAGE_READWRITE, 0, uint32(size), n)
-	if h == 0 {
+	m, err := windows.CreateFileMapping(windows.InvalidHandle, nil, windows.PAGE_READWRITE, 0, uint32(size), n)
+	if m == 0 {
 		log.Printf("shared memory: %v", err)
 		return &sheets{}
 	}
-	at, err := windows.MapViewOfFile(h, windows.FILE_MAP_WRITE, 0, 0, uintptr(size))
+	at, err := windows.MapViewOfFile(m, windows.FILE_MAP_WRITE, 0, 0, uintptr(size))
 	if at == 0 {
 		log.Printf("shared memory: %v", err)
 		return &sheets{}
@@ -184,7 +184,7 @@ func (s *sheets) put(m *image.RGBA) uint32 {
 func nativeWindow(file, dir string, again bool) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	n := &native{ctx: ctx, file: file, ready: make(chan struct{}), quit: make(chan struct{}), sheets: newSheets(), hand: newHand()}
+	n := &native{ctx: ctx, file: file, ready: make(chan struct{}), quit: make(chan struct{}), sheets: newSheets(motor.CellW*motor.SheetCols, motor.CellH*motor.SheetRows), large: newSheets(estudio.DrawnW, estudio.DrawnH), hand: newHand()}
 	started := make(chan struct{})
 	go func() { // the window is there from the first moment; the engine takes a few seconds
 		defer close(started)
@@ -200,6 +200,7 @@ type native struct {
 	ctx    context.Context
 	file   string
 	sheets *sheets
+	large  *sheets // what the window asked to see drawn
 	hand   *hand
 	ready  chan struct{} // the engine is open, or it could not
 	fail   map[string]string
@@ -341,7 +342,7 @@ func (n *native) attend(p *pane) bool {
 	}
 	n.d.enter(h)
 	defer n.d.leave()
-	p.tell(map[string]any{"sheets": n.sheets.name, "page": n.page != ""})
+	p.tell(map[string]any{"sheets": n.sheets.name, "page": n.page != "", "large": n.large.name, "media": n.s.MediaDir()})
 	ctx, cancel := context.WithCancel(n.ctx)
 	defer cancel()
 	fed := make(chan struct{})
@@ -357,6 +358,10 @@ func (n *native) attend(p *pane) bool {
 			}
 			if t.Sheet != nil {
 				m["sheet"] = n.sheets.put(t.Sheet)
+			}
+			if d := t.Drawn; d != nil {
+				n.large.put(d.Picture)
+				m["drawn"] = map[string]any{"n": d.N, "box": d.Box}
 			}
 			return p.tell(m)
 		})

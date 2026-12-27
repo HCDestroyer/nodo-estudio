@@ -8,7 +8,7 @@ import { CanvasEditor } from "./CanvasEditor";
 import { copyOf, DESIGNS, fromDesign } from "./designs";
 import { Editor } from "./Editor";
 import type { Graphic } from "./Graphic";
-import { Thumb } from "./Stage";
+import { Thumb } from "./Thumb";
 import { fresh, kindName, KINDS, sample, STYLES } from "./styles";
 
 function Card({ s, g, onEdit }: { s: State; g: Graphic; onEdit: () => void }) {

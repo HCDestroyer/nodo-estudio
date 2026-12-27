@@ -2,8 +2,6 @@
 use crate::model::Watch;
 
 pub struct Sport {
-    pub id: &'static str,
-    pub name: &'static str,
     pub periods: Vec<Period>,
     pub timed: bool,
     pub down: bool,
@@ -32,11 +30,9 @@ pub const SPORTS: [(&str, &str); 6] =
     [("futbol", "Fútbol"), ("basquet", "Baloncesto"), ("futsal", "Fútbol sala"), ("voleibol", "Voleibol"), ("beisbol", "Béisbol"), ("otro", "Otro")];
 
 pub fn sport(id: &str) -> Sport {
-    let base = Sport { id: "futbol", name: "Fútbol", periods: Vec::new(), timed: true, down: false, length: 0, by: &[1], extra: "", adds: false };
+    let base = Sport { periods: Vec::new(), timed: true, down: false, length: 0, by: &[1], extra: "", adds: false };
     match id {
         "basquet" => Sport {
-            id: "basquet",
-            name: "Baloncesto",
             periods: vec![p("1C", "1.er cuarto", 0), p("2C", "2.º cuarto", 0), p("3C", "3.er cuarto", 0), p("4C", "4.º cuarto", 0), p("TE", "Extra", 0)],
             down: true,
             length: 600,
@@ -44,18 +40,10 @@ pub fn sport(id: &str) -> Sport {
             extra: "Faltas",
             ..base
         },
-        "futsal" => Sport {
-            id: "futsal",
-            name: "Fútbol sala",
-            periods: vec![p("1T", "Primer tiempo", 0), p("2T", "Segundo tiempo", 0), p("TE", "Extra", 0)],
-            down: true,
-            length: 1200,
-            extra: "Faltas",
-            ..base
-        },
-        "voleibol" => Sport { id: "voleibol", name: "Voleibol", periods: many(5, "S", "Set"), timed: false, extra: "Sets", ..base },
-        "beisbol" => Sport { id: "beisbol", name: "Béisbol", periods: many(12, "E", "Entrada"), timed: false, ..base },
-        "otro" => Sport { id: "otro", name: "Otro", periods: many(6, "", "Parte"), by: &[1, 5], ..base },
+        "futsal" => Sport { periods: vec![p("1T", "Primer tiempo", 0), p("2T", "Segundo tiempo", 0), p("TE", "Extra", 0)], down: true, length: 1200, extra: "Faltas", ..base },
+        "voleibol" => Sport { periods: many(5, "S", "Set"), timed: false, extra: "Sets", ..base },
+        "beisbol" => Sport { periods: many(12, "E", "Entrada"), timed: false, ..base },
+        "otro" => Sport { periods: many(6, "", "Parte"), by: &[1, 5], ..base },
         _ => Sport {
             periods: vec![p("1T", "Primer tiempo", 0), p("2T", "Segundo tiempo", 2700), p("TE1", "Extra 1", 5400), p("TE2", "Extra 2", 6300), p("PEN", "Penales", 0)],
             adds: true,
@@ -124,9 +112,7 @@ mod tests {
     #[test]
     fn every_sport_has_periods() {
         for (id, name) in SPORTS {
-            let s = sport(id);
-            assert_eq!((s.id, s.name), (id, name));
-            assert!(!s.periods.is_empty());
+            assert!(!sport(id).periods.is_empty(), "{name}");
         }
     }
 }

@@ -59,6 +59,7 @@ impl Header {
                 sections(ui, cx);
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.x = 10.0;
                 self.buttons(ui, cx);
                 if one {
                     state(ui, cx);

@@ -46,7 +46,9 @@ impl<'a> Dialog<'a> {
                     },
                 );
             });
-            ScrollArea::vertical().max_height((screen.height() - 190.0).max(120.0)).auto_shrink([false, true]).show(ui, |ui| {
+            // As tall as it needs from the first turn: otherwise it grows a bit in each one, and its buttons run away from the hand.
+            let most = (screen.height() - 190.0).max(120.0);
+            ScrollArea::vertical().max_height(most).min_scrolled_height(most).auto_shrink([false, true]).show(ui, |ui| {
                 Frame::new().inner_margin(Margin { left: 22, right: 22, top: 4, bottom: 12 }).show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 14.0;
                     ui.set_width(ui.available_width());

@@ -6,13 +6,22 @@ use egui::{Context, Frame, Margin, Order, Rect, TextureOptions, Ui};
 use reelstore_ui::{ask, body, heading, look, toasts, Toasts, Tone};
 use serde_json::json;
 
+use crate::add::AddView;
+use crate::auto_view::AutoView;
 use crate::clock::now;
 use crate::cx::{Cx, Meters, Pics, View};
+use crate::drafts::Drafts;
+use crate::graphics::Graphics;
 use crate::header::{strip, Header};
 use crate::link::{Link, News};
 use crate::live::Live;
+use crate::media::Thumbs;
 use crate::model::State;
 use crate::monitors::Places;
+use crate::output::OutputView;
+use crate::panels::Panels;
+use crate::phone::Phones;
+use crate::review;
 use crate::stats::Bar;
 use crate::words::{notice, words_for};
 
@@ -31,6 +40,14 @@ pub struct App {
     pub live: Live,
     pub header: Header,
     pub stats: Bar,
+    pub add: AddView,
+    pub output: OutputView,
+    pub phones: Phones,
+    pub panels: Panels,
+    thumbs: Thumbs,
+    pub drafts: Drafts,
+    pub auto: AutoView,
+    pub graphics: Graphics,
     /// The person wants to close it, and it is on air.
     closing: bool,
     /// It was said, and it can go.
@@ -54,6 +71,14 @@ impl App {
             live: Live::default(),
             header: Header::default(),
             stats: Bar::default(),
+            add: AddView::default(),
+            output: OutputView::default(),
+            phones: Phones::default(),
+            panels: Panels::default(),
+            thumbs: Thumbs::default(),
+            drafts: Drafts::default(),
+            auto: AutoView::default(),
+            graphics: Graphics::default(),
             closing: false,
             leave: false,
             looking: None,
@@ -67,6 +92,7 @@ impl App {
 
     /// Takes in what has come since the last time.
     pub fn turn(&mut self, ctx: &Context) {
+        self.thumbs.turn(ctx);
         while let Ok(n) = self.news.try_recv() {
             match n {
                 News::State(s) => {
@@ -78,12 +104,16 @@ impl App {
                     Some(t) => t.set(m, TextureOptions::LINEAR),
                     None => self.pics.sheet = Some(ctx.load_texture("takes", m, TextureOptions::LINEAR)),
                 },
+                News::Drawn(d) => self.drafts.take(ctx, d),
                 News::Answer(n, r) => {
                     if let Some(f) = self.link.take(n) {
                         f(self, r);
                     }
                 }
-                News::Open { .. } => self.places.forget(),
+                News::Open { media, .. } => {
+                    self.thumbs.dir = media.into();
+                    self.places.forget();
+                }
                 News::Fail { text, detail } => self.fail = Some((text, detail)),
                 News::Quit | News::Lost => self.leave = true,
             }
@@ -125,7 +155,18 @@ impl App {
         }
         let s = self.s.clone();
         let before = self.view;
-        let mut cx = Cx { s: &s, link: &mut self.link, toasts: &mut self.toasts, pics: &self.pics, meters: &mut self.meters, now: now(), view: &mut self.view };
+        let mut cx = Cx {
+            s: &s,
+            link: &mut self.link,
+            toasts: &mut self.toasts,
+            pics: &self.pics,
+            meters: &mut self.meters,
+            now: now(),
+            view: &mut self.view,
+            thumbs: &mut self.thumbs,
+            drafts: &mut self.drafts,
+            phones: &mut self.phones,
+        };
         if s.air.is_some() || s.recording.is_some() || s.pilot.is_some() || s.again.playing.is_some() {
             ctx.request_repaint_after_secs(0.25);
         }
@@ -143,9 +184,11 @@ impl App {
         page.spacing_mut().item_spacing.y = 8.0;
         match before {
             View::Live => self.live.show(&mut page, &mut cx, &mut self.places),
-            _ => centred(&mut page, |ui| {
-                ui.label(body("Esta pantalla llega enseguida."));
-            }),
+            View::Add => self.add.show(&mut page, &mut cx),
+            View::Output => self.output.show(&mut page, &mut cx),
+            View::Graphics => self.graphics.show(&mut page, &mut cx),
+            View::Review => review::show(&mut page, &mut cx, &mut self.live.sound),
+            View::Auto => self.auto.show(&mut page, &mut cx),
         }
         let mut foot = ui.new_child(egui::UiBuilder::new().id_salt("foot").max_rect(bottom));
         reelstore_ui::separator(&mut foot);
@@ -155,6 +198,20 @@ impl App {
 
         self.header.dialogs(&ctx, &mut cx);
         self.live.dialogs(&ctx, &mut cx);
+        self.output.dialogs(&ctx, &mut cx);
+        if before == View::Graphics {
+            self.graphics.dialogs(&ctx, &mut cx);
+        }
+        if before == View::Auto {
+            self.auto.dialogs(&ctx);
+            if *cx.view != before {
+                self.auto.leave(&mut cx);
+            }
+        }
+        cx.drafts.turn(cx.link, ctx.input(|i| i.time), s.no_web || small);
+        if self.header.panels {
+            self.header.panels = self.panels.show(&ctx, &mut cx);
+        }
         if self.closing {
             self.closing = closing(&ctx, &mut cx);
         }

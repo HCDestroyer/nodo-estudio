@@ -3,24 +3,33 @@ use std::collections::HashMap;
 use std::io::{BufRead, Write};
 use std::sync::mpsc::Sender;
 
-use egui::{Color32, ColorImage};
+use egui::{pos2, vec2, Color32, ColorImage, Rect};
 use serde_json::{json, Value};
 
 use crate::app::App;
 use crate::model::State;
-use crate::shared::Sheets;
+use crate::shared::{Sheets, CELL, COLS, LARGE, ROWS};
 
 pub type Levels = HashMap<String, f32>;
+
+/// What was asked to be drawn, and where the graphic is in it.
+pub struct Drawn {
+    pub n: u64,
+    pub place: Option<Rect>,
+    pub picture: ColorImage,
+}
 
 /// What comes from the studio.
 pub enum News {
     State(Box<State>),
     Levels(Levels),
     Sheet(ColorImage),
+    Drawn(Drawn),
     Answer(u64, Result<Value, String>),
     /// The engine is open. `page` is whether there is a page for a browser.
     Open {
         page: bool,
+        media: String,
     },
     Fail {
         text: String,
@@ -33,7 +42,7 @@ pub enum News {
 
 /// Reads the lines until there are no more. It is run on a thread of its own.
 pub fn listen(from: impl BufRead, to: &Sender<News>, wake: impl Fn()) {
-    let mut sheets = None;
+    let mut sheets = [None, None];
     for line in from.lines() {
         let Ok(line) = line else { break };
         for n in read(&line, &mut sheets) {
@@ -47,7 +56,7 @@ pub fn listen(from: impl BufRead, to: &Sender<News>, wake: impl Fn()) {
     wake();
 }
 
-fn read(line: &str, sheets: &mut Option<Sheets>) -> Vec<News> {
+fn read(line: &str, [small, large]: &mut [Option<Sheets>; 2]) -> Vec<News> {
     let Ok(Value::Object(mut m)) = serde_json::from_str::<Value>(line) else { return Vec::new() };
     let mut out = Vec::new();
     if let Some(n) = m.get("ask").and_then(Value::as_u64) {
@@ -58,8 +67,9 @@ fn read(line: &str, sheets: &mut Option<Sheets>) -> Vec<News> {
         out.push(News::Answer(n, r));
     }
     if let Some(name) = m.get("sheets").and_then(Value::as_str) {
-        *sheets = Sheets::open(name);
-        out.push(News::Open { page: m.get("page").and_then(Value::as_bool).unwrap_or(false) });
+        *small = Sheets::open(name, [CELL[0] * COLS, CELL[1] * ROWS]);
+        *large = m.get("large").and_then(Value::as_str).and_then(|n| Sheets::open(n, LARGE));
+        out.push(News::Open { page: m.get("page").and_then(Value::as_bool).unwrap_or(false), media: m.get("media").and_then(Value::as_str).unwrap_or_default().to_owned() });
     }
     if let Some(s) = m.remove("state") {
         match serde_json::from_value(s) {
@@ -71,7 +81,13 @@ fn read(line: &str, sheets: &mut Option<Sheets>) -> Vec<News> {
         out.push(News::Levels(serde_json::from_value(l).unwrap_or_default()));
     }
     if m.contains_key("sheet") {
-        out.extend(sheets.as_ref().and_then(Sheets::read).map(News::Sheet));
+        out.extend(small.as_ref().and_then(|s| s.read(false)).map(News::Sheet));
+    }
+    if let Some(d) = m.get("drawn") {
+        let n = d.get("n").and_then(Value::as_u64).unwrap_or_default();
+        let place: Vec<f32> = d.get("box").and_then(|b| serde_json::from_value(b.clone()).ok()).unwrap_or_default();
+        let place = place.as_array().map(|[x, y, w, h]| Rect::from_min_size(pos2(x / 100.0, y / 100.0), vec2(w / 100.0, h / 100.0)));
+        out.extend(large.as_ref().and_then(|s| s.read(true)).map(|picture| News::Drawn(Drawn { n, place, picture })));
     }
     if let Some(f) = m.get("fail") {
         let word = |k: &str| f.get(k).and_then(Value::as_str).unwrap_or_default().to_owned();
@@ -159,8 +175,8 @@ impl Link {
     }
 }
 
-/// The picture of bytes as they come from the card: what is see-through in them is not here.
-pub fn picture(w: usize, h: usize, bytes: &[u8]) -> ColorImage {
-    let pixels = bytes.as_chunks::<4>().0.iter().take(w * h).map(|p| Color32::from_rgb(p[0], p[1], p[2])).collect();
+/// The picture of bytes as they come from the card, already multiplied by what is see-through in them.
+pub fn picture(w: usize, h: usize, bytes: &[u8], glass: bool) -> ColorImage {
+    let pixels = bytes.as_chunks::<4>().0.iter().take(w * h).map(|p| Color32::from_rgba_premultiplied(p[0], p[1], p[2], if glass { p[3] } else { 255 })).collect();
     ColorImage::new([w, h], pixels)
 }

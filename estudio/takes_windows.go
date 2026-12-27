@@ -131,6 +131,9 @@ func (s *Studio) closeTake(id string) {
 	if o.src != 0 && s.using.src == o.src {
 		s.endUse(true)
 	}
+	if s.draft.page == id {
+		s.lookAt(0, false)
+	}
 	if o.meter != nil {
 		o.meter.Close()
 	}

@@ -6,7 +6,9 @@ use egui::{vec2, Align, CornerRadius, Frame, Layout, Margin, Rect, Sense, Ui, Ui
 pub fn row<X, R>(ui: &mut Ui, right: impl FnOnce(&mut Ui) -> X, left: impl FnOnce(&mut Ui) -> R) -> R {
     let height = ui.spacing().interact_size.y.min(24.0);
     ui.allocate_ui_with_layout(vec2(ui.available_width(), height), Layout::right_to_left(Align::Center), |ui| {
+        let spacing = ui.spacing().item_spacing;
         right(ui);
+        ui.spacing_mut().item_spacing = spacing; // what is at the right may be closer together
         let room = ui.available_width();
         ui.allocate_ui_with_layout(vec2(room, height), Layout::left_to_right(Align::Center).with_main_wrap(true), |ui| {
             ui.set_width(room);
