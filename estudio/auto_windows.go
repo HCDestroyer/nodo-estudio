@@ -31,7 +31,8 @@ type playing struct {
 	began time.Time
 	ends  time.Time // zero while it is not known
 	asked time.Time // since when it is being opened
-	ready bool      // it is open, still, in its first picture
+	still time.Time // since when it is stopped in its first picture
+	ready bool      // that picture is there
 }
 
 // pilot changes the takes by itself. s.mu guards it.
@@ -402,7 +403,7 @@ func (s *Studio) steer(now time.Time) {
 	}
 	if left < openAhead {
 		s.openNext(now)
-		s.getReady()
+		s.getReady(now)
 	}
 }
 
@@ -605,8 +606,11 @@ func (s *Studio) openNext(now time.Time) {
 	})
 }
 
+// settle is what going back to the first picture takes at least: meanwhile there is none, and on air it would be seen.
+const settle = 200 * time.Millisecond
+
 // getReady stops the file that comes in its first picture. It says whether it is there.
-func (s *Studio) getReady() bool {
+func (s *Studio) getReady(now time.Time) bool {
 	n := s.pilot.next
 	if n == nil || n.id == "" {
 		return false
@@ -616,12 +620,17 @@ func (s *Studio) getReady() bool {
 	}
 	if o := s.open[n.id]; o != nil {
 		s.e.Do(func() {
-			if w, _ := o.src.Size(); w > 0 {
+			w, _ := o.src.Size()
+			switch {
+			case !n.still.IsZero():
+				n.ready = w > 0 && now.Sub(n.still) > settle || now.Sub(n.still) > 2*time.Second
+			case w == 0:
+			case n.video():
+				o.src.Pause(true)
+				o.src.Seek(0) // now, that nobody sees it
+				n.still = now
+			default:
 				n.ready = true
-				if n.video() {
-					o.src.Pause(true)
-					o.src.Seek(0) // now, that nobody sees it: on air it would leave an empty picture
-				}
 			}
 		})
 	}
@@ -655,7 +664,7 @@ func (s *Studio) advance(now time.Time) {
 	}
 	s.openNext(now)
 	if n.File != "" {
-		if !s.getReady() {
+		if !s.getReady(now) {
 			if now.Sub(n.asked) < openMost {
 				p.due = true
 				if p.now == nil {

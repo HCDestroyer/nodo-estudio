@@ -44,9 +44,16 @@ function boxOf(g: Graphic | undefined) {
   return r ? [r.left / innerWidth, r.top / innerHeight, r.width / innerWidth, r.height / innerHeight].map((v) => (v * 100).toFixed(3)).join() : "";
 }
 
+/** A corner whose colour says which drawing this is: its picture reaches the program later than the word that it is painted. */
+function Mark({ n }: { n: number }) {
+  const [r, g, b] = [n, n >> 3, n >> 6].map((v) => (v & 7) * 36);
+  return <div style={{ position: "fixed", left: 0, top: 0, width: 4, height: 4, zIndex: 9, background: `rgb(${r} ${g} ${b})` }} />;
+}
+
 /** Draws apart what is being made in the window, and says when it is there. */
 export function Draft() {
   const [want, setWant] = useState<Want | null>(null);
+  const [mark, setMark] = useState(0);
   const last = useRef(0);
   useEffect(() => {
     const events = new EventSource("events?draft");
@@ -59,11 +66,12 @@ export function Draft() {
     void (async () => {
       await twoFrames(); // the codes are drawn in between
       if (want.way !== "one") { await read(); await twoFrames(); }
+      if (last.current === want.n) setMark(want.n);
       if (last.current === want.n) await fetch(`drafted?n=${want.n}&box=${want.way === "one" ? boxOf(want.cells[0]) : ""}`).catch(() => undefined);
     })();
   }, [want]);
   if (!want?.cells) return null;
-  if (want.way === "many") return <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 25vw)" }}>{want.cells.map((g, i) => <Thumb key={i} g={{ ...g, id: `${i}` }} files={FILES} />)}</div>;
+  if (want.way === "many") return <><Mark n={mark} /><div style={{ display: "grid", gridTemplateColumns: "repeat(4, 25vw)" }}>{want.cells.map((g, i) => <Thumb key={i} g={{ ...g, id: `${i}` }} files={FILES} />)}</div></>;
   const g = want.cells[0];
-  return <div className="g-stage" style={{ width: "100vw", height: "100vh" }}>{want.way === "one" ? g ? <One g={g} /> : null : want.cells.map((x) => <GraphicView key={x.id} g={x} files={FILES} still />)}</div>;
+  return <div className="g-stage" style={{ width: "100vw", height: "100vh" }}><Mark n={mark} />{want.way === "one" ? g ? <One g={g} /> : null : want.cells.map((x) => <GraphicView key={x.id} g={x} files={FILES} still />)}</div>;
 }

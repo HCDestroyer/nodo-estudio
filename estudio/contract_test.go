@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"reflect"
+	"runtime"
 	"testing"
 )
 
@@ -12,7 +14,8 @@ import (
 // (ventana/app/tests/contrato.rs) looks that nothing of it gets lost: a name changed here is seen there.
 // After changing the state: ACTUALIZAR=1 go test ./estudio -run TestStateOfTheWindow
 func TestStateOfTheWindow(t *testing.T) {
-	const file = "../ventana/app/tests/contrato.json"
+	_, here, _, _ := runtime.Caller(0)
+	file := filepath.Join(filepath.Dir(here), "../ventana/app/tests/contrato.json")
 	var s State
 	fillAll(reflect.ValueOf(&s).Elem(), 0)
 	b, err := json.MarshalIndent(s, "", " ")

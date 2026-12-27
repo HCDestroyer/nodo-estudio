@@ -38,8 +38,7 @@ type drafts struct {
 	src     motor.Source // the page of the drafts
 	want    Draft
 	wake    chan struct{} // closed when want changes
-	painted int
-	since   time.Time
+	painted int           // the last one that the page says it has drawn
 	box     []float64
 
 	page  string // the scene whose page is being used
@@ -151,14 +150,36 @@ func (s *Studio) lookAt(src motor.Source, glass bool) {
 			case <-t.C:
 			}
 			s.mu.Lock()
-			// What stays still is asked for once, when it is painted and has had the time to arrive from the page.
-			still := glass && (k.painted != k.want.N || time.Since(k.since) < draftEvery || k.want.Way != "one" && k.given.N == k.want.N)
+			// What stays still is asked for until it comes.
+			still := glass && (k.painted != k.want.N || k.want.Way != "one" && k.given.N == k.want.N)
 			s.mu.Unlock()
 			if !still {
 				s.e.LookNow()
 			}
 		}
 	}()
+}
+
+// marked says whether a picture is of the drawing n: the page paints a corner with its number (Mark, in ui/draft.tsx). It
+// leaves the corner as what is next to it.
+func marked(m *image.RGBA, n int) bool {
+	const side = 4
+	p := m.PixOffset(1, 1)
+	for i := range 3 {
+		if d := int(m.Pix[p+i]) - (n>>(3*i)&7)*36; d < -12 || d > 12 {
+			return false
+		}
+	}
+	if m.Pix[p+3] != 255 {
+		return false
+	}
+	for y := range side {
+		o := m.PixOffset(0, y)
+		for x := range side {
+			copy(m.Pix[o+x*4:o+x*4+4], m.Pix[o+side*4:o+side*4+4])
+		}
+	}
+	return true
 }
 
 // give leaves a picture for the window: only the last one matters.
@@ -168,6 +189,9 @@ func (s *Studio) give(m *image.RGBA, stop chan struct{}) {
 	k := &s.draft
 	if k.stop != stop {
 		return
+	}
+	if k.page == "" && !marked(m, k.painted) {
+		return // a drawing of before: the page is still sending this one
 	}
 	d := Drawn{N: k.painted, Box: k.box, Picture: m}
 	if k.given.Picture != nil && k.given.N == d.N && bytes.Equal(k.given.Picture.Pix, m.Pix) {
@@ -226,7 +250,7 @@ func (s *Studio) draftPainted(q url.Values) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.draft.painted, s.draft.box, s.draft.since = n, box, time.Now()
+	s.draft.painted, s.draft.box = n, box
 }
 
 // quiet stops drawing for a window that is not there any more.
