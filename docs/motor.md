@@ -34,6 +34,20 @@ El motor es el mismo y cuesta lo mismo. Lo que Nodo gasta de más es su ventana,
 navegador de Windows), las miniaturas en JPEG y sus vigilantes. Pasar las miniaturas sin comprimir no ayudó: lo que ahorra el
 programa lo gasta la ventana.
 
+## Con la ventana nativa (0.7.0)
+
+La misma prueba, en la misma computadora y el mismo día, con la tarjeta codificando. El motor es el mismo en las dos columnas de
+Nodo: solo cambia la ventana.
+
+| | Ventana nativa | Ventana de página | OBS Studio 32.2.2 |
+|---|---|---|---|
+| Procesador (1 = un hilo de 12), mediana | 0,61 (de 0,57 a 0,64) | 0,69 (de 0,67 a 0,70) | 0,51 (de 0,49 a 0,58) |
+| De eso, la ventana | 0,04 | 0,07 | — |
+| Memoria | 1,26 GB | 1,54 GB | 1,20 GB |
+
+Rondas de 16 s: cuatro, cuatro y tres. La primera medida salió peor que la página (0,84): Windows frenaba al motor porque la
+ventana ya no era suya. Se arregló con `fullSpeed`.
+
 ## Decisión
 
 **La biblioteca de OBS (`libobs`), sin su ventana.** No se elige por consumo: Chromium gasta menos en esta prueba. Se elige

@@ -32,9 +32,23 @@ impl eframe::App for Window {
     }
 }
 
+/// For the taskbar this program and the studio are one (taskbar_windows.go).
+fn name_app() {
+    let id: Vec<u16> = "HCDestroyer.NodoEstudio".encode_utf16().chain([0]).collect();
+    // SAFETY: the name ends in zero.
+    unsafe { windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(id.as_ptr()) };
+}
+
 fn main() {
+    name_app();
+    let icon = eframe::icon_data::from_png_bytes(include_bytes!("icon.png")).unwrap_or_default();
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_title("Nodo Estudio").with_inner_size([1280.0, 800.0]).with_min_inner_size([960.0, 640.0]).with_maximized(true),
+        viewport: egui::ViewportBuilder::default()
+            .with_title("Nodo Estudio")
+            .with_icon(icon)
+            .with_inner_size([1280.0, 800.0])
+            .with_min_inner_size([960.0, 640.0])
+            .with_maximized(true),
         renderer: eframe::Renderer::Glow,
         multisampling: 0,
         ..Default::default()

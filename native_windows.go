@@ -327,6 +327,7 @@ func (n *native) attend(p *pane) bool {
 	var h uintptr
 	select {
 	case h = <-p.hello:
+		ownWindow(h)
 	case <-p.done:
 		return p.bye.Load()
 	}

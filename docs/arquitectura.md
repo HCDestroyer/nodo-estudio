@@ -8,13 +8,15 @@ Para quien lo usa es una sola app. Por dentro tiene partes que pueden fallar sin
 | `estudio/` | El programa: escenas, sonido, gráficos, aire, grabación, revisión y lo que la página puede pedir. |
 | `uplink/` | Reparte la señal entre las redes de la computadora. |
 | `mixer/` | Controla un ATEM. Por red habla su protocolo; por USB usa el componente de Blackmagic. `mixer/sim` hace de ATEM en las pruebas. |
-| `ui/` | La interfaz, una página. Vive en otro proceso de Windows. |
-| `main.go`, `window_windows.go`, `desk_windows.go` | La ventana, los dos monitores nativos y los diálogos de Windows. |
+| `ventana/app` | La ventana, en Rust con egui. Es otro programa: `nodo-estudio-ventana.exe`. |
+| `ventana/kit` | Sus botones, campos, listas y diálogos (`reelstore-ui`), con el aspecto de HeroUI. No sabe nada del estudio. |
+| `ui/` | Lo que se dibuja con páginas: los gráficos que van al aire y el mando del teléfono. También la interfaz de repuesto. |
+| `main.go`, `native_windows.go`, `desk_windows.go` | Abren la ventana, ponen en ella los dos monitores y los diálogos de Windows. |
 
 ## Reglas
 
-- **El video no pasa por la página.** El motor dibuja la previa y el programa con la tarjeta de video, en dos ventanas puestas
-  encima de la página. Las miniaturas van en una sola hoja JPEG, a 5 o 6 por segundo, y se
+- **El video no pasa por la ventana.** El motor dibuja la previa y el programa con la tarjeta de video, en dos ventanas puestas
+  encima de la otra. Las miniaturas van en una sola hoja, a 5 o 6 por segundo, y se
   dibujan en el mismo instante que los medidores de sonido: cada vez que la ventana se redibuja cuesta.
 - **La red está fuera del motor.** El motor entrega la señal a un puerto de `127.0.0.1` y un mensajero propio la lleva por SRT.
   La salida SRT de OBS podía quedarse colgada para siempre al reconectar; con esto, un servidor caído no toca al motor.
@@ -35,10 +37,27 @@ Para quien lo usa es una sola app. Por dentro tiene partes que pueden fallar sin
 - **Paneles:** el abierto vive en los ajustes; los demás, en `paneles/`. Un archivo de la biblioteca se borra solo si ningún
   panel lo usa. A dónde sale la señal es de la computadora, igual para todos.
 - **La grabación tiene su propio codificador:** cuando baja la calidad del envío, el archivo no lo nota.
-- **Si la página se cae**, la ventana la abre otra vez y la transmisión sigue. Cerrar la ventana al aire pide confirmación.
+- **Si la ventana se cae**, el estudio la abre otra vez en menos de un segundo y la transmisión sigue. Cerrar la ventana al aire pide confirmación.
 - El motor se usa por la interfaz C pública de `libobs`. Así se puede cambiar entre OBS y OBS Rust sin rehacer la app.
 - El programa no comprueba licencias. Un servidor decide si acepta una señal que llega por varias conexiones, y un problema
   de licencia nunca corta una transmisión en curso.
+
+## La ventana
+
+El estudio abre la ventana y le habla por su entrada y su salida, una línea de JSON cada vez: le manda el estado, y ella pide lo
+mismo que pediría la página (`{"do": "go", "id": …}`), con un número para saber de qué es cada respuesta. No hay puertos ni claves.
+
+- **Las imágenes van por memoria compartida**, sin comprimir: la hoja de miniaturas, y otra de 1280×720 para lo que se está
+  haciendo o usando.
+- **Los gráficos los dibuja el motor**, con la misma página que sale al aire (`capa.html?draft`), también en la biblioteca y al
+  editarlos: lo que se ve es lo que sale. La ventana solo pone encima las asas y las líneas.
+- **Nada espera al estudio.** Un botón cambia al pulsarlo y vuelve atrás si la respuesta es que no.
+- **Una prueba vigila que se entiendan:** `estudio/contract_test.go` escribe un estado con todos los campos y
+  `ventana/app/tests/contrato.rs` comprueba que la ventana los lee todos.
+- **Si se cae tres veces seguidas**, se abre la página en el navegador. Con `NODO_ESTUDIO_PAGINA=1`, o si falta su archivo, se
+  usa la ventana de antes (WebView2).
+- **A toda velocidad:** Windows ahorra energía con los programas que no tienen una ventana a la vista, y el motor ya no la tiene.
+  Por eso pide que no se haga con él (`fullSpeed`); sin eso gastaba un 40 % más de procesador.
 
 ## Seguridad
 

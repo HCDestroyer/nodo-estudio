@@ -3,7 +3,7 @@
 #
 #   OBS=/path/to/an/unpacked/OBS bash build.sh [version]
 #
-# Needs Go, Node and Docker (NSIS in a Debian container).
+# Needs Go, Node, Rust and Docker (NSIS in a Debian container).
 set -euo pipefail
 cd "$(dirname "$0")"
 VERSION=${1:-0.2.0}
@@ -25,9 +25,16 @@ bash scripts/motor.sh "$OBS" "$OUT"
 NUM=$VERSION.0
 sed -E "s/\"[0-9]+\.[0-9]+\.[0-9]+\.0\"/\"$NUM\"/g; s/\"(FileVersion|ProductVersion)\": \"[^\"]*\"/\"\1\": \"$VERSION\"/g" winres/winres.json > winres/winres.gen.json
 go run github.com/tc-hib/go-winres@v0.3.3 make --in winres/winres.gen.json --arch amd64
-rm winres/winres.gen.json
 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w -X main.version=$VERSION" -o "$OUT/bin/64bit/nodo-estudio.exe" .
 rm -f rsrc_windows_amd64.syso
+
+# The window is a program of its own: the studio opens it.
+bash scripts/ventana.sh build --release --locked -p nodo-estudio-ventana
+TARGET=ventana/target
+[ -d /f/rust/target/nodo-estudio ] && TARGET=/f/rust/target/nodo-estudio
+cp "$TARGET/release/nodo-estudio-ventana.exe" "$OUT/bin/64bit/"
+go run github.com/tc-hib/go-winres@v0.3.3 patch --no-backup --in winres/winres.gen.json "$OUT/bin/64bit/nodo-estudio-ventana.exe"
+rm winres/winres.gen.json
 cp LICENSE NOTICE.md "$OUT/"
 cp "$OBS/data/obs-studio/authors/AUTHORS" "$OUT/AUTORES-OBS.txt"
 node scripts/licencias.mjs "$OUT/LICENCIAS.txt"

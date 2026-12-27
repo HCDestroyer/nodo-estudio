@@ -31,6 +31,20 @@ for (const [path, p] of Object.entries(lock)) {
   const name = `${path.replace(/^.*node_modules\//, "")} ${p.version} (${p.license ?? "?"})`;
   if (!add(name, path)) out.push(`${"=".repeat(80)}\n${name}\n${"=".repeat(80)}\n`);
 }
+// The window: the libraries of Rust that end up in it. The words of the crates that bring none are in licencias/ventana.
+const cargo = (...args) => execFileSync("bash", ["scripts/ventana.sh", ...args], { encoding: "utf8", maxBuffer: 1 << 27, stdio: ["ignore", "pipe", "ignore"] });
+const target = "x86_64-pc-windows-msvc";
+const inside = new Set(cargo("tree", "--locked", "-p", "nodo-estudio-ventana", "-e", "normal", "--target", target, "--prefix", "none")
+  .split(/\r?\n/).map((l) => /^(\S+) v(\S+)/.exec(l)?.slice(1).join(" ")).filter(Boolean));
+const crates = JSON.parse(cargo("metadata", "--locked", "--format-version", "1", "--filter-platform", target)).packages.filter((p) => p.source && inside.has(`${p.name} ${p.version}`));
+for (const p of crates.sort((a, b) => a.name.localeCompare(b.name))) {
+  const dir = join(p.manifest_path, "..");
+  const name = `${p.name} ${p.version} (${p.license ?? "?"})`;
+  if (!add(name, dir)) out.push(`${"=".repeat(80)}\n${name}\n${"=".repeat(80)}\n\n${p.authors.join(", ")}\n${p.repository ?? ""}\n`);
+  if (p.name === "epaint_default_fonts") for (const f of readdirSync(join(dir, "fonts")).filter((f) => f.endsWith(".txt"))) out.push(`${"=".repeat(80)}\n${p.name}: ${f}\n${"=".repeat(80)}\n\n${readFileSync(join(dir, "fonts", f), "utf8").trim()}\n`);
+}
+for (const f of readdirSync("licencias/ventana")) out.push(`${"=".repeat(80)}\n${basename(f, ".txt")}\n${"=".repeat(80)}\n\n${readFileSync(join("licencias/ventana", f), "utf8").trim()}\n`);
+if (crates.length < 50) throw new Error("the libraries of the window are not there");
 if (missing.length) throw new Error(`no licence: ${missing.join(", ")}`);
 writeFileSync(process.argv[2], out.join("\n"));
 console.log(`${out.length} licences`);

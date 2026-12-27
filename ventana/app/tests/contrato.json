@@ -1,0 +1,593 @@
+{
+ "panel": "x",
+ "name": "x",
+ "takes": [
+  {
+   "id": "x",
+   "name": "x",
+   "kind": "x",
+   "group": "x",
+   "device": "x",
+   "file": "x",
+   "url": "x",
+   "zoom": 7,
+   "port": 7,
+   "key": "x",
+   "layout": "x",
+   "parts": [
+    "x"
+   ],
+   "loop": true,
+   "title": "x",
+   "subtitle": "x",
+   "sound": true,
+   "listen": true,
+   "volume": 7,
+   "muted": true,
+   "mixer": {
+    "by": "x",
+    "address": "x",
+    "names": {
+     "7": {
+      "title": "x",
+      "subtitle": "x"
+     }
+    }
+   },
+   "saver": {
+    "style": "x",
+    "text": "x",
+    "color": "x",
+    "clock": true,
+    "items": [
+     {
+      "file": "x",
+      "name": "x",
+      "video": true,
+      "seconds": 7
+     }
+    ]
+   }
+  }
+ ],
+ "mics": [
+  {
+   "id": "x",
+   "name": "x",
+   "device": "x",
+   "system": true,
+   "volume": 7,
+   "muted": true,
+   "delayMs": 7,
+   "listen": true
+  }
+ ],
+ "preview": "x",
+ "program": "x",
+ "fadeMs": 7,
+ "graphics": [
+  {
+   "id": "x",
+   "name": "x",
+   "kind": "x",
+   "on": true,
+   "style": "x",
+   "title": "x",
+   "subtitle": "x",
+   "follow": true,
+   "color": "x",
+   "light": true,
+   "font": "x",
+   "x": 7.5,
+   "y": 7.5,
+   "size": 7,
+   "motion": "x",
+   "seconds": 7,
+   "everyMin": 7,
+   "items": [
+    {
+     "file": "x",
+     "name": "x",
+     "video": true,
+     "seconds": 7
+    }
+   ],
+   "url": "x",
+   "layers": [
+    {
+     "id": "x",
+     "name": "x",
+     "kind": "x",
+     "x": 7.5,
+     "y": 7.5,
+     "w": 7.5,
+     "h": 7.5,
+     "hidden": true,
+     "locked": true,
+     "opacity": 7,
+     "radius": 7.5,
+     "color": "x",
+     "fit": "x",
+     "items": [
+      {
+       "file": "x",
+       "name": "x",
+       "video": true,
+       "seconds": 7
+      }
+     ],
+     "text": "x",
+     "font": "x",
+     "bold": true,
+     "align": "x",
+     "size": 7.5
+    }
+   ],
+   "score": {
+    "sport": "x",
+    "home": {
+     "name": "x",
+     "color": "x",
+     "points": 7,
+     "extra": 7,
+     "logo": {
+      "file": "x",
+      "name": "x",
+      "video": true,
+      "seconds": 7
+     }
+    },
+    "away": {
+     "name": "x",
+     "color": "x",
+     "points": 7,
+     "extra": 7,
+     "logo": {
+      "file": "x",
+      "name": "x",
+      "video": true,
+      "seconds": 7
+     }
+    },
+    "period": 7,
+    "added": 7,
+    "timed": true,
+    "adWay": "x",
+    "adEvery": 7,
+    "adGoal": true,
+    "adWord": "x"
+   },
+   "watch": {
+    "on": true,
+    "ms": 7,
+    "at": 7,
+    "down": true,
+    "length": 7
+   },
+   "pages": [
+    "x"
+   ],
+   "page": 7
+  }
+ ],
+ "designs": [
+  {
+   "id": "x",
+   "name": "x",
+   "kind": "x",
+   "on": true,
+   "style": "x",
+   "title": "x",
+   "subtitle": "x",
+   "follow": true,
+   "color": "x",
+   "light": true,
+   "font": "x",
+   "x": 7.5,
+   "y": 7.5,
+   "size": 7,
+   "motion": "x",
+   "seconds": 7,
+   "everyMin": 7,
+   "items": [
+    {
+     "file": "x",
+     "name": "x",
+     "video": true,
+     "seconds": 7
+    }
+   ],
+   "url": "x",
+   "layers": [
+    {
+     "id": "x",
+     "name": "x",
+     "kind": "x",
+     "x": 7.5,
+     "y": 7.5,
+     "w": 7.5,
+     "h": 7.5,
+     "hidden": true,
+     "locked": true,
+     "opacity": 7,
+     "radius": 7.5,
+     "color": "x",
+     "fit": "x",
+     "items": [
+      {
+       "file": "x",
+       "name": "x",
+       "video": true,
+       "seconds": 7
+      }
+     ],
+     "text": "x",
+     "font": "x",
+     "bold": true,
+     "align": "x",
+     "size": 7.5
+    }
+   ],
+   "score": {
+    "sport": "x",
+    "home": {
+     "name": "x",
+     "color": "x",
+     "points": 7,
+     "extra": 7,
+     "logo": {
+      "file": "x",
+      "name": "x",
+      "video": true,
+      "seconds": 7
+     }
+    },
+    "away": {
+     "name": "x",
+     "color": "x",
+     "points": 7,
+     "extra": 7,
+     "logo": {
+      "file": "x",
+      "name": "x",
+      "video": true,
+      "seconds": 7
+     }
+    },
+    "period": 7,
+    "added": 7,
+    "timed": true,
+    "adWay": "x",
+    "adEvery": 7,
+    "adGoal": true,
+    "adWord": "x"
+   },
+   "watch": {
+    "on": true,
+    "ms": 7,
+    "at": 7,
+    "down": true,
+    "length": 7
+   },
+   "pages": [
+    "x"
+   ],
+   "page": 7
+  }
+ ],
+ "output": {
+  "address": "x",
+  "kbps": 7,
+  "height": 7,
+  "fps": 7,
+  "recordOnAir": true,
+  "folder": "x",
+  "off": [
+   "x"
+  ],
+  "more": [
+   "x"
+  ],
+  "startup": true,
+  "autoQuality": true,
+  "emergencyCut": true,
+  "light": true
+ },
+ "ears": {
+  "device": "x",
+  "name": "x",
+  "program": true
+ },
+ "space": {
+  "top": 7,
+  "tile": 7,
+  "pad": 7,
+  "columns": [
+   {
+    "width": 7,
+    "stacks": [
+     [
+      "x"
+     ]
+    ]
+   }
+  ]
+ },
+ "auto": {
+  "cameras": {
+   "steps": [
+    {
+     "take": "x",
+     "file": "x",
+     "name": "x",
+     "seconds": 7
+    }
+   ],
+   "random": true,
+   "cut": true,
+   "way": "x",
+   "voices": [
+    {
+     "mic": "x",
+     "take": "x"
+    }
+   ],
+   "wide": "x",
+   "leastSec": 7
+  },
+  "channel": {
+   "lists": [
+    {
+     "id": "x",
+     "name": "x",
+     "random": true,
+     "items": [
+      {
+       "take": "x",
+       "file": "x",
+       "name": "x",
+       "seconds": 7
+      }
+     ]
+    }
+   ],
+   "list": "x",
+   "blocks": [
+    {
+     "days": [
+      7
+     ],
+     "at": "x",
+     "list": "x"
+    }
+   ],
+   "exact": true,
+   "fade": true
+  },
+  "ads": {
+   "items": [
+    {
+     "take": "x",
+     "file": "x",
+     "name": "x",
+     "seconds": 7
+    }
+   ],
+   "everyMin": 7,
+   "count": 7
+  },
+  "on": true
+ },
+ "replay": {
+  "on": true,
+  "seconds": 7,
+  "sources": [
+   "x"
+  ],
+  "last": 7,
+  "speed": 7,
+  "tag": true
+ },
+ "prompter": {
+  "show": true,
+  "text": "x",
+  "on": true,
+  "pos": 7.5,
+  "at": 7,
+  "speed": 7,
+  "size": 7,
+  "mirror": true
+ },
+ "buttons": [
+  {
+   "id": "x",
+   "name": "x",
+   "color": "x",
+   "key": "x",
+   "steps": [
+    {
+     "do": "x",
+     "id": "x",
+     "kind": "x",
+     "n": 7,
+     "url": "x"
+    }
+   ]
+  }
+ ],
+ "reel": "x",
+ "doing": {
+  "air": true,
+  "record": true,
+  "cameras": true
+ },
+ "has": {
+  "x": true
+ },
+ "air": {
+  "since": 7,
+  "mbps": 7.5,
+  "kbps": 7,
+  "broken": 7,
+  "why": "x",
+  "ending": true,
+  "dropped": 7,
+  "many": true,
+  "behindSec": 7.5
+ },
+ "nodo": {
+  "server": "x",
+  "alone": true,
+  "trouble": "x",
+  "known": true,
+  "name": "x",
+  "title": "x",
+  "description": "x",
+  "state": "x",
+  "error": "x",
+  "targets": [
+   {
+    "id": "x",
+    "name": "x",
+    "platform": "x",
+    "off": true,
+    "words": true,
+    "title": "x",
+    "state": "x",
+    "error": "x",
+    "viewers": 7,
+    "counted": true,
+    "watch": "x",
+    "own": true,
+    "url": "x",
+    "hasKey": true
+   }
+  ],
+  "links": true,
+  "takes": true,
+  "opening": true,
+  "closing": true
+ },
+ "panels": [
+  {
+   "id": "x",
+   "name": "x",
+   "takes": 7,
+   "used": 7,
+   "open": true
+  }
+ ],
+ "cut": true,
+ "lostNets": [
+  "x"
+ ],
+ "pilot": {
+  "mode": "x",
+  "held": true,
+  "ads": true,
+  "take": "x",
+  "name": "x",
+  "next": "x",
+  "nextTake": "x",
+  "ends": 7,
+  "list": "x",
+  "block": 7,
+  "skipped": "x"
+ },
+ "lit": [
+  "x"
+ ],
+ "mixer": {
+  "take": "x",
+  "by": "x",
+  "on": true,
+  "why": "x",
+  "model": "x",
+  "inputs": [
+   {
+    "id": 7,
+    "name": "x",
+    "camera": true,
+    "kind": "x"
+   }
+  ],
+  "program": 7,
+  "preview": 7,
+  "moving": true
+ },
+ "recording": {
+  "since": 7,
+  "file": "x",
+  "ending": true
+ },
+ "networks": [
+  {
+   "id": "x",
+   "name": "x",
+   "kind": "x",
+   "extra": true,
+   "on": true,
+   "state": "x",
+   "mbps": 7.5,
+   "gives": 7.5,
+   "rttMs": 7.5,
+   "loss": 7.5,
+   "share": 7.5,
+   "mb": 7.5
+  }
+ ],
+ "review": {
+  "checks": [
+   {
+    "id": "x",
+    "state": "x",
+    "why": "x",
+    "about": [
+     "x"
+    ],
+    "value": 7.5
+   }
+  ],
+  "at": 7,
+  "running": true
+ },
+ "encoder": "x",
+ "folder": "x",
+ "freeGB": 7.5,
+ "late": 7.5,
+ "notice": "x",
+ "again": {
+  "held": {
+   "x": 7
+  },
+  "failed": [
+   "x"
+  ],
+  "busy": "x",
+  "playing": {
+   "clip": "x",
+   "name": "x",
+   "speed": 7,
+   "ends": 7
+  },
+  "clips": [
+   {
+    "id": "x",
+    "source": "x",
+    "name": "x",
+    "at": 7,
+    "kept": true
+   }
+  ],
+  "memory": 7,
+  "most": 7
+ },
+ "saveError": true,
+ "earsHeld": true,
+ "version": "x",
+ "restart": true,
+ "closing": true,
+ "noWeb": true,
+ "warming": true,
+ "native": true
+}

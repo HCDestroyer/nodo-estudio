@@ -33,8 +33,9 @@ var (
 	procGetClassName     = user32.NewProc("GetClassNameW")
 	procSetClassLong     = user32.NewProc("SetClassLongPtrW")
 	procSolidBrush       = windows.NewLazySystemDLL("gdi32.dll").NewProc("CreateSolidBrush")
-	procShellExecute     = windows.NewLazySystemDLL("shell32.dll").NewProc("ShellExecuteW")
+	procShellExecute     = shell32.NewProc("ShellExecuteW")
 	procSetExecState     = windows.NewLazySystemDLL("kernel32.dll").NewProc("SetThreadExecutionState")
+	procSetProcessInfo   = windows.NewLazySystemDLL("kernel32.dll").NewProc("SetProcessInformation")
 	procDwmSetAttribute  = windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
 )
 
@@ -58,6 +59,29 @@ const (
 	esSystemAwake  = 0x00000001
 	esDisplayAwake = 0x00000002
 )
+
+// fullSpeed asks Windows not to save power with this program. It does with those whose window is not seen or belongs to
+// another one: it runs them slower and their timers late, and on air that is what must not happen.
+func fullSpeed() error {
+	const (
+		powerThrottling = 4 // PROCESS_INFORMATION_CLASS
+		speed, timers   = 1, 4
+	)
+	how := struct{ version, control, state uint32 }{1, speed | timers, 0}
+	set := func() error {
+		ok, _, err := procSetProcessInfo.Call(uintptr(windows.CurrentProcess()), powerThrottling, uintptr(unsafe.Pointer(&how)), unsafe.Sizeof(how))
+		if ok == 0 {
+			return err
+		}
+		return nil
+	}
+	err := set()
+	if err != nil { // Windows 10 knows nothing of the timers
+		how.control = speed
+		err = set()
+	}
+	return err
+}
 
 // window opens the studio in its own window: its page, served on 127.0.0.1, in WebView2, with the monitors over it.
 func window() {
@@ -84,7 +108,11 @@ func window() {
 	if err := windows.SetPriorityClass(windows.CurrentProcess(), windows.ABOVE_NORMAL_PRIORITY_CLASS); err != nil {
 		log.Printf("priority: %v", err)
 	}
+	if err := fullSpeed(); err != nil {
+		log.Printf("full speed: %v", err)
+	}
 	goDark()
+	nameApp()
 	if file := paneFile(); file != "" {
 		nativeWindow(file, dir, again)
 		return

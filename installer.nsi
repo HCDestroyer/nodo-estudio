@@ -3,6 +3,7 @@
 ; (%APPDATA%\NodoEstudio) and the recordings are not touched, neither by an update nor by the uninstaller.
 Unicode true
 !include "MUI2.nsh"
+!include "winres/acceso.nsh"
 
 Name "Nodo Estudio"
 OutFile "build/nodo-estudio-${VERSION}-setup.exe"
@@ -121,8 +122,9 @@ FunctionEnd
 ; An open studio may be on air: it is never closed from here. Without a window to ask (/S), nothing is done.
 !macro waitClosed
   retry:
-  FindWindow $0 "webview" "Nodo Estudio"
+  System::Call 'kernel32::OpenMutex(i 0x100000, i 0, t "Local\NodoEstudio")p.r0'
   IntCmp $0 0 closed
+  System::Call 'kernel32::CloseHandle(p r0)'
   MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Nodo Estudio está abierto. Termina la transmisión, ciérralo y pulsa Reintentar." /SD IDCANCEL IDRETRY retry
   SetErrorLevel 2
   Abort
@@ -151,8 +153,8 @@ Section "Nodo Estudio"
   File /r "build/Nodo Estudio/*"
   WriteUninstaller "$INSTDIR\desinstalar.exe"
   SetOutPath "$INSTDIR\bin\64bit" ; the shortcuts start there
-  CreateShortcut "$SMPROGRAMS\Nodo Estudio.lnk" "$INSTDIR\bin\64bit\nodo-estudio.exe"
-  CreateShortcut "$DESKTOP\Nodo Estudio.lnk" "$INSTDIR\bin\64bit\nodo-estudio.exe"
+  !insertmacro shortcut "$SMPROGRAMS\Nodo Estudio.lnk" "$INSTDIR\bin\64bit\nodo-estudio.exe"
+  !insertmacro shortcut "$DESKTOP\Nodo Estudio.lnk" "$INSTDIR\bin\64bit\nodo-estudio.exe"
   WriteRegStr HKCU "${UNINST}" "DisplayName" "Nodo Estudio"
   WriteRegStr HKCU "${UNINST}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINST}" "Publisher" "HC Destroyer"

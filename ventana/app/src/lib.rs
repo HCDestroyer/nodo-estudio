@@ -20,7 +20,7 @@ pub mod link;
 mod live;
 mod media;
 mod mixer;
-mod model;
+pub mod model;
 mod modes;
 mod monitors;
 mod nodo;

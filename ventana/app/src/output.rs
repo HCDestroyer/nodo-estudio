@@ -16,8 +16,8 @@ const CREDITS: [(&str, &str, &str); 7] = [
     ("libsrt, librist, curl y zlib", "Señales por red", "MPL‑2.0, BSD, curl y zlib"),
     ("Chromium (CEF) y obs-browser", "Páginas web y gráficos", "BSD y GPL‑2.0 o posterior"),
     ("Qt 6", "Lo necesita obs-browser", "LGPL‑3.0"),
-    ("gosrt, egui y qrcodegen", "Envío por SRT, la ventana y los códigos", "MIT y Apache‑2.0"),
-    ("React, HeroUI, Lucide y qrcode", "El mando del teléfono y los iconos", "MIT, Apache‑2.0 e ISC"),
+    ("gosrt, egui, AccessKit y qrcodegen", "Envío por SRT, la ventana y los códigos", "MIT y Apache‑2.0"),
+    ("React, HeroUI, Lucide y qrcode", "Los gráficos, el mando del teléfono y los iconos", "MIT, Apache‑2.0 e ISC"),
 ];
 
 const SIZES: [(i64, i64, &str); 4] = [(1080, 30, "1080p a 30"), (1080, 60, "1080p a 60"), (720, 30, "720p a 30"), (720, 60, "720p a 60")];
