@@ -3,7 +3,7 @@
 Programa libre para producir en vivo desde la computadora: cámaras, capturadoras, mezcladores, sonido y teléfonos como
 cámaras, con vista previa y programa.
 
-> **Estado:** 0.7.0, para Windows 10 y 11 de 64 bits. Está en
+> **Estado:** 0.8.0, para Windows 10 y 11 de 64 bits. Está en
 > [Releases](https://github.com/HCDestroyer/nodo-estudio/releases). Haz un ensayo con tus equipos antes de usarla en un
 > programa importante: las notas de la versión dicen qué falta por probar.
 
@@ -76,7 +76,7 @@ varias conexiones, seguir al aire si la computadora se apaga y repartir la seña
 Hacen falta Go, Node, Rust, Docker (para el instalador) y una copia de OBS Studio 32.2.2 para Windows, descomprimida.
 
 ```bash
-OBS=/ruta/a/obs bash build.sh 0.7.0
+OBS=/ruta/a/obs bash build.sh 0.8.0
 ```
 
 Deja el programa en `build/Nodo Estudio` y el instalador al lado. Se instala para la persona que lo usa, sin permisos de

@@ -17,7 +17,7 @@
    los botones, nombres largos en una línea, escucha por audífonos sin tocar el programa y sonidos que se quitan en su fila.
 7. **Ventana nativa, hecha (0.7.0):** el programa se dibuja con sus propios componentes en vez de una página, gasta menos memoria y
    procesador, y si la ventana falla la transmisión sigue. La página queda para el teléfono y de repuesto.
-8. **Lienzo y pestañas, hecha (sin publicar):** las entradas de una escena se mueven, cambian de tamaño y se recortan sobre su
+8. **Lienzo, formas y pestañas, hecha (0.8.0):** las entradas de una escena se mueven, cambian de tamaño y se recortan sobre su
    imagen, y cada ventana va por partes en pestañas.
    Las entradas tienen formas, bordes y neón de varios colores con estilos propios, y los gráficos salen solos con cada escena
    o cámara del ATEM.

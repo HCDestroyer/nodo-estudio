@@ -28,4 +28,4 @@
 "recording":{"since":1700000000,"ending":false},
 "networks":[{"id":"w","name":"Wi-Fi","kind":"wifi","extra":false,"on":true,"state":"live","mbps":4.1,"gives":9,"rttMs":32,"loss":0.4,"share":68,"mb":120},{"id":"e","name":"Ethernet","kind":"cable","extra":false,"on":true,"state":"live","mbps":2,"gives":20,"rttMs":12,"loss":0,"share":32,"mb":60}],
 "review":{"checks":null,"at":0,"running":false},"encoder":"NVENC","folder":"C:/Videos","freeGB":120,"late":0.2,"notice":"","again":{"held":{"program":20,"cam1":20,"cam2":7},"failed":null,"busy":"","clips":[{"id":"c1","name":"Cámara principal","at":1700000300,"kept":false}],"most":4},
-"saveError":false,"earsHeld":false,"version":"0.7.0","restart":false,"closing":false,"noWeb":false,"warming":false}
+"saveError":false,"earsHeld":false,"version":"0.8.0","restart":false,"closing":false,"noWeb":false,"warming":false}
