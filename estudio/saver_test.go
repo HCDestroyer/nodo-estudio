@@ -172,16 +172,32 @@ func TestVideoRepeats(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	moving := func() bool {
+	moving := func() bool { // a busy computer gets a small picture each half second, or later
 		a := s.cell(k.ID)
-		time.Sleep(400 * time.Millisecond)
-		return moved(a, s.cell(k.ID)) > 0
+		for range 15 {
+			time.Sleep(100 * time.Millisecond)
+			if moved(a, s.cell(k.ID)) > 0 {
+				return true
+			}
+		}
+		return false
 	}
 	until(t, "it plays", 5*time.Second, moving)
-	time.Sleep(5 * time.Second)
+	time.Sleep(5 * time.Second) // opening it may take a while in a busy computer
+	clock := func() int64 { return s.open[k.ID].src.Time() }
+	was, since, still := clock(), time.Now(), time.Duration(0) // the clip's own clock, also when it starts over
+	for end := time.Now().Add(8 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		if now := clock(); now != was {
+			still, was, since = max(still, time.Since(since)), now, time.Now()
+		}
+	}
+	if still = max(still, time.Since(since)); still > 600*time.Millisecond {
+		t.Errorf("the clip stopped for %v", still)
+	}
+	t.Logf("the clip was never still for more than %v", still)
 	for range 6 {
 		if !moving() {
-			t.Error("it stopped")
+			t.Error("its picture stopped")
 		}
 	}
 	k.Loop = false
