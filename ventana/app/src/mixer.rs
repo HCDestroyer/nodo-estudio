@@ -3,6 +3,7 @@ use egui::{pos2, vec2, Color32, CornerRadius, Role, Sense, Stroke, StrokeKind, U
 use reelstore_ui::{card, choice, fit, font, grid, grid_fixed, heading, look, muted, row, semibold, small, Button, Field};
 use serde_json::json;
 
+use crate::cues;
 use crate::cx::{Cx, Twice, AIR, AIR_TEXT, TILE_BACK};
 use crate::model::{Mixer, MixerInput, MixerState, State};
 
@@ -149,7 +150,8 @@ pub fn free(s: &State, take: &str) -> bool {
     !s.takes.iter().any(|t| t.mixer.is_some() && t.id != take)
 }
 
-pub fn fields(ui: &mut Ui, s: &State, take: &str, mixer: &mut Option<Mixer>) {
+/// camera is the one whose settings are open.
+pub fn fields(ui: &mut Ui, s: &State, take: &str, mixer: &mut Option<Mixer>, camera: &mut i64) {
     let at = match mixer.as_ref().map(|m| m.by.as_str()) {
         None => 0,
         Some("usb") => 1,
@@ -167,22 +169,30 @@ pub fn fields(ui: &mut Ui, s: &State, take: &str, mixer: &mut Option<Mixer>) {
     } else {
         Field::new("Dirección del ATEM").hint("192.168.1.240").help("La muestra el programa ATEM Setup. No hace falta instalar nada más.").show(ui, &mut m.address);
     }
-    let live: Vec<&MixerInput> = s.mixer.iter().filter(|x| x.take == take && x.on).flat_map(|x| &x.inputs).filter(|i| i.camera).collect();
-    if live.is_empty() {
-        ui.label(small("Guarda y, cuando conecte, aquí podrás poner el nombre de quien está en cada cámara."));
+    let mut all: Vec<(i64, String)> = s.mixer.iter().filter(|x| x.take == take && x.on).flat_map(|x| &x.inputs).filter(|i| i.camera).map(|i| (i.id, i.name.clone())).collect();
+    if all.is_empty() {
+        // It is not connected now: those that were set before.
+        all = m.names.keys().filter_map(|k| k.parse().ok()).map(|n: i64| (n, format!("Cámara {n}"))).collect();
+        all.sort();
+    }
+    if all.is_empty() {
+        ui.label(small("Guarda y, cuando conecte, aquí podrás decir quién está en cada cámara y qué gráficos salen con ella."));
         return;
     }
-    ui.label(small("El nombre en pantalla cambia con la cámara del ATEM. Sin nombre, sale el de la escena."));
-    for i in live {
-        let n = m.names.entry(i.id.to_string()).or_default();
-        ui.push_id(i.id, |ui| {
-            grid(ui, 2, 170.0, 12.0, |ui, k| {
-                if k == 0 {
-                    Field::new(&i.name).hint("Nombre").show(ui, &mut n.title);
-                } else {
-                    Field::new("Segunda línea").hint("Cargo").show(ui, &mut n.subtitle);
-                }
-            })
+    let at = all.iter().position(|i| i.0 == *camera).unwrap_or(0);
+    let names: Vec<&str> = all.iter().map(|i| i.1.as_str()).collect();
+    *camera = all[choice(ui, "Qué pasa con cada cámara", &names, Some(at)).unwrap_or(at)].0;
+    let n = m.names.entry(camera.to_string()).or_default();
+    ui.push_id(*camera, |ui| {
+        grid(ui, 2, 170.0, 12.0, |ui, k| {
+            if k == 0 {
+                Field::new("Quién está").hint("Nombre").show(ui, &mut n.title);
+            } else {
+                Field::new("Segunda línea").hint("Cargo").show(ui, &mut n.subtitle);
+            }
         });
-    }
+        ui.label(small("Es el nombre en pantalla mientras esta cámara está al aire. Vacío, sale el de la escena."));
+        ui.add_space(6.0);
+        cues::fields(ui, s, &mut n.live, &mut n.next);
+    });
 }

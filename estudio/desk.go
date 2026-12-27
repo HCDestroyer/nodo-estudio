@@ -23,6 +23,7 @@ type Mixer struct {
 type MixerName struct {
 	Title    string `json:"title"`
 	Subtitle string `json:"subtitle"`
+	Cues
 }
 
 const (
@@ -52,7 +53,8 @@ func (d *Mixer) check() error {
 		if len(n.Title) > 120 || len(n.Subtitle) > 120 || len(d.Names) > 64 {
 			return ErrInvalid
 		}
-		if n != (MixerName{}) {
+		n.Cues.tidy()
+		if n.Title != "" || n.Subtitle != "" || len(n.Live)+len(n.Next) > 0 {
 			names[id] = n
 		}
 	}
@@ -111,6 +113,7 @@ type desk struct {
 	now    chosen
 	orders chan mixer.Order
 	wake   chan struct{}
+	moved  func() // another camera is on air or comes next
 }
 
 func newDesk(usb deskRunner) *desk {
@@ -189,6 +192,9 @@ func (d *desk) talk(ctx context.Context, want *Mixer) error {
 		if d.want != want {
 			return
 		}
+		if d.moved != nil && (!d.on || st.Program != d.st.Program || st.Preview != d.st.Preview) {
+			go d.moved()
+		}
 		if !d.on || st.Program != d.st.Program {
 			d.now = chosen{input: st.Program, at: time.Now()}
 		}
@@ -230,6 +236,13 @@ func (d *desk) chosen() chosen {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.now
+}
+
+// next is the camera that comes after the one on air, if the mixer says so.
+func (d *desk) next() (int, bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.st.Preview, d.on && d.st.Preview != d.st.Program
 }
 
 func (d *desk) state(t *Take) *MixerState {

@@ -43,8 +43,7 @@ type one struct {
 	extra  []motor.Source
 	scene  motor.Scene
 	inner  motor.Scene // around its picture, when that is moved or cut in the scene
-	framed motor.Item
-	parts  mixed // of a mix
+	parts  mixed       // of a mix, or that picture in its place
 	meter  *motor.Meter
 	seen   bool // it has had a picture
 	lostAt time.Time
@@ -99,6 +98,7 @@ type Studio struct {
 	noWeb     bool                 // the part that draws web pages did not start: no graphics
 	shown     map[string]time.Time // when each graphic was turned on
 	aired     time.Time            // when the take on air got there
+	cues      follow               // the graphics that came with a camera or a scene
 	air       *air
 	nodo      *nodo
 	desk      *desk
@@ -153,6 +153,15 @@ func Open(opt Options) (*Studio, error) {
 	s.draft.pics = make(chan Drawn, 1)
 	s.nodo = newNodo(set.Nodo, s.nodoTook)
 	s.desk = newDesk(opt.USB)
+	s.desk.moved = func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		select {
+		case <-s.stop:
+		default:
+			s.tendCues()
+		}
+	}
 	s.useDesk()
 	s.encoder = pickEncoder(e.Encoders())
 	s.mu.Lock()
@@ -329,6 +338,7 @@ func (s *Studio) Prepare(id string) error {
 	}
 	s.set.Preview = id
 	s.show()
+	s.tendCues()
 	s.keep()
 	return nil
 }
@@ -371,6 +381,7 @@ func (s *Studio) goTo(id string, cut bool) error {
 		s.route()
 	})
 	s.show()
+	s.tendCues()
 	s.keep()
 	return nil
 }
@@ -499,6 +510,7 @@ func (s *Studio) watch() {
 		s.endUse(false)
 		h := s.e.Health()
 		s.pace.look(now, h.Frames, h.Lagged)
+		s.tendCues()
 		if i%4 == 0 {
 			s.e.Do(func() {
 				s.look(now)

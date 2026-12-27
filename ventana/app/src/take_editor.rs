@@ -3,6 +3,7 @@ use egui::Context;
 use reelstore_ui::{ask, body, flow, muted, row, semibold, small, tabs, toggle_row, Button, Dialog, Field, Icon, Kind};
 use serde_json::json;
 
+use crate::cues;
 use crate::cx::Cx;
 use crate::frame_editor::{movable, FrameEditor};
 use crate::live::groups_of;
@@ -22,6 +23,7 @@ pub struct TakeEditor {
     /// The page of the scene, while it is used.
     pub page: Option<PageView>,
     tab: &'static str,
+    camera: i64,
 }
 
 const MAIN: &str = "General";
@@ -29,12 +31,16 @@ const SCREEN: &str = "En pantalla";
 const WHAT: &str = "Contenido";
 const SOUND: &str = "Sonido";
 const DESK: &str = "ATEM";
+const GRAPHICS: &str = "Gráficos";
 
 /// The parts that the settings of a scene have.
 fn parts(s: &State, t: &Take) -> Vec<&'static str> {
     let mut all = vec![MAIN, SCREEN];
     if ["stream", "web", "video", "saver", "phone"].contains(&t.kind.as_str()) {
         all.insert(1, WHAT);
+    }
+    if movable(t) {
+        all.push(GRAPHICS);
     }
     if WITH_SOUND.contains(&t.kind.as_str()) {
         all.push(SOUND);
@@ -47,7 +53,7 @@ fn parts(s: &State, t: &Take) -> Vec<&'static str> {
 
 impl TakeEditor {
     pub fn new(t: &Take) -> Self {
-        TakeEditor { id: t.id.clone(), t: t.clone(), removing: false, saver: t.saver.as_ref().map(SaverForm::new), page: None, tab: MAIN }
+        TakeEditor { id: t.id.clone(), t: t.clone(), removing: false, saver: t.saver.as_ref().map(SaverForm::new), page: None, tab: MAIN, camera: 0 }
     }
 
     /// Says whether it was closed.
@@ -153,7 +159,11 @@ impl TakeEditor {
                     toggle_row(ui, "Usar su sonido", Some("Se oye solo mientras la escena está al aire."), &mut t.sound);
                     ui.label(small("Su volumen se cambia en «Sonido», en la pantalla En vivo."));
                 }
-                DESK => mixer::fields(ui, s, &take.id, &mut t.mixer),
+                DESK => mixer::fields(ui, s, &take.id, &mut t.mixer, &mut self.camera),
+                GRAPHICS => {
+                    ui.label(muted("Los que salen con esta escena, sin tocar nada."));
+                    cues::fields(ui, s, &mut t.live, &mut t.next);
+                }
                 _ => {
                     Field::new("Nombre de la escena").show(ui, &mut t.name);
                     group_field(ui, &s.takes, &mut t.group);
@@ -184,7 +194,7 @@ impl TakeEditor {
         if save || arrange {
             let mut t = Take { volume: take.volume, muted: take.muted, listen: take.listen, ..self.t.clone() };
             if let Some(m) = &mut t.mixer {
-                m.names.retain(|_, n| !n.title.is_empty() || !n.subtitle.is_empty());
+                m.names.retain(|_, n| !n.title.is_empty() || !n.subtitle.is_empty() || !n.live.is_empty() || !n.next.is_empty());
             }
             if let Some(f) = &self.saver {
                 t.saver = Some(f.done());

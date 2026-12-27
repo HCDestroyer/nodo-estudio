@@ -29,9 +29,21 @@
       7.5
      ],
      "hidden": true,
-     "locked": true
+     "locked": true,
+     "look": {
+      "shape": "x",
+      "round": 7.5,
+      "edge": 7.5,
+      "colors": [
+       "x"
+      ],
+      "glow": 7.5,
+      "motion": "x",
+      "sides": "x"
+     }
     }
    ],
+   "back": "x",
    "loop": true,
    "title": "x",
    "subtitle": "x",
@@ -39,13 +51,25 @@
    "listen": true,
    "volume": 7,
    "muted": true,
+   "live": [
+    "x"
+   ],
+   "next": [
+    "x"
+   ],
    "mixer": {
     "by": "x",
     "address": "x",
     "names": {
      "7": {
       "title": "x",
-      "subtitle": "x"
+      "subtitle": "x",
+      "live": [
+       "x"
+      ],
+      "next": [
+       "x"
+      ]
      }
     }
    },
@@ -428,6 +452,23 @@
      "url": "x"
     }
    ]
+  }
+ ],
+ "styles": [
+  {
+   "id": "x",
+   "name": "x",
+   "look": {
+    "shape": "x",
+    "round": 7.5,
+    "edge": 7.5,
+    "colors": [
+     "x"
+    ],
+    "glow": 7.5,
+    "motion": "x",
+    "sides": "x"
+   }
   }
  ],
  "reel": "x",

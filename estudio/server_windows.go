@@ -228,6 +228,8 @@ type deed struct {
 	Key      *string         `json:"key"`
 	Touches  []Touch         `json:"touches"`
 	Places   []Place         `json:"places"`
+	Back     string          `json:"back"`
+	Style    Style           `json:"style"`
 	Draft    Draft           `json:"draft"`
 	Monitors map[string]Spot `json:"monitors"`
 }
@@ -325,10 +327,15 @@ func (v *Server) do(d deed) (any, error) {
 		return map[string]string{"file": file}, err
 	case "draft":
 		return nil, s.SetDraft(d.Draft)
+	case "saveStyle":
+		return s.SaveStyle(d.Style)
+	case "dropStyle":
+		s.DropStyle(d.ID)
+		return nil, nil
 	case "setPlaces":
-		return nil, s.SetPlaces(d.ID, d.IDs, d.Places)
+		return nil, s.SetPlaces(d.ID, d.IDs, d.Places, d.Back)
 	case "tryPlaces":
-		return nil, s.TryPlaces(d.ID, d.IDs, d.Places)
+		return nil, s.TryPlaces(d.ID, d.IDs, d.Places, d.Back)
 	case "usePage":
 		return nil, s.UsePage(d.ID)
 	case "touchPage":

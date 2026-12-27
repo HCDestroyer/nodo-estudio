@@ -203,6 +203,7 @@ func (s *Studio) usePanel(p Panel) {
 	delete(s.panels, p.ID)
 	s.review, s.notice = Review{}, ""
 	clear(s.shown)
+	s.cues = follow{}
 	s.useDesk()
 	s.e.Do(func() {
 		s.openAll()

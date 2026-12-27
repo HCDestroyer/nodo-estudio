@@ -557,6 +557,7 @@ fn moves_and_cuts_the_inputs() {
         s.h.drop_at(at(to.0, to.1));
         s.turn(3);
     };
+    s.click("Repartir");
     s.click("Cuatro"); // it has two inputs: that one is not for it
     s.click("Una en la esquina");
     // The small one goes from 70, 67.78 to 97, 94.78.
@@ -595,6 +596,72 @@ fn makes_a_scene_by_hand() {
     assert_eq!((t["kind"].as_str(), &t["parts"]), (Some("mix"), &json!([first, "cam1", "cam1"])));
     assert_eq!(t["places"][2]["crop"], json!([25.0, 0.0, 25.0, 0.0]));
     assert!(t["places"][1].get("hidden").is_none(), "{t}");
+}
+
+/// The shape of an input, its neon of one or several colours, and the styles that are kept.
+#[test]
+fn gives_shapes_and_neon_to_the_inputs() {
+    let mut s = Studio::open(1500.0, 1700.0, |v| {
+        v["styles"] = json!([{ "id": "st1", "name": "El de la casa", "look": { "shape": "hexagon", "edge": 1.0, "glow": 50.0, "colors": ["#ff2d95", "#22d3ee"] } }]);
+    });
+    s.click("Mover y recortar");
+    s.click("Forma");
+    s.click("Círculo");
+    s.picture("lienzo-forma");
+    s.click("Borde");
+    s.click("Estilos");
+    s.picture("lienzo-estilos");
+    s.click("Neón verde");
+    s.click("Borde");
+    s.click("Otro color");
+    s.click("#1f6feb");
+    s.click("Giran los colores");
+    s.click("A los lados");
+    s.picture("lienzo-borde");
+    s.done();
+    let tried = s.asked().into_iter().rev().find(|v| v["do"] == "tryPlaces").unwrap();
+    let look = &tried["places"][0]["look"];
+    assert_eq!((&look["shape"], &look["colors"], &look["motion"], &look["sides"]), (&json!("circle"), &json!(["#b8ff3d", "#1f6feb"]), &json!("spin"), &json!("sides")), "{tried}");
+    s.click("Estilos");
+    s.click("El de la casa");
+    s.click("Forma");
+    s.click("Estrella");
+    s.click("Estilos");
+    s.click("Guardar cambios");
+    let kept = s.deed("saveStyle")["style"].clone();
+    assert_eq!((&kept["id"], &kept["name"], &kept["look"]["shape"]), (&json!("st1"), &json!("El de la casa"), &json!("star")));
+    s.click("Borrar");
+    s.picture("lienzo-borrar");
+    s.click("Volver");
+    s.click("Fondo");
+    s.click("#7a5cff");
+    s.picture("lienzo-fondo");
+    s.click("Guardar");
+    let v = s.deed("setPlaces");
+    assert_eq!((&v["back"], &v["places"][0]["look"]["shape"]), (&json!("#7a5cff"), &json!("star")));
+}
+
+/// The graphics that come with each camera of the ATEM, and with a scene.
+#[test]
+fn gives_graphics_to_the_cameras() {
+    let mut s = Studio::open(1500.0, 1300.0, |_| ());
+    let id = s.state["mixer"]["take"].clone();
+    let take = s.state["takes"].as_array().unwrap().iter().find(|t| t["id"] == id).unwrap().clone();
+    let camera = s.state["mixer"]["inputs"].as_array().unwrap().iter().filter(|i| i["camera"] == true).nth(1).unwrap().clone();
+    let graphic = s.state["graphics"][0].clone();
+    let name = graphic["name"].as_str().unwrap();
+    s.click(&format!("Ajustar {}", take["name"].as_str().unwrap()));
+    s.click("ATEM");
+    s.click(camera["name"].as_str().unwrap());
+    s.click(&format!("Mientras está al aire: {name}"));
+    s.picture("escena-atem");
+    s.click("Gráficos");
+    s.click(&format!("Mientras es la siguiente: {name}"));
+    s.picture("escena-graficos");
+    s.click("Guardar");
+    let t = s.deed("changeTake")["take"].clone();
+    assert_eq!(t["mixer"]["names"][camera["id"].to_string()]["live"], json!([graphic["id"]]));
+    assert_eq!((&t["next"], t.get("live")), (&json!([graphic["id"]]), None));
 }
 
 /// The buttons of a dialog are where they will be: the hand does not miss them.

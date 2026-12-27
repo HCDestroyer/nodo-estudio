@@ -4,10 +4,12 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"maps"
 	"math"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -110,15 +112,15 @@ func TestInputsMove(t *testing.T) {
 	whole, half := Place{Size: 100}, Place{X: 50, Y: 50, Size: 50}
 	yellow := Place{X: 10, Y: 10, Size: 80, Crop: [4]float64{50, 50, 0, 0}} // only its last quarter: 40 by 40
 	first := step(func() error { return nil })
-	moved := step(func() error { return s.SetPlaces(mix.ID, []string{white.ID, four.ID}, []Place{whole, half}) })
-	cut := step(func() error { return s.SetPlaces(mix.ID, []string{white.ID, four.ID}, []Place{whole, yellow}) })
+	moved := step(func() error { return s.SetPlaces(mix.ID, []string{white.ID, four.ID}, []Place{whole, half}, "") })
+	cut := step(func() error { return s.SetPlaces(mix.ID, []string{white.ID, four.ID}, []Place{whole, yellow}, "") })
 	twice := step(func() error {
-		return s.SetPlaces(mix.ID, []string{white.ID, four.ID, four.ID}, []Place{whole, yellow, half})
+		return s.SetPlaces(mix.ID, []string{white.ID, four.ID, four.ID}, []Place{whole, yellow, half}, "")
 	})
 	hidden := half
 	hidden.Hidden = true
 	gone := step(func() error {
-		return s.SetPlaces(mix.ID, []string{white.ID, four.ID, four.ID}, []Place{whole, yellow, hidden})
+		return s.SetPlaces(mix.ID, []string{white.ID, four.ID, four.ID}, []Place{whole, yellow, hidden}, "")
 	})
 	ready := step(func() error {
 		m := mix
@@ -126,10 +128,12 @@ func TestInputsMove(t *testing.T) {
 		return s.ChangeTake(m)
 	})
 	// A scene of one input too: it is seen inside the mix as it was cut.
-	alone := step(func() error { return s.SetPlaces(four.ID, nil, []Place{{Size: 200, Crop: [4]float64{0, 0, 50, 50}}}) })
-	again := step(func() error { return s.SetPlaces(four.ID, nil, nil) })
+	alone := step(func() error {
+		return s.SetPlaces(four.ID, nil, []Place{{Size: 200, Crop: [4]float64{0, 0, 50, 50}}}, "")
+	})
+	again := step(func() error { return s.SetPlaces(four.ID, nil, nil, "") })
 	time.Sleep(500 * time.Millisecond)
-	if err := s.SetPlaces(mix.ID, nil, nil); err == nil {
+	if err := s.SetPlaces(mix.ID, nil, nil, ""); err == nil {
 		t.Error("a mix without inputs")
 	}
 	if st := s.State().Takes[2]; st.Layout != "corner" || len(st.Places) != 2 {
@@ -190,9 +194,15 @@ func TestInputsMoveInAHurry(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := rand.New(rand.NewPCG(1, 2))
+	shapes := slices.Sorted(maps.Keys(figures))
+	back := func() string { return []string{"", "#1f6feb", "#e5383b"}[r.IntN(3)] }
 	place := func() Place {
 		n := func(most int) float64 { return float64(r.IntN(most)) }
-		return Place{X: n(120) - 20, Y: n(120) - 20, Size: n(200), Crop: [4]float64{n(60), n(60), n(60), n(60)}, Hidden: r.IntN(5) == 0}
+		p := Place{X: n(120) - 20, Y: n(120) - 20, Size: n(200), Crop: [4]float64{n(60), n(60), n(60), n(60)}, Hidden: r.IntN(5) == 0}
+		if r.IntN(2) == 0 {
+			p.Look = &Look{Shape: shapes[r.IntN(len(shapes))], Round: n(100), Edge: n(4), Glow: n(100), Colors: []string{"#12b5a6", "#e0457b", "#ffd60a"}[:r.IntN(4)], Motion: lights[r.IntN(4)], Sides: edges[r.IntN(3)]}
+		}
+		return p
 	}
 	n := 0
 	for end := time.Now().Add(6 * time.Second); time.Now().Before(end); n++ {
@@ -205,15 +215,15 @@ func TestInputsMoveInAHurry(t *testing.T) {
 		var err error
 		switch r.IntN(6) {
 		case 0:
-			err = s.SetPlaces(one, nil, at[:1])
+			err = s.SetPlaces(one, nil, at[:1], back())
 		case 1:
-			err = s.SetPlaces(one, nil, nil)
+			err = s.SetPlaces(one, nil, nil, "")
 		case 2:
-			err = s.TryPlaces(one, nil, at[:1])
+			err = s.TryPlaces(one, nil, at[:1], "")
 		case 3:
-			err = s.TryPlaces(mix.ID, parts, at)
+			err = s.TryPlaces(mix.ID, parts, at, back())
 		default:
-			err = s.SetPlaces(mix.ID, parts, at)
+			err = s.SetPlaces(mix.ID, parts, at, back())
 		}
 		if err != nil {
 			t.Fatal(err)
@@ -268,23 +278,23 @@ func TestTryPlaces(t *testing.T) {
 			}
 		}
 	}
-	if err := s.TryPlaces(four.ID, nil, nil); err != nil {
+	if err := s.TryPlaces(four.ID, nil, nil, ""); err != nil {
 		t.Fatal(err)
 	}
 	seen("the picture whole", 90, 90, 220, 220, 0)
-	if err := s.TryPlaces(four.ID, nil, []Place{{Size: 200, Crop: [4]float64{50, 0, 0, 50}}}); err != nil {
+	if err := s.TryPlaces(four.ID, nil, []Place{{Size: 200, Crop: [4]float64{50, 0, 0, 50}}}, ""); err != nil {
 		t.Fatal(err)
 	}
 	seen("the picture cut", 90, 90, 0, 200, 0)
-	if err := s.TryPlaces(mix.ID, []string{four.ID}, []Place{{Size: 100}}); err != nil {
+	if err := s.TryPlaces(mix.ID, []string{four.ID}, []Place{{Size: 100}}, ""); err != nil {
 		t.Fatal(err)
 	}
 	seen("another scene", 10, 90, 0, 0, 220)
-	if err := s.TryPlaces(mix.ID, nil, nil); err != nil {
+	if err := s.TryPlaces(mix.ID, nil, nil, ""); err != nil {
 		t.Fatal(err)
 	}
 	seen("nothing", 10, 90, 0, 0, 0)
-	if err := s.TryPlaces(NewMix, []string{four.ID}, []Place{{X: 50, Size: 50}}); err != nil {
+	if err := s.TryPlaces(NewMix, []string{four.ID}, []Place{{X: 50, Size: 50}}, ""); err != nil {
 		t.Fatal(err)
 	}
 	seen("one that is not made yet", 95, 10, 0, 200, 0)
@@ -294,7 +304,7 @@ func TestTryPlaces(t *testing.T) {
 	if err := s.RemoveTake(mix.ID); err != nil { // while it is being looked at
 		t.Fatal(err)
 	}
-	if err := s.TryPlaces("", nil, nil); err != nil {
+	if err := s.TryPlaces("", nil, nil, ""); err != nil {
 		t.Fatal(err)
 	}
 	mix, err = s.AddTake(Take{Name: "sonido", Kind: KindMix, Parts: []string{tone.ID, tone.ID}, Places: []Place{{Size: 50}, {X: 50, Size: 50}}})

@@ -146,6 +146,7 @@ func (e *Engine) start() error {
 		}
 	}
 	call("obs_post_load_modules")
+	startShapes()
 	return nil
 }
 

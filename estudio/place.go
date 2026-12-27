@@ -13,6 +13,7 @@ type Place struct {
 	Crop   [4]float64 `json:"crop"` // what is cut of the input: left, top, right and bottom
 	Hidden bool       `json:"hidden,omitempty"`
 	Locked bool       `json:"locked,omitempty"`
+	Look   *Look      `json:"look,omitempty"`
 }
 
 // NewMix stands for a mix that is being put together and is not a scene yet.
@@ -45,6 +46,7 @@ func (p *Place) check() error {
 		p.Crop[i], p.Crop[i+2] = a, min(max(p.Crop[i+2], 0), 100-leastCut-a)
 	}
 	p.X, p.Y = min(max(p.X, 1-p.W()), 99), min(max(p.Y, 1-p.H()), 99)
+	p.Look = p.Look.tidy()
 	return nil
 }
 
@@ -75,6 +77,9 @@ func placesOf(layout string) []Place {
 // checkPlaces looks at where the inputs of a take go. A mix has a place for each one; the others, one or none.
 func (t *Take) checkPlaces() error {
 	t.Places = slices.Clone(t.Places)
+	if !aColor.MatchString(t.Back) || t.Kind != KindMix && len(t.Places) == 0 {
+		t.Back = ""
+	}
 	switch {
 	case t.Kind != KindMix && (len(t.Places) > 1 || t.Kind == KindWait && len(t.Places) > 0):
 		return ErrInvalid

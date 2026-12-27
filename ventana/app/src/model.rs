@@ -7,10 +7,11 @@ use serde_json::{Map, Value};
 
 pub type Rest = Map<String, Value>;
 
+use crate::border::Style;
 use crate::spot::Spot;
 
 /// Go writes an empty list as null.
-fn list<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Vec<T>, D::Error> {
+pub fn list<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Vec<T>, D::Error> {
     Ok(Option::<Vec<T>>::deserialize(d)?.unwrap_or_default())
 }
 
@@ -44,6 +45,12 @@ pub struct Take {
     pub parts: Vec<String>,
     #[serde(deserialize_with = "list", skip_serializing_if = "Vec::is_empty")]
     pub places: Vec<Spot>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub back: String,
+    #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "list")]
+    pub live: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "list")]
+    pub next: Vec<String>,
     #[serde(rename = "loop", skip_serializing_if = "is_false")]
     pub again: bool,
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -83,6 +90,10 @@ fn names<'de, D: Deserializer<'de>>(d: D) -> Result<HashMap<String, Named>, D::E
 pub struct Named {
     pub title: String,
     pub subtitle: String,
+    #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "list")]
+    pub live: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "list")]
+    pub next: Vec<String>,
 }
 
 /// A moving background.
@@ -615,6 +626,8 @@ pub struct State {
     pub graphics: Vec<Graphic>,
     #[serde(deserialize_with = "list")]
     pub designs: Vec<Graphic>,
+    #[serde(deserialize_with = "list")]
+    pub styles: Vec<Style>,
     pub output: Output,
     pub ears: Ears,
     pub space: Space,

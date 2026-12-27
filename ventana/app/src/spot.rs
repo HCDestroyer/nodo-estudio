@@ -2,6 +2,7 @@
 //! high as the picture is, in parts of a hundred, so its shape is never changed: it is made bigger or smaller, and cut.
 use serde::{Deserialize, Serialize};
 
+use crate::border::Border;
 use crate::shape::{drag, resize, Handle, Lines, Moved, Place};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -18,6 +19,8 @@ pub struct Spot {
     pub hidden: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub locked: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub look: Option<Border>,
 }
 
 /// How much is always left of an input, and how big it can be.
@@ -26,7 +29,7 @@ pub const MOST: f64 = 300.0;
 
 impl Default for Spot {
     fn default() -> Self {
-        Spot { x: 0.0, y: 0.0, size: 100.0, crop: [0.0; 4], hidden: false, locked: false }
+        Spot { x: 0.0, y: 0.0, size: 100.0, crop: [0.0; 4], hidden: false, locked: false, look: None }
     }
 }
 

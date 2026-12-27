@@ -85,6 +85,23 @@ imagen, así que sirve igual a 720p que a 1080p. Los repartos preparados (lado a
 - **La ventana** usa las mismas asas, líneas y teclas para los gráficos y para las entradas (`stage.rs`).
 - **Cada ventana va por partes**, con `tabs` de la librería: se ve una a la vez y solo las que esa escena o ese destino tiene.
 
+### Formas y bordes
+
+Un lugar puede llevar una forma con su línea y su luz (`estudio/look.go`). La dibuja un filtro propio (`motor/shape_windows.go`)
+que el programa registra en el motor: la tarjeta calcula, en cada punto, la distancia a la figura, y de ahí salen el corte, la
+línea y la luz, sin archivos ni complementos.
+
+- La entrada va dentro de una escena propia del tamaño de la imagen, y el filtro va en esa escena: así la luz sale del recorte.
+  Las entradas sin forma ni borde no pasan por ahí y no cuestan nada.
+- Las cuentas se hacen en luz lineal, como mezcla el motor. En valores de pantalla la luz del neón se apagaba enseguida.
+- Los estilos guardados son copias: cambiar uno no cambia las entradas que lo usan.
+
+### Gráficos que salen solos
+
+Una escena y cada cámara del ATEM pueden llevar gráficos para cuando están al aire y para cuando son las siguientes
+(`estudio/cues.go`). Solo cuentan los cambios: lo que alguien quita a mano no vuelve hasta que esa cámara salga otra vez, y lo que
+alguien había puesto se queda cuando la cámara se va. El ATEM avisa al momento, sin esperar a la vuelta del reloj.
+
 ## Los gráficos
 
 Todo lo que va encima de la imagen lo dibuja una sola página transparente, del tamaño de la imagen (`ui/capa.html`), que el

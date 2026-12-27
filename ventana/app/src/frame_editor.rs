@@ -1,12 +1,13 @@
 //! Moves, sizes and cuts the inputs of a scene over its picture, which the engine draws as it will be on air.
 use egui::{vec2, Color32, CornerRadius, CursorIcon, EventFilter, Pos2, Rect, Role, Sense, Ui, WidgetInfo};
-use reelstore_ui::{body, bold, card, flow, heading, look, muted, Button, Icon};
+use reelstore_ui::{body, bold, card, flow, heading, look, muted, tabs, Button, Icon};
 use serde_json::json;
 
 use crate::add::LAYOUTS;
+use crate::border::Chooser;
 use crate::cx::{Cx, View};
 use crate::model::{State, Take};
-use crate::pieces::{page, range_of};
+use crate::pieces::{colours, page, range_of};
 use crate::shape::{Handle, Lines, Place};
 use crate::spot::{Spot, MOST};
 use crate::stage::{self, Did, Keys, Piece, Steps};
@@ -22,6 +23,8 @@ pub const NEW: &str = "new";
 struct Setup {
     parts: Vec<String>,
     spots: Vec<Spot>,
+    /// The colour behind them; without one, black.
+    back: String,
 }
 
 struct Hold {
@@ -39,7 +42,20 @@ pub struct FrameEditor {
     chosen: Option<usize>,
     hold: Option<Hold>,
     lines: [Option<f64>; 2],
+    pub chooser: Chooser,
+    typed: String,
+    /// The part that is open, of the input and of the scene.
+    tab: &'static str,
+    below: &'static str,
 }
+
+const PLACE: &str = "Lugar";
+const SHAPE: &str = "Forma";
+const LINE: &str = "Borde";
+const STYLES: &str = "Estilos";
+const ADD: &str = "Agregar";
+const SHARE: &str = "Repartir";
+const BACK: &str = "Fondo";
 
 fn box_of(b: &[f32; 4]) -> [f64; 4] {
     b.map(|v| (v as f64 * 100_000.0).round() / 1000.0)
@@ -57,7 +73,7 @@ pub fn movable(t: &Take) -> bool {
 impl FrameEditor {
     pub fn new(t: &Take) -> Self {
         let mix = t.kind == "mix";
-        let mut now = if mix { Setup { parts: t.parts.clone(), spots: t.places.clone() } } else { Setup { parts: vec![t.id.clone()], spots: t.places.clone() } };
+        let mut now = Setup { parts: if mix { t.parts.clone() } else { vec![t.id.clone()] }, spots: t.places.clone(), back: t.back.clone() };
         if let (true, Some(i)) = (now.spots.is_empty(), LAYOUTS.iter().position(|l| l.0 == t.layout)) {
             now.spots = spots_of(i);
         }
@@ -67,12 +83,24 @@ impl FrameEditor {
 
     /// A scene that is being made with others.
     pub fn of(parts: Vec<String>, spots: Vec<Spot>) -> Self {
-        Self::with(NEW, true, Setup { parts, spots })
+        Self::with(NEW, true, Setup { parts, spots, back: String::new() })
     }
 
     fn with(id: &str, mix: bool, now: Setup) -> Self {
         let chosen = now.parts.len().checked_sub(1);
-        FrameEditor { id: id.to_owned(), mix, steps: Steps::new(now.clone()), now, chosen, hold: None, lines: [None; 2] }
+        FrameEditor {
+            id: id.to_owned(),
+            mix,
+            steps: Steps::new(now.clone()),
+            now,
+            chosen,
+            hold: None,
+            lines: [None; 2],
+            chooser: Chooser::default(),
+            typed: String::new(),
+            tab: PLACE,
+            below: ADD,
+        }
     }
 
     fn one(&mut self) -> Option<&mut Spot> {
@@ -123,11 +151,11 @@ impl FrameEditor {
                         ui.set_width(left);
                         self.left(ui, cx);
                     });
-                    ui.vertical(|ui| self.right(ui, s));
+                    ui.vertical(|ui| self.right(ui, cx));
                 });
             } else {
                 self.left(ui, cx);
-                self.right(ui, s);
+                self.right(ui, cx);
             }
         });
         self.steps.keep(ui, &self.now);
@@ -160,7 +188,7 @@ impl FrameEditor {
 
     fn save(&mut self, cx: &mut Cx) {
         let s = cx.s;
-        let Setup { parts, spots } = &self.now;
+        let Setup { parts, spots, back } = &self.now;
         let done = |app: &mut crate::app::App, _| {
             app.frame = None;
             app.view = View::Live;
@@ -169,55 +197,74 @@ impl FrameEditor {
             let mut names: Vec<&str> = parts.iter().filter_map(|p| s.take(p)).map(|t| t.name.as_str()).collect();
             names.dedup();
             let name: String = names.join(" y ").chars().take(60).collect();
-            cx.link.then(json!({ "do": "addTake", "take": { "kind": "mix", "name": name, "parts": parts, "places": spots, "volume": 100, "sound": false } }), done);
+            cx.link.then(json!({ "do": "addTake", "take": { "kind": "mix", "name": name, "parts": parts, "places": spots, "back": back, "volume": 100, "sound": false } }), done);
             return;
         }
         // One that is as it came has nothing to keep.
-        let plain = !self.mix && spots.iter().all(Spot::is_plain);
-        cx.link.then(json!({ "do": "setPlaces", "id": self.id, "ids": if self.mix { &parts[..] } else { &[] }, "places": if plain { &[] } else { &spots[..] } }), done);
+        let plain = !self.mix && back.is_empty() && spots.iter().all(Spot::is_plain);
+        cx.link
+            .then(json!({ "do": "setPlaces", "id": self.id, "ids": if self.mix { &parts[..] } else { &[] }, "places": if plain { &[] } else { &spots[..] }, "back": back }), done);
     }
 
     fn left(&mut self, ui: &mut Ui, cx: &mut Cx) {
         ui.spacing_mut().item_spacing.y = 14.0;
         self.stage(ui, cx);
         ui.label(muted("Arrastra para mover. Las esquinas cambian el tamaño; los lados recortan. Las líneas ayudan a cuadrar: con Ctrl no se pega a ellas."));
-        if !self.mix {
-            flow(ui, |ui| {
-                if Button::secondary("Combinar con otra escena").icon(Icon::LayoutGrid).clicked(ui) {
-                    *self = Self::of(vec![self.id.clone()], vec![Spot::default()]);
-                }
-                ui.label(muted("Crea una escena nueva con esta y las que agregues."));
-            });
-            return;
-        }
         card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 12.0;
-            ui.label(heading("Agregar una entrada"));
-            let full = self.now.parts.len() >= INPUTS;
-            flow(ui, |ui| {
-                for t in cx.s.takes.iter().filter(|t| t.kind != "mix" && t.kind != "wait") {
-                    if Button::secondary(&t.name).name(&format!("Agregar {}", t.name)).icon(Icon::Plus).enabled(!full).clicked(ui) {
-                        let first = self.now.parts.is_empty();
-                        self.put(t.id.clone(), if first { Spot::default() } else { Spot { size: 40.0, ..Default::default() }.centred() });
+            match tabs(ui, if self.mix { &[ADD, SHARE, BACK] } else { &[ADD, BACK] }, &mut self.below) {
+                BACK => self.back(ui),
+                SHARE => self.share(ui),
+                _ if self.mix => self.add(ui, cx),
+                _ => {
+                    ui.label(muted("Crea una escena nueva con esta y las que agregues."));
+                    if Button::secondary("Combinar con otra escena").icon(Icon::LayoutGrid).clicked(ui) {
+                        *self = Self::of(vec![self.id.clone()], vec![Spot { locked: false, ..self.now.spots[0].clone() }]);
                     }
                 }
-            });
-            ui.label(heading("Repartir la pantalla"));
-            let n = self.now.parts.len();
-            flow(ui, |ui| {
-                for (i, (_, name, boxes)) in LAYOUTS.iter().enumerate() {
-                    if Button::secondary(name).enabled(n == boxes.len()).clicked(ui) {
-                        self.now.spots = spots_of(i);
-                    }
-                }
-            });
-            if ![2, 3, 4].contains(&n) {
-                ui.label(muted("Con 2, 3 o 4 entradas se acomodan solas."));
             }
         });
     }
 
-    fn right(&mut self, ui: &mut Ui, s: &State) {
+    fn back(&mut self, ui: &mut Ui) {
+        ui.label(muted("Se ve donde no hay ninguna entrada, y alrededor de las formas."));
+        colours(ui, &mut self.now.back, &mut self.typed);
+        if Button::secondary("Sin color: negro").small().enabled(!self.now.back.is_empty()).clicked(ui) {
+            self.now.back.clear();
+            self.typed.clear();
+        }
+    }
+
+    fn add(&mut self, ui: &mut Ui, cx: &Cx) {
+        let full = self.now.parts.len() >= INPUTS;
+        flow(ui, |ui| {
+            for t in cx.s.takes.iter().filter(|t| t.kind != "mix" && t.kind != "wait") {
+                if Button::secondary(&t.name).name(&format!("Agregar {}", t.name)).icon(Icon::Plus).enabled(!full).clicked(ui) {
+                    let first = self.now.parts.is_empty();
+                    self.put(t.id.clone(), if first { Spot::default() } else { Spot { size: 40.0, ..Default::default() }.centred() });
+                }
+            }
+        });
+    }
+
+    fn share(&mut self, ui: &mut Ui) {
+        let n = self.now.parts.len();
+        flow(ui, |ui| {
+            for (i, (_, name, boxes)) in LAYOUTS.iter().enumerate() {
+                if Button::secondary(name).enabled(n == boxes.len()).clicked(ui) {
+                    for (x, to) in self.now.spots.iter_mut().zip(spots_of(i)) {
+                        *x = Spot { look: x.look.take(), ..to };
+                    }
+                }
+            }
+        });
+        if ![2, 3, 4].contains(&n) {
+            ui.label(muted("Con 2, 3 o 4 entradas se acomodan solas."));
+        }
+    }
+
+    fn right(&mut self, ui: &mut Ui, cx: &mut Cx) {
+        let s = cx.s;
         ui.spacing_mut().item_spacing.y = 14.0;
         if self.mix {
             card(ui, |ui| self.list(ui, s));
@@ -229,6 +276,7 @@ impl FrameEditor {
             return;
         };
         let name = s.take(&self.now.parts[i]).map_or("", |t| t.name.as_str());
+        let (many, mut every) = (self.now.spots.len() > 1, false);
         let spot = &mut self.now.spots[i];
         card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 14.0;
@@ -237,8 +285,24 @@ impl FrameEditor {
                 ui.label(muted("Está bloqueada: suéltala en la lista para moverla."));
                 return;
             }
-            ui.push_id(i, |ui| fields(ui, spot));
+            let open = tabs(ui, &[PLACE, SHAPE, LINE, STYLES], &mut self.tab);
+            ui.push_id((i, open), |ui| {
+                if open == PLACE {
+                    return fields(ui, spot);
+                }
+                let mut b = spot.look.clone().unwrap_or_default();
+                match open {
+                    SHAPE => self.chooser.shape(ui, &mut b),
+                    LINE => self.chooser.line(ui, &mut b),
+                    _ => every = self.chooser.styles(ui, cx, &mut b, many),
+                }
+                spot.look = (!b.is_none() || !b.colors.is_empty()).then_some(b);
+            });
         });
+        if every {
+            let one = self.now.spots[i].look.clone();
+            self.now.spots.iter_mut().for_each(|x| x.look = one.clone());
+        }
     }
 
     fn list(&mut self, ui: &mut Ui, s: &State) {
@@ -302,9 +366,9 @@ impl FrameEditor {
     fn paint(&mut self, ui: &mut Ui, cx: &mut Cx, r: Rect) {
         let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
         p.rect_filled(r, CornerRadius::ZERO, Color32::BLACK);
-        let Setup { parts, spots } = &self.now;
+        let Setup { parts, spots, back } = &self.now;
         let own = if self.mix { &parts[..] } else { &[] };
-        match cx.drafts.places(ui.ctx(), cx.link, &self.id, own, spots) {
+        match cx.drafts.places(ui.ctx(), cx.link, &self.id, own, spots, back) {
             Some(t) => {
                 p.image(t, r, Rect::from_min_max(Pos2::ZERO, egui::pos2(1.0, 1.0)), Color32::WHITE);
             }
@@ -400,7 +464,7 @@ fn fields(ui: &mut Ui, x: &mut Spot) {
     flow(ui, |ui| {
         for (name, at) in [("Toda la pantalla", [0.0, 0.0, 100.0, 100.0]), ("Mitad izquierda", [0.0, 0.0, 50.0, 100.0]), ("Mitad derecha", [50.0, 0.0, 50.0, 100.0])] {
             if Button::secondary(name).small().clicked(ui) {
-                *x = Spot::fill(at);
+                *x = Spot { look: x.look.clone(), ..Spot::fill(at) };
             }
         }
         if Button::secondary("Centrar").small().clicked(ui) {

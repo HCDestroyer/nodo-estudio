@@ -46,6 +46,7 @@ type Take struct {
 	Layout string   `json:"layout,omitempty"`
 	Parts  []string `json:"parts,omitempty"`
 	Places []Place  `json:"places,omitempty"` // of each part of a mix; of the others, only if they were moved or cut
+	Back   string   `json:"back,omitempty"`   // the colour behind them
 	Loop   bool     `json:"loop,omitempty"`
 	// Title and Subtitle are what the lower third that follows the takes says while this one is on air.
 	Title    string `json:"title,omitempty"`
@@ -55,6 +56,7 @@ type Take struct {
 	Listen bool `json:"listen,omitempty"` // in the headphones, on air or not
 	Volume int  `json:"volume"`           // 0 to 100; 100 is as it comes
 	Muted  bool `json:"muted"`
+	Cues
 	// Mixer is the ATEM that sends this camera, to control it.
 	Mixer *Mixer `json:"mixer,omitempty"`
 	Saver *Saver `json:"saver,omitempty"`
@@ -108,6 +110,7 @@ type Settings struct {
 	Replay   Replay    `json:"replay"`
 	Prompter Prompter  `json:"prompter"`
 	Buttons  []Button  `json:"buttons"`
+	Styles   []Style   `json:"styles"`
 	Reel     string    `json:"reel"` // the link that controls an overlay of ReelStore
 	Doing    Doing     `json:"doing"`
 }
@@ -133,7 +136,7 @@ func defaults() Settings {
 		Output: Output{Kbps: 6000, Height: 1080, FPS: 30, RecordOnAir: true, AutoQuality: true, EmergencyCut: true}}
 	s.Replay = firstReplay()
 	s.Auto.Channel.Exact, s.Auto.Ads.Count = true, 1
-	s.Prompter, s.Buttons = firstPrompter(), []Button{}
+	s.Prompter, s.Buttons, s.Styles = firstPrompter(), []Button{}, []Style{}
 	_ = s.checkAuto()
 	return s
 }
@@ -172,6 +175,7 @@ func (s *Settings) repair() {
 		s.Prompter = d.Prompter
 	}
 	s.Prompter.check()
+	s.repairStyles()
 	if b, err := checkButtons(s.Buttons); err == nil {
 		s.Buttons = b
 	} else {
@@ -236,6 +240,7 @@ func (s *Settings) check(t *Take) error {
 		return ErrInvalid
 	}
 	t.Volume = min(max(t.Volume, 0), 100)
+	t.Cues.tidy()
 	if t.Mixer != nil {
 		if t.Kind != KindCamera {
 			return ErrInvalid

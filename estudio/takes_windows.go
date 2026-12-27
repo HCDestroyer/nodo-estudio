@@ -20,7 +20,7 @@ func (s *Studio) openTake(t Take) {
 	full := motor.Rect{W: float32(v.Width), H: float32(v.Height)}
 	switch t.Kind {
 	case KindMix:
-		s.arrange(o.scene, &o.parts, t.Parts, t.Places, s.part)
+		s.arrange(o.scene, &o.parts, t.Parts, t.Places, t.Back, s.part)
 		return
 	case KindWait:
 		o.src = motor.NewSource("color_source_v3", t.ID, motor.Settings{"color": 0xff0f0c0b, "width": v.Width, "height": v.Height})
@@ -206,7 +206,7 @@ func (s *Studio) ChangeTake(n Take) error {
 	}
 	next := *t
 	next.Name, next.Title, next.Subtitle, next.Sound, next.Volume, next.Muted, next.Loop = n.Name, n.Title, n.Subtitle, n.Sound, n.Volume, n.Muted, n.Loop
-	next.Mixer, next.Group, next.Listen = n.Mixer, n.Group, t.Listen && n.Sound
+	next.Mixer, next.Group, next.Listen, next.Live, next.Next = n.Mixer, n.Group, t.Listen && n.Sound, n.Live, n.Next
 	moved := (t.Kind == KindStream || t.Kind == KindWeb) && n.URL != "" && n.URL != t.URL
 	if moved {
 		next.URL = n.URL

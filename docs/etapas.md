@@ -19,6 +19,8 @@
    procesador, y si la ventana falla la transmisión sigue. La página queda para el teléfono y de repuesto.
 8. **Lienzo y pestañas, hecha (sin publicar):** las entradas de una escena se mueven, cambian de tamaño y se recortan sobre su
    imagen, y cada ventana va por partes en pestañas.
+   Las entradas tienen formas, bordes y neón de varios colores con estilos propios, y los gráficos salen solos con cada escena
+   o cámara del ATEM.
 9. **Con equipos reales:** probar con capturadoras, consolas, teléfonos y sesiones de horas, y corregir lo que aparezca.
 10. **Grabación:** cada cámara en su archivo y clips.
 11. **Más formatos y fuentes:** vertical, radio con imagen, importar escenas de otros programas, tarjetas profesionales y

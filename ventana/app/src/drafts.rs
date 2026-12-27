@@ -189,9 +189,9 @@ impl Drafts {
     }
 
     /// A scene with its inputs in these places, as it is now.
-    pub fn places(&mut self, ctx: &Context, link: &mut Link, id: &str, parts: &[String], places: &[Spot]) -> Option<egui::TextureId> {
+    pub fn places(&mut self, ctx: &Context, link: &mut Link, id: &str, parts: &[String], places: &[Spot], back: &str) -> Option<egui::TextureId> {
         self.used = true;
-        let v = json!({ "do": "tryPlaces", "id": id, "ids": parts, "places": places });
+        let v = json!({ "do": "tryPlaces", "id": id, "ids": parts, "places": places, "back": back });
         let key = v.to_string();
         let now = ctx.input(|i| i.time);
         match &self.asked {

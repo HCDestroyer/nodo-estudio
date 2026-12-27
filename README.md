@@ -13,6 +13,10 @@ cámaras, con vista previa y programa.
   la prepara en la previa y «Fundir» o «Cortar» la pasa al aire. Doble clic la pasa directo.
 - **Mover, agrandar y recortar** las entradas de una escena con el ratón, sobre la imagen en vivo y sin complementos:
   encimadas, duplicadas, ocultas o fijas, con líneas que ayudan a cuadrar. Lo que está al aire no cambia hasta guardar.
+- **Formas, bordes y neón:** cada entrada puede ser un recuadro con esquinas redondeadas, círculo, triángulo, rombo, hexágono,
+  inclinada o estrella, con línea y luz de uno a seis colores, quieta, que late, que da vueltas o con los colores girando, alrededor
+  o solo a los lados. Hay estilos listos y se pueden crear, guardar y modificar los propios. La escena puede tener color de fondo.
+- **Gráficos que salen solos** con una escena o con cada cámara del ATEM, mientras está al aire o mientras es la siguiente.
 - **Hasta 32 escenas en orden:** grupos con nombre y un buscador. Las teclas `1` a `9` siguen a las que se ven.
 - **Cambio automático:** pasa de una cámara a otra con el tiempo de cada una y se salta las que no tengan imagen. Si alguien
   cambia a mano, espera hasta que le digan que siga.
