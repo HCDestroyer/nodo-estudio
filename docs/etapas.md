@@ -13,7 +13,9 @@
 5. **Regreso, repeticiones y modos, hecha (0.5.0):** vuelve al aire tras una caída, varias direcciones por un mismo router,
    repeticiones, marcador con patrocinadores, paneles preparados para cada clase de programa, panel de botones, ReelStore con
    publicidad en L, apuntador, letras, cámaras por música o voz y modo ligero.
-6. **Con equipos reales:** probar con capturadoras, consolas, teléfonos y sesiones de horas, y corregir lo que aparezca.
-7. **Grabación:** cada cámara en su archivo y clips.
-8. **Más formatos y fuentes:** vertical, radio con imagen, importar escenas de otros programas, tarjetas profesionales y
+6. **Pantalla y audífonos, hecha (0.6.0):** paneles que se mueven, se juntan y cambian de tamaño, tamaños de las escenas y de
+   los botones, nombres largos en una línea, escucha por audífonos sin tocar el programa y sonidos que se quitan en su fila.
+7. **Con equipos reales:** probar con capturadoras, consolas, teléfonos y sesiones de horas, y corregir lo que aparezca.
+8. **Grabación:** cada cámara en su archivo y clips.
+9. **Más formatos y fuentes:** vertical, radio con imagen, importar escenas de otros programas, tarjetas profesionales y
    video de la red local sin configurar (NDI).
