@@ -3,7 +3,6 @@ package mixer
 import (
 	"context"
 	"runtime"
-	"slices"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -77,8 +76,13 @@ func (o *object) text(at int) string {
 
 // each goes through a list of the mixer.
 func (o *object) each(iid *windows.GUID, f func(*object) (more bool)) {
+	o.eachAt(createIterator, iid, f)
+}
+
+// eachAt does it with the place that gives the list in that object.
+func (o *object) eachAt(list int, iid *windows.GUID, f func(*object) (more bool)) {
 	var it *object
-	if o.call(createIterator, uintptr(unsafe.Pointer(iid)), uintptr(unsafe.Pointer(&it))) != 0 || it == nil {
+	if o.call(list, uintptr(unsafe.Pointer(iid)), uintptr(unsafe.Pointer(&it))) != 0 || it == nil {
 		return
 	}
 	defer it.call(release)
@@ -140,8 +144,12 @@ func component(ctx context.Context, address string, orders <-chan Order, tell fu
 		return ErrOther
 	}
 	defer me.call(release)
-	st := State{Model: sw.text(productName)}
+	st := State{Model: sw.text(productName), Stills: noStills()}
 	var told State
+	ears := openSounds(sw)
+	defer func() { ears.close() }()
+	store := openStore(sw)
+	defer store.close()
 	look := time.NewTicker(40 * time.Millisecond)
 	defer look.Stop()
 	for i := 0; ; i++ {
@@ -150,7 +158,13 @@ func component(ctx context.Context, address string, orders <-chan Order, tell fu
 		}
 		if i%50 == 0 { // names change seldom
 			st.Inputs = inputs(sw)
+			ears.close()
+			ears = openSounds(sw)
 		}
+		if i%5 == 0 {
+			st.Sounds = sounds(ears.look(), st.Inputs)
+		}
+		store.look(&st)
 		var program, preview int64
 		var moving int32
 		if me.call(getProgram, uintptr(unsafe.Pointer(&program))) != 0 || me.call(getPreview, uintptr(unsafe.Pointer(&preview))) != 0 {
@@ -159,8 +173,7 @@ func component(ctx context.Context, address string, orders <-chan Order, tell fu
 		me.call(inTransition, uintptr(unsafe.Pointer(&moving)))
 		st.Program, st.Preview, st.Moving = int(program), int(preview), moving != 0
 		if !same(told, st) {
-			told = st
-			told.Inputs = slices.Clone(st.Inputs)
+			told = st.clone()
 			tell(told)
 		}
 		select {
@@ -179,6 +192,11 @@ func component(ctx context.Context, address string, orders <-chan Order, tell fu
 				me.call(performCut)
 			case Auto:
 				me.call(performAuto)
+			case Hear, Volume:
+				ears.order(o)
+				st.Sounds = sounds(ears.look(), st.Inputs)
+			default:
+				store.order(o, &st)
 			}
 		case <-look.C:
 		}

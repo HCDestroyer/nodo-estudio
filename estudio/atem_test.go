@@ -5,6 +5,7 @@ package estudio
 import (
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -247,4 +248,69 @@ func TestRealMixer(t *testing.T) {
 	if out := os.Getenv("NODO_OUT"); out != "" && len(picture) > 1 {
 		frame(t, file, seconds(time.Duration((picture[0]+picture[1])/2)*time.Second/30), "atem-barras")
 	}
+}
+
+// The sound of a real mixer comes by its cable: the studio finds which one it is, and says how loud it is also when the mixer
+// sends silence.
+func TestRealCameraSound(t *testing.T) {
+	name := os.Getenv("ATEM_CAMARA")
+	if name == "" {
+		t.Skip("no mixer")
+	}
+	s := engine(t, defaults())
+	defer s.Close()
+	var c Camera
+	for _, d := range s.Devices().Cameras {
+		if strings.Contains(d.Name, name) {
+			c = d
+		}
+	}
+	if c.Sound == "" || c.Mic == "" {
+		t.Fatalf("its sound was not found: %+v of %+v", c, s.Devices().Sounds)
+	}
+	a, err := s.AddTake(Take{Name: "ATEM", Kind: KindCamera, Device: c.ID, Volume: 100, Mixer: &Mixer{By: ByUSB}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	soon(t, "the mixer and its picture", func() bool { st := s.State(); return st.Has[a.ID] && len(st.Mixer.Sounds) > 0 })
+	was := s.State().Mixer.Sounds
+	defer func() { // as they were
+		for _, x := range was {
+			_ = s.MixSound(x.Input, x.How, nil)
+			time.Sleep(50 * time.Millisecond)
+		}
+		soon(t, "the sounds as they were", func() bool { return slices.Equal(s.State().Mixer.Sounds, was) })
+	}()
+	for _, x := range was { // with all of them closed there is nothing at all, and nothing to measure
+		if err := s.MixSound(x.Input, mixer.SoundOn, nil); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if err := s.Go(a.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(time.Second)
+	t.Logf("only the picture: %v dB", s.Levels()[a.ID])
+	a.Sound = true
+	began := time.Now()
+	if err := s.ChangeTake(a); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.State().Takes[0].Audio; got != c.Sound {
+		t.Errorf("it opens %q, not %q", got, c.Sound)
+	}
+	soon(t, "its sound", func() bool { l, ok := s.Levels()[a.ID]; return ok && l > -100 && l < 0 })
+	t.Logf("with its sound: %v dB in %v", s.Levels()[a.ID], time.Since(began).Round(time.Millisecond))
+	soon(t, "its picture again", func() bool { return s.State().Has[a.ID] })
+	a.Sound = false // it is heard with any scene from now on
+	if err := s.ChangeTake(a); err != nil {
+		t.Fatal(err)
+	}
+	m, err := s.AddMic(Mic{Name: "ATEM", Device: c.Mic, Volume: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(3 * time.Second) // it may be pure silence, -100: what matters is that it opens, and that the engine closes after
+	t.Logf("apart: %v dB", s.Levels()[m.ID])
 }

@@ -46,7 +46,7 @@ func (s *Studio) openTake(t Take) {
 func (s *Studio) input(t Take) (string, motor.Settings) {
 	switch t.Kind {
 	case KindCamera:
-		return "dshow_input", motor.Settings{"video_device_id": t.Device, "hw_decode": true, "deactivate_when_not_showing": false}
+		return "dshow_input", motor.Settings{"video_device_id": t.Device, "hw_decode": true, "deactivate_when_not_showing": false, "use_custom_audio_device": t.Audio != "", "audio_device_id": t.Audio}
 	case KindScreen:
 		return "monitor_capture", motor.Settings{"monitor_id": t.Device, "method": 0, "capture_cursor": true}
 	case KindWindow:
@@ -171,6 +171,7 @@ func (s *Studio) AddTake(t Take) (Take, error) {
 	if t.Kind == KindPhone {
 		t.Port, t.Key, t.Sound = s.freePort(), random(16), true
 	}
+	s.pair(&t)
 	// The waiting screen stays the last one.
 	at := len(s.set.Takes)
 	if s.set.Takes[at-1].ID == "wait" {
@@ -210,6 +211,11 @@ func (s *Studio) ChangeTake(n Take) error {
 	moved := (t.Kind == KindStream || t.Kind == KindWeb) && n.URL != "" && n.URL != t.URL
 	if moved {
 		next.URL = n.URL
+	}
+	if t.Kind == KindCamera {
+		next.Audio = n.Audio
+		s.pair(&next)
+		moved = next.Audio != t.Audio // the picture opens again with it
 	}
 	if t.Kind == KindWeb && n.Zoom != t.Zoom {
 		next.Zoom, moved = n.Zoom, true

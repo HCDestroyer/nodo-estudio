@@ -8,6 +8,7 @@
    "kind": "x",
    "group": "x",
    "device": "x",
+   "audio": "x",
    "file": "x",
    "url": "x",
    "zoom": 7,
@@ -569,7 +570,30 @@
   ],
   "program": 7,
   "preview": 7,
-  "moving": true
+  "moving": true,
+  "sounds": [
+   {
+    "input": 7,
+    "name": "x",
+    "mic": true,
+    "how": "x",
+    "follows": true,
+    "volume": 7.5
+   }
+  ],
+  "stills": {
+   "room": 7,
+   "kept": [
+    {
+     "n": 7,
+     "name": "x"
+    }
+   ],
+   "chosen": 7,
+   "over": true,
+   "sending": 7,
+   "failed": true
+  }
  },
  "recording": {
   "since": 7,

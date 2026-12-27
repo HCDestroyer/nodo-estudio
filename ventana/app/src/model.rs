@@ -2,6 +2,7 @@
 //! in `rest` and goes back as it came.
 use std::collections::HashMap;
 
+pub use crate::mixer_model::{Kept, MixerInput, MixerSound, MixerState, Stills};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 
@@ -33,6 +34,9 @@ pub struct Take {
     pub group: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub device: String,
+    /// Of a camera: the equipment that has its sound.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub audio: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub file: String,
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -341,30 +345,6 @@ pub struct Nodo {
     pub takes: bool,
     pub opening: bool,
     pub closing: bool,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
-#[serde(default)]
-pub struct MixerInput {
-    pub id: i64,
-    pub name: String,
-    pub camera: bool,
-    pub kind: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
-#[serde(default)]
-pub struct MixerState {
-    pub take: String,
-    pub by: String,
-    pub on: bool,
-    pub why: String,
-    pub model: String,
-    #[serde(deserialize_with = "list")]
-    pub inputs: Vec<MixerInput>,
-    pub program: i64,
-    pub preview: i64,
-    pub moving: bool,
 }
 
 /// Something that goes on air by itself: a file, or a take.
@@ -725,11 +705,23 @@ pub struct Device {
     pub name: String,
 }
 
+/// A camera and the sound that comes by its cable: to open it with the picture, or alone.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct Camera {
+    pub id: String,
+    pub name: String,
+    pub sound: String,
+    pub mic: String,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct Devices {
     #[serde(deserialize_with = "list")]
-    pub cameras: Vec<Device>,
+    pub cameras: Vec<Camera>,
+    #[serde(deserialize_with = "list")]
+    pub sounds: Vec<Device>,
     #[serde(deserialize_with = "list")]
     pub screens: Vec<Device>,
     #[serde(deserialize_with = "list")]

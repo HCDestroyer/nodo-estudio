@@ -1,5 +1,6 @@
 //! The window of Nodo Estudio. It only draws and asks: the studio is another program, that goes on if this one falls.
 mod add;
+mod add_camera;
 pub mod app;
 mod arrange;
 mod auto_bar;
@@ -23,6 +24,9 @@ pub mod link;
 mod live;
 mod media;
 mod mixer;
+mod mixer_model;
+mod mixer_sound;
+mod mixer_stills;
 pub mod model;
 mod modes;
 mod monitors;

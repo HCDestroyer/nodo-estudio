@@ -38,6 +38,7 @@ type Take struct {
 	Kind   string   `json:"kind"`
 	Group  string   `json:"group,omitempty"`  // where it is kept in the page
 	Device string   `json:"device,omitempty"` // camera, screen or window
+	Audio  string   `json:"audio,omitempty"`  // camera: the device that has its sound
 	File   string   `json:"file,omitempty"`
 	URL    string   `json:"url,omitempty"`  // web page or signal of the network
 	Zoom   int      `json:"zoom,omitempty"` // web page: percent, 0 is as it comes
@@ -240,6 +241,9 @@ func (s *Settings) check(t *Take) error {
 		return ErrInvalid
 	}
 	t.Volume = min(max(t.Volume, 0), 100)
+	if t.Kind != KindCamera {
+		t.Audio = ""
+	}
 	t.Cues.tidy()
 	if t.Mixer != nil {
 		if t.Kind != KindCamera {

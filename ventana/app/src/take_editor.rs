@@ -1,6 +1,6 @@
 //! Everything about a take: its name, what is written over it, its sound and its place.
 use egui::Context;
-use reelstore_ui::{ask, body, flow, muted, row, semibold, small, tabs, toggle_row, Button, Dialog, Field, Icon, Kind};
+use reelstore_ui::{ask, body, choice, flow, muted, row, semibold, small, tabs, toggle_row, Button, Dialog, Field, Icon, Kind};
 use serde_json::json;
 
 use crate::cues;
@@ -8,7 +8,7 @@ use crate::cx::Cx;
 use crate::frame_editor::{movable, FrameEditor};
 use crate::live::groups_of;
 use crate::mixer;
-use crate::model::{State, Take};
+use crate::model::{Devices, State, Take};
 use crate::page_view::PageView;
 use crate::saver::SaverForm;
 use crate::sound::WITH_SOUND;
@@ -24,6 +24,9 @@ pub struct TakeEditor {
     pub page: Option<PageView>,
     tab: &'static str,
     camera: i64,
+    /// The equipment of the computer, asked for when the sound of a camera is seen.
+    found: Option<Devices>,
+    asked: bool,
 }
 
 const MAIN: &str = "General";
@@ -53,7 +56,7 @@ fn parts(s: &State, t: &Take) -> Vec<&'static str> {
 
 impl TakeEditor {
     pub fn new(t: &Take) -> Self {
-        TakeEditor { id: t.id.clone(), t: t.clone(), removing: false, saver: t.saver.as_ref().map(SaverForm::new), page: None, tab: MAIN, camera: 0 }
+        TakeEditor { id: t.id.clone(), t: t.clone(), removing: false, saver: t.saver.as_ref().map(SaverForm::new), page: None, tab: MAIN, camera: 0, found: None, asked: false }
     }
 
     /// Says whether it was closed.
@@ -93,6 +96,8 @@ impl TakeEditor {
             !t.name.trim().is_empty() && !t.mixer.as_ref().is_some_and(|m| m.by == "net" && m.address.trim().is_empty()) && self.saver.as_ref().is_none_or(SaverForm::ready);
         let saver = &mut self.saver;
         let page = &mut self.page;
+        let found = &self.found;
+        let asked = &mut self.asked;
         let closed = Dialog::new(&take.name).show(
             ctx,
             |ui| {
@@ -157,6 +162,16 @@ impl TakeEditor {
                 },
                 SOUND => {
                     toggle_row(ui, "Usar su sonido", Some("Se oye solo mientras la escena está al aire."), &mut t.sound);
+                    if take.kind == "camera" && t.sound {
+                        if !std::mem::replace(asked, true) {
+                            cx.link.then(json!({ "get": "devices" }), |app, v| {
+                                if let Some(e) = app.live.editor.as_mut() {
+                                    e.found = Some(serde_json::from_value(v).unwrap_or_default());
+                                }
+                            });
+                        }
+                        camera_sound(ui, found.as_ref(), t);
+                    }
                     ui.label(small("Su volumen se cambia en «Sonido», en la pantalla En vivo."));
                 }
                 DESK => mixer::fields(ui, s, &take.id, &mut t.mixer, &mut self.camera),
@@ -206,6 +221,26 @@ impl TakeEditor {
         }
         closed || back
     }
+}
+
+/// Where the sound of a camera comes from: the one of its cable, if it is known, or another.
+fn camera_sound(ui: &mut egui::Ui, found: Option<&Devices>, t: &mut Take) {
+    let Some(f) = found else {
+        crate::add::looking(ui);
+        return;
+    };
+    if t.audio.is_empty() {
+        t.audio = f.cameras.iter().find(|c| c.id == t.device).map(|c| c.sound.clone()).unwrap_or_default();
+    }
+    if f.sounds.is_empty() {
+        ui.label(muted("Esta computadora no tiene ninguno. Conecta el equipo y vuelve a entrar."));
+        return;
+    }
+    let names: Vec<&str> = f.sounds.iter().map(|d| d.name.as_str()).collect();
+    if let Some(i) = choice(ui, "De dónde viene", &names, f.sounds.iter().position(|d| d.id == t.audio)) {
+        t.audio = f.sounds[i].id.clone();
+    }
+    ui.label(small(if t.audio.is_empty() { "No se encontró el suyo: elígelo." } else { "Al cambiarlo, la cámara se abre otra vez: su imagen se corta un momento." }));
 }
 
 /// In which group a take is kept: one of those there are, or a new one.

@@ -24,7 +24,10 @@
 9. **Con equipos reales, empezada:** una consola USB (Maonocaster C2 Neo) probada el 2026-12-27, con grabaciones de 12 minutos sin desfase ni
    cuadros perdidos. Un ATEM Mini Pro ISO por USB, el mismo día: imagen, control, gráficos por cámara y 595 cortes seguidos en
    12 minutos sin perder ninguno; se corrigió que un gráfico sin animación se quedara sobre la cámara siguiente. Su salida USB
-   acepta también la siguiente cámara o todas juntas, una imagen a la vez. Faltan quitar y poner su cable al aire, su sonido, capturadoras, teléfonos y sesiones de horas, y corregir lo que aparezca.
+   acepta también la siguiente cámara o todas juntas, una imagen a la vez. Su sonido se maneja desde el estudio (apagado, encendido o
+   con su cámara) y entra con su imagen o aparte, y sus imágenes se cargan, se ponen como Still y se sobreponen. Faltan un
+   micrófono o cámara con sonido en el ATEM, quitar y poner su cable al aire, capturadoras, teléfonos y sesiones de horas, y
+   corregir lo que aparezca.
 10. **Grabación:** cada cámara en su archivo y clips.
 11. **Más formatos y fuentes:** vertical, radio con imagen, importar escenas de otros programas, tarjetas profesionales y
    video de la red local sin configurar (NDI).

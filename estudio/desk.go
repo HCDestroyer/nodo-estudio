@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/netip"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -221,6 +222,18 @@ func (d *desk) order(o mixer.Order) error {
 		if !slices.ContainsFunc(d.st.Inputs, func(i mixer.Input) bool { return i.ID == o.Input }) {
 			return ErrNotFound
 		}
+	case mixer.Hear, mixer.Volume:
+		i := slices.IndexFunc(d.st.Sounds, func(x mixer.Sound) bool { return x.Input == o.Input })
+		if i < 0 {
+			return ErrNotFound
+		}
+		if o.Do == mixer.Hear && o.How != mixer.SoundOff && o.How != mixer.SoundOn && (o.How != mixer.SoundFollow || !d.st.Sounds[i].Follows) {
+			return ErrInvalid
+		}
+	case mixer.Over, mixer.Choose, mixer.Drop, mixer.Load:
+		if err := d.still(o); err != nil {
+			return err
+		}
 	default:
 		return ErrInvalid
 	}
@@ -230,6 +243,52 @@ func (d *desk) order(o mixer.Order) error {
 	default:
 		return ErrBusy
 	}
+}
+
+// still says whether something can be done with the pictures of the mixer. d.mu is held.
+func (d *desk) still(o mixer.Order) error {
+	st := &d.st.Stills
+	has := slices.ContainsFunc(st.Kept, func(k mixer.Kept) bool { return k.N == o.Input })
+	switch o.Do {
+	case mixer.Load:
+		switch {
+		case st.Sending >= 0:
+			return ErrBusy
+		case st.Free() < 0:
+			return ErrFull
+		}
+	case mixer.Over:
+		if o.On && st.Chosen < 0 {
+			return ErrNotFound
+		}
+	case mixer.Drop:
+		if has && o.Input == st.Chosen && d.st.StillSeen() {
+			return ErrOnAir
+		}
+		fallthrough
+	default:
+		if !has {
+			return ErrNotFound
+		}
+	}
+	return nil
+}
+
+// MixStill does something with the pictures that the mixer keeps: chooses one, empties its place, or puts the chosen one over
+// the cameras.
+func (s *Studio) MixStill(do string, n int, on bool) error {
+	if do == mixer.Load {
+		return ErrInvalid
+	}
+	return s.desk.order(mixer.Order{Do: do, Input: n, On: on})
+}
+
+// LoadStill sends a picture of this computer to the mixer. Where and size say how it goes, for the logos.
+func (s *Studio) LoadStill(file, name, where string, size int) error {
+	if !filepath.IsAbs(file) || mixer.CheckPicture(file) != nil {
+		return ErrFile
+	}
+	return s.desk.order(mixer.Order{Do: mixer.Load, File: file, Name: name, Where: where, Size: size})
 }
 
 func (d *desk) chosen() chosen {
@@ -245,6 +304,13 @@ func (d *desk) next() (int, bool) {
 	return d.st.Preview, d.on && d.st.Preview != d.st.Program
 }
 
+// mute is whether the mixer has every input closed: it sends a picture without sound.
+func (d *desk) mute() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.on && len(d.st.Sounds) > 0 && !slices.ContainsFunc(d.st.Sounds, func(x mixer.Sound) bool { return x.How != mixer.SoundOff && x.Volume > mixer.Quietest })
+}
+
 func (d *desk) state(t *Take) *MixerState {
 	if t == nil {
 		return nil
@@ -255,12 +321,26 @@ func (d *desk) state(t *Take) *MixerState {
 	if st.Inputs == nil {
 		st.Inputs = []mixer.Input{}
 	}
+	if st.Stills.Kept == nil {
+		st.Stills.Kept = []mixer.Kept{}
+	}
+	if st.Sounds == nil {
+		st.Sounds = []mixer.Sound{}
+	}
 	return st
 }
 
 // Mix tells the mixer to do something. "take" puts an input on air and leaves in the preview the one that was there, so a
 // cut goes back to it.
 func (s *Studio) Mix(do string, input int) error { return s.desk.mix(do, input) }
+
+// MixSound opens or closes the sound of an input of the mixer, or changes its volume, in dB.
+func (s *Studio) MixSound(input int, how string, db *float64) error {
+	if db != nil {
+		return s.desk.order(mixer.Order{Do: mixer.Volume, Input: input, DB: *db})
+	}
+	return s.desk.order(mixer.Order{Do: mixer.Hear, Input: input, How: how})
+}
 
 func (d *desk) mix(do string, input int) error {
 	if do != "take" {

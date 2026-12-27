@@ -27,6 +27,15 @@ type Mixer struct {
 	count   int
 	mute    bool
 	end     chan struct{}
+	sounds  []sound
+	st      stills
+}
+
+type sound struct {
+	input    uint16
+	mic      bool
+	how, can byte
+	db       int32 // hundredths
 }
 
 // Start opens one at an address.
@@ -40,6 +49,13 @@ func Start(address string) (*Mixer, error) {
 		return nil, err
 	}
 	m := &Mixer{c: c, program: 1, preview: 2, end: make(chan struct{})}
+	for _, i := range []uint16{1, 2, 3, 4, 1301, 1302} { // all closed, as one just out of its box may be
+		x := sound{input: i, how: 1, can: 7}
+		if i > 1000 {
+			x.mic, x.can = true, 3
+		}
+		m.sounds = append(m.sounds, x)
+	}
 	go m.listen()
 	go m.beat()
 	return m, nil
@@ -99,6 +115,21 @@ func (m *Mixer) tell() {
 	m.send(append(b, mixer.Command("TrPs", []byte{0, moving, 0, 0, 0, 0, 0, 0})...))
 }
 
+var stereo = []byte{255, 255, 255, 255, 255, 255, 1, 0}
+
+func (x sound) told() []byte {
+	in, src := make([]byte, 16), make([]byte, 52)
+	binary.BigEndian.PutUint16(in, x.input)
+	binary.BigEndian.PutUint16(src, x.input)
+	if x.mic {
+		in[2] = 2
+	}
+	copy(src[8:], stereo)
+	binary.BigEndian.PutUint32(src[44:], uint32(x.db))
+	src[48], src[49] = x.can, x.how
+	return append(mixer.Command("FAIP", in), mixer.Command("FASP", src)...)
+}
+
 func (m *Mixer) everything() {
 	name := make([]byte, 44)
 	copy(name, "ATEM Mini Pro")
@@ -119,6 +150,12 @@ func (m *Mixer) everything() {
 		b = append(b, mixer.Command("InPr", d)...)
 	}
 	m.send(b)
+	b = nil
+	for _, x := range m.sounds {
+		b = append(b, x.told()...)
+	}
+	m.send(b)
+	m.send(m.allStills())
 	m.tell()
 	m.send(mixer.Command("InCm", []byte{1, 0, 0, 0}))
 }
@@ -185,7 +222,24 @@ func (m *Mixer) take(p []byte, from *net.UDPAddr) {
 			m.program, m.preview = m.preview, m.program
 		case "DAut":
 			m.moving = time.Now().Add(500 * time.Millisecond)
+		case "CFSP":
+			for i := range m.sounds {
+				x := &m.sounds[i]
+				if x.input != binary.BigEndian.Uint16(d[2:]) || string(d[8:16]) != string(stereo) {
+					continue
+				}
+				mask := binary.BigEndian.Uint16(d)
+				if mask&(1<<7) != 0 {
+					x.db = int32(binary.BigEndian.Uint32(d[40:]))
+				}
+				if mask&(1<<8) != 0 && d[44]&x.can != 0 {
+					x.how = d[44]
+				}
+				m.send(x.told())
+			}
+			return
 		default:
+			m.takeStill(name, d)
 			return
 		}
 		m.tell()
@@ -207,6 +261,10 @@ func (m *Mixer) beat() {
 				m.moving = time.Time{}
 				m.program, m.preview = m.preview, m.program
 				m.tell()
+			}
+			if f := m.st.fading; !f.IsZero() && time.Now().After(f) {
+				m.st.fading = time.Time{}
+				m.send(m.key())
 			}
 			if i%10 == 0 {
 				m.send(nil)

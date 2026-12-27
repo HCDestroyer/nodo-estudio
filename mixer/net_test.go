@@ -31,7 +31,7 @@ func open(t *testing.T, address string) *desk {
 
 func (d *desk) until(t *testing.T, what string, f func(mixer.State) bool) {
 	t.Helper()
-	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+	for end := time.Now().Add(15 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
 		d.mu.Lock()
 		ok := f(d.st)
 		d.mu.Unlock()
@@ -70,6 +70,39 @@ func TestTheMixerByTheNetwork(t *testing.T) {
 			t.Errorf("unplugged: %v", err)
 		}
 		m.Close()
+	}
+}
+
+func TestTheSoundOfTheMixer(t *testing.T) {
+	m, err := sim.Start("127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	m.Lose = 5
+	d := open(t, m.Addr())
+	of := func(s mixer.State, input int) (x mixer.Sound) {
+		for _, y := range s.Sounds {
+			if y.Input == input {
+				x = y
+			}
+		}
+		return x
+	}
+	d.until(t, "its sounds", func(s mixer.State) bool {
+		return len(s.Sounds) == 6 && s.Sounds[0] == mixer.Sound{Input: 1, Name: "Camera 1", How: mixer.SoundOff, Follows: true} && s.Sounds[5] == mixer.Sound{Input: 1302, Name: "2", Mic: true, How: mixer.SoundOff}
+	})
+	d.orders <- mixer.Order{Do: mixer.Hear, Input: 2, How: mixer.SoundFollow}
+	d.orders <- mixer.Order{Do: mixer.Volume, Input: 2, DB: -7.5}
+	d.orders <- mixer.Order{Do: mixer.Hear, Input: 1301, How: mixer.SoundOn}
+	d.orders <- mixer.Order{Do: mixer.Volume, Input: 1301, DB: -200}
+	d.orders <- mixer.Order{Do: mixer.Hear, Input: 1302, How: mixer.SoundFollow} // it cannot
+	d.orders <- mixer.Order{Do: mixer.Hear, Input: 77, How: mixer.SoundOn}       // it is not there
+	d.until(t, "the sounds asked for", func(s mixer.State) bool {
+		return of(s, 2) == mixer.Sound{Input: 2, Name: "Camera 2", How: mixer.SoundFollow, Follows: true, Volume: -7.5} && of(s, 1301).How == mixer.SoundOn && of(s, 1301).Volume == -100
+	})
+	if s := d.st; of(s, 1302).How != mixer.SoundOff || of(s, 1).How != mixer.SoundOff || s.Program != 1 {
+		t.Errorf("it changed something else: %+v", s)
 	}
 }
 

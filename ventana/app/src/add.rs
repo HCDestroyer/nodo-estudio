@@ -3,6 +3,7 @@ use egui::{pos2, vec2, Align2, Color32, CornerRadius, Rect, Role, Sense, Stroke,
 use reelstore_ui::{body, bold, card, choice, flow, font, grid_fixed, icons, look, muted, row, rows, semibold, small, spinner, toggle_row, Button, Field, Icon, Kind};
 use serde_json::{json, Value};
 
+use crate::add_camera::AddCamera;
 use crate::cx::{Cx, View};
 use crate::frame_editor::{spots_of, FrameEditor};
 use crate::model::{Device, Devices};
@@ -51,6 +52,7 @@ pub struct AddView {
     wrong: String,
     layout: usize,
     parts: Vec<String>,
+    camera: AddCamera,
     pub saver: SaverForm,
 }
 
@@ -96,7 +98,7 @@ fn add(cx: &mut Cx, mut take: Value) {
     cx.link.then(json!({ "do": "addTake", "take": take }), |app, _| app.view = View::Live);
 }
 
-fn looking(ui: &mut Ui) {
+pub fn looking(ui: &mut Ui) {
     ui.horizontal(|ui| {
         spinner(ui, 18.0);
         ui.label(body("Buscando"));
@@ -176,23 +178,8 @@ impl AddView {
         let busy = cx.link.busy("addTake");
         match self.way {
             0 => {
-                if title(
-                    ui,
-                    "Conectadas a esta computadora",
-                    "Un mezclador ATEM o una capturadora por USB aparece aquí como una cámara. Si está abierta en otro programa, ciérralo primero.",
-                    Some((Icon::RefreshCw, "Buscar otra vez")),
-                ) {
+                if self.camera.show(ui, cx, self.found.as_ref()) {
                     self.look_for(cx);
-                }
-                match &self.found {
-                    None => looking(ui),
-                    Some(f) if f.cameras.is_empty() => {
-                        ui.label(body("No hay ninguna. Conéctala y busca otra vez."));
-                    }
-                    Some(f) => rows(ui, &f.cameras, |ui, d| {
-                        let note = if s.takes.iter().any(|t| t.device == d.id) { "Ya está en tus escenas" } else { "" };
-                        found(ui, cx, &d.name, note, json!({ "kind": "camera", "device": d.id, "name": d.name }));
-                    }),
                 }
             }
             1 => {

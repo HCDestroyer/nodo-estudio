@@ -18,6 +18,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"nodo/estudio/mixer"
 )
 
 const cookieName = "nodo_estudio"
@@ -225,6 +227,8 @@ type deed struct {
 	Text     string          `json:"text"`
 	More     string          `json:"more"`
 	Input    int             `json:"input"`
+	How      string          `json:"how"`
+	DB       *float64        `json:"db"`
 	Key      *string         `json:"key"`
 	Touches  []Touch         `json:"touches"`
 	Places   []Place         `json:"places"`
@@ -278,6 +282,16 @@ func (v *Server) do(d deed) (any, error) {
 		return nil, nil
 	case "mix":
 		return nil, s.Mix(d.Text, d.Input)
+	case "mixSound":
+		return nil, s.MixSound(d.Input, d.How, d.DB)
+	case "mixStill":
+		if d.Text != mixer.Load {
+			return nil, s.MixStill(d.Text, d.Input, d.On)
+		}
+		if !v.phone && len(d.Files) == 1 && d.Name != nil { // the phone does not say which files of this computer are opened
+			return nil, s.LoadStill(d.Files[0], *d.Name, d.Kind, d.N)
+		}
+		return nil, ErrInvalid
 	}
 	if v.phone {
 		return nil, errUnknown

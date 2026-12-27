@@ -123,6 +123,7 @@ export function checkWords(c: Check, s: State): { title: string; text: string; f
       if (c.why === "none") return { title: "Plataformas", text: "No hay ningún destino encendido.", fix: "output" };
       if (c.why === "alone") return { title: "Plataformas", text: "Los destinos se encienden desde el panel." };
       return { title: "Plataformas", text: `Se abre${v === 1 ? "" : "n"} ${plural(v, "destino", "destinos")}: «${s.nodo?.title || s.nodo?.name || ""}».` };
+    case "mixer": return { title: "Sonido del ATEM", text: "Todas sus entradas están apagadas: no manda ningún sonido.", fix: "live" };
     case "card":
       if (c.why === "processor") return { title: "Tarjeta de video", text: "No hay una que comprima video: lo hará el procesador." };
       if (c.why === "busy") return { title: "Tarjeta de video", text: "Está muy ocupada. Cierra otros programas o usa 720p." };

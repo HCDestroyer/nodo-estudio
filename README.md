@@ -54,7 +54,8 @@ cámaras, con vista previa y programa.
 - **Un servidor Nodo, desde aquí:** se conecta con un enlace del panel. Título, descripción y destinos se manejan desde el
   estudio, también los servidores RTMP propios, y «Salir al aire» los abre todos.
 - **Control de un ATEM**, por USB o por red: elegir cámara, cortar y fundir, ver cuál está al aire y poner en pantalla el
-  nombre de quien está en ella. Su imagen entra como una cámara más.
+  nombre de quien está en ella. Su imagen entra como una cámara más, con su sonido, sin él o solo el sonido. También se
+  manejan el sonido de cada una de sus entradas y sus imágenes: cargarlas, ponerlas como Still o sobreponerlas.
 - **Graba aparte** en la computadora, con buena calidad aunque el internet falle.
 - **Pantalla de espera automática** si la escena al aire se queda sin imagen.
 - **Vuelve sola al aire** si el programa se cierra por un fallo o se congela, y al encender la computadora si se le pide.

@@ -104,7 +104,8 @@ func (s *Studio) RemoveMic(id string) error {
 
 // Devices is what can be opened on this computer.
 type Devices struct {
-	Cameras  []motor.Device `json:"cameras"`
+	Cameras  []Camera       `json:"cameras"`
+	Sounds   []motor.Device `json:"sounds"` // that a camera can bring
 	Screens  []motor.Device `json:"screens"`
 	Windows  []motor.Device `json:"windows"`
 	Mics     []motor.Device `json:"mics"`
@@ -115,16 +116,18 @@ type Devices struct {
 func (s *Studio) Devices() Devices {
 	var d Devices
 	s.e.Do(func() {
-		d = Devices{Cameras: motor.Devices("dshow_input", "video_device_id"), Screens: motor.Devices("monitor_capture", "monitor_id"),
+		d = Devices{Sounds: cameraSounds(), Screens: motor.Devices("monitor_capture", "monitor_id"),
 			Windows: motor.Devices("window_capture", "window"), Mics: motor.Devices("wasapi_input_capture", "device_id"),
 			Speakers: motor.Devices("wasapi_output_capture", "device_id")}
+		d.Cameras = cameras(d.Sounds, d.Mics)
 	})
-	for _, l := range []*[]motor.Device{&d.Cameras, &d.Screens, &d.Windows, &d.Mics, &d.Speakers} {
+	for _, l := range []*[]motor.Device{&d.Sounds, &d.Screens, &d.Windows, &d.Mics, &d.Speakers} {
 		if *l == nil {
 			*l = []motor.Device{}
 		}
 		*l = slices.DeleteFunc(*l, func(x motor.Device) bool { return x.ID == "DUMMY" })
 	}
+	d.Cameras = slices.DeleteFunc(d.Cameras, func(x Camera) bool { return x.ID == "DUMMY" })
 	d.Playing = motor.DefaultSpeaker()
 	return d
 }

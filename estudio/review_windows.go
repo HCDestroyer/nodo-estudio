@@ -46,6 +46,9 @@ func (s *Studio) Check() {
 	if n := s.nodo.state(); n != nil {
 		s.review.Checks = append(s.review.Checks, n.check())
 	}
+	if c, bad := s.checkMixerSound(); bad {
+		s.review.Checks = append(s.review.Checks, c)
+	}
 	s.review.At, s.review.Running = time.Now().Unix(), true
 	t, err := parseAddress(s.set.Output.Address)
 	if err != nil {

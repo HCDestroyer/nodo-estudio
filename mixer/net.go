@@ -75,6 +75,11 @@ type netMixer struct {
 	st      State
 	whole   bool // it has told everything of itself
 	heard   time.Time
+	sources []source
+	mics    map[int]bool
+	up      *upload
+	uploads uint16
+	fading  bool // what goes over the cameras comes or goes
 }
 
 // Net talks with the mixer at an address until ctx ends or it stops answering. Each time something changes, tell is called.
@@ -87,7 +92,7 @@ func Net(ctx context.Context, address string, orders <-chan Order, tell func(Sta
 		return ErrNone
 	}
 	defer c.Close()
-	m := &netMixer{c: c, session: 0x53ab, heard: time.Now()}
+	m := &netMixer{c: c, session: 0x53ab, heard: time.Now(), st: State{Stills: noStills()}}
 	in := make(chan []byte, 64)
 	done := make(chan struct{})
 	defer close(done)
@@ -134,7 +139,6 @@ func Net(ctx context.Context, address string, orders <-chan Order, tell func(Sta
 			if m.whole {
 				m.order(o)
 			}
-			continue
 		case now := <-t.C:
 			switch {
 			case now.Sub(m.heard) > quiet && m.whole:
@@ -146,18 +150,23 @@ func Net(ctx context.Context, address string, orders <-chan Order, tell func(Sta
 				_, _ = c.Write(hello)
 			}
 			m.again(now, false)
-			continue
+			m.late(now)
 		}
 		if m.whole && !same(told, m.st) {
-			told = m.st
-			told.Inputs = slices.Clone(told.Inputs)
+			told = m.st.clone()
 			tell(told)
 		}
 	}
 }
 
 func same(a, b State) bool {
-	return a.Model == b.Model && a.Program == b.Program && a.Preview == b.Preview && a.Moving == b.Moving && slices.Equal(a.Inputs, b.Inputs)
+	return a.Model == b.Model && a.Program == b.Program && a.Preview == b.Preview && a.Moving == b.Moving && slices.Equal(a.Inputs, b.Inputs) && slices.Equal(a.Sounds, b.Sounds) &&
+		a.Stills.Room == b.Stills.Room && a.Stills.Chosen == b.Stills.Chosen && a.Stills.Over == b.Stills.Over && a.Stills.Sending == b.Stills.Sending && a.Stills.Failed == b.Stills.Failed && slices.Equal(a.Stills.Kept, b.Stills.Kept)
+}
+
+func (s State) clone() State {
+	s.Inputs, s.Sounds, s.Stills.Kept = slices.Clone(s.Inputs), slices.Clone(s.Sounds), slices.Clone(s.Stills.Kept)
+	return s
 }
 
 func (m *netMixer) take(b []byte, now time.Time) {
@@ -226,6 +235,7 @@ func (m *netMixer) learn(name string, d []byte) {
 		} else {
 			m.st.Inputs = append(m.st.Inputs, x)
 		}
+		m.st.Sounds = sounds(m.sources, m.st.Inputs)
 	case name == "PrgI" && len(d) >= 4 && d[0] == 0:
 		m.st.Program = u16(2)
 	case name == "PrvI" && len(d) >= 4 && d[0] == 0:
@@ -234,6 +244,9 @@ func (m *netMixer) learn(name string, d []byte) {
 		m.st.Moving = d[1] != 0
 	case name == "InCm":
 		m.whole = true
+	default:
+		m.learnSound(name, d)
+		m.learnStills(name, d)
 	}
 }
 
@@ -249,9 +262,18 @@ func (m *netMixer) order(o Order) {
 		b = Command("DCut", make([]byte, 4))
 	case Auto:
 		b = Command("DAut", make([]byte, 4))
+	case Hear, Volume:
+		if b = m.orderSound(o); b == nil {
+			return
+		}
 	default:
+		m.orderStills(o)
 		return
 	}
+	m.send(b)
+}
+
+func (m *netMixer) send(b []byte) {
 	m.next = (m.next + 1) % most
 	m.flying = append(m.flying, sent{id: m.next, body: b, at: time.Now()})
 	_, _ = m.c.Write(Packet(FlagAck, m.session, 0, m.next, b))

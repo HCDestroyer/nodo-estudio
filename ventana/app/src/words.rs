@@ -235,6 +235,7 @@ pub fn check_words(c: &Check, s: &State) -> (&'static str, String, Option<Fix>) 
                 ("Plataformas", format!("Se abre{} {}: «{title}».", if v == 1.0 { "" } else { "n" }, plural(v, "destino", "destinos")), None)
             }
         },
+        "mixer" => ("Sonido del ATEM", "Todas sus entradas están apagadas: no manda ningún sonido. Enciéndelas en «Sonido», dentro de sus cámaras.".into(), Some(Fix::Live)),
         "card" => match why {
             "processor" => ("Tarjeta de video", "No hay una que comprima video: lo hará el procesador.".into(), None),
             "busy" => ("Tarjeta de video", "Está muy ocupada. Cierra otros programas o usa 720p.".into(), None),

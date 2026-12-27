@@ -8,6 +8,7 @@ use crate::auto_bar;
 use crate::columns::Grab;
 use crate::cx::{Cx, Twice, View, AIR, AIR_TEXT, TILE_BACK};
 use crate::mixer::MixerPanel;
+use crate::mixer_stills::MixerStills;
 use crate::model::{Space, State, Take};
 use crate::monitors::{self, Places};
 use crate::pads::Pads;
@@ -55,6 +56,10 @@ pub fn groups_of(takes: &[Take]) -> Vec<&str> {
 }
 
 impl Live {
+    pub fn stills(&mut self) -> &mut MixerStills {
+        &mut self.mixer.stills
+    }
+
     pub fn show(&mut self, ui: &mut Ui, cx: &mut Cx, places: &mut Places) {
         if self.kept != cx.s.space {
             self.kept = cx.s.space.clone();
@@ -247,6 +252,7 @@ impl Live {
             }
         }
         self.sound.dialogs(ctx, cx);
+        self.mixer.stills.dialogs(ctx, cx);
         self.pads.dialogs(ctx, cx);
         self.replay.dialogs(ctx, cx);
         self.games.dialogs(ctx, cx);

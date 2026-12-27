@@ -29,6 +29,8 @@ type State struct {
 	Program int     `json:"program"`
 	Preview int     `json:"preview"`
 	Moving  bool    `json:"moving"` // in the middle of a transition
+	Sounds  []Sound `json:"sounds"` // none when it does not tell
+	Stills  Stills  `json:"stills"`
 }
 
 // Orders.
@@ -36,13 +38,26 @@ const (
 	Program = "program" // with an input: straight to the air
 	Preview = "preview" // with an input: the next one
 	Cut     = "cut"
-	Auto    = "auto" // with the transition the mixer has chosen
+	Auto    = "auto"   // with the transition the mixer has chosen
+	Hear    = "hear"   // with an input and how it is heard
+	Volume  = "volume" // with an input and its volume
+	Load    = "load"   // a file, for its store of pictures
+	Choose  = "choose" // with the place of the picture that its media player shows
+	Drop    = "drop"   // the same, to empty it
+	Over    = "over"   // the picture goes over the cameras, or leaves
 )
 
 // Order is something for the mixer to do.
 type Order struct {
-	Do    string `json:"do"`
-	Input int    `json:"input,omitempty"`
+	Do    string  `json:"do"`
+	Input int     `json:"input,omitempty"`
+	How   string  `json:"how,omitempty"`
+	DB    float64 `json:"db,omitempty"`
+	On    bool    `json:"on,omitempty"`
+	File  string  `json:"file,omitempty"`
+	Name  string  `json:"name,omitempty"`
+	Where string  `json:"where,omitempty"`
+	Size  int     `json:"size,omitempty"`
 }
 
 var (

@@ -84,6 +84,14 @@ func Open(cfg Config) (*Engine, error) {
 	return e, nil
 }
 
+// holdSoundQueue keeps the queue of Windows where the microphones work open for as long as the program lives. Without it, a
+// microphone that opened next to a camera of a mixer could find it closed: it was never heard, and the engine never closed.
+func holdSoundQueue() {
+	if p := windows.NewLazySystemDLL("rtworkq.dll").NewProc("RtwqStartup"); p.Find() == nil {
+		_, _, _ = p.Call()
+	}
+}
+
 // Do runs f on the engine's thread and waits for it. Never call it from the window's thread: the library may need that
 // thread to answer, for example when it opens a monitor.
 func (e *Engine) Do(f func()) {
@@ -108,6 +116,7 @@ func realPixels() {
 }
 
 func (e *Engine) start() error {
+	holdSoundQueue()
 	realPixels()
 	bin := filepath.Join(e.cfg.Root, "bin", "64bit")
 	// The library looks for its helpers from its own folder.

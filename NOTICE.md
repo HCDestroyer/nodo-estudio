@@ -14,6 +14,7 @@ Es un proyecto independiente. No está afiliado a los proyectos que se nombran a
 | [gosrt](https://github.com/datarhei/gosrt) | MIT | Envío por SRT |
 | [egui](https://github.com/emilk/egui) (con eframe, epaint y sus letras), [winit](https://github.com/rust-windowing/winit), [glow](https://github.com/grovesNL/glow), [glutin](https://github.com/rust-windowing/glutin) y [AccessKit](https://github.com/AccessKit/accesskit) | MIT, Apache‑2.0, OFL‑1.1 y UFL‑1.0 | La ventana |
 | [serde](https://serde.rs), [image](https://github.com/image-rs/image) y [qrcodegen](https://www.nayuki.io/page/qr-code-generator-library) | MIT o Apache‑2.0 | Los datos, las imágenes y los códigos de la ventana |
+| [golang.org/x/image](https://pkg.go.dev/golang.org/x/image) | BSD‑3‑Clause | Preparar las imágenes que se cargan en el ATEM |
 | [go-webview2](https://github.com/jchv/go-webview2) | MIT | La ventana de repuesto, si falta la otra |
 | [React](https://react.dev), [HeroUI](https://heroui.com), [Lucide](https://lucide.dev), [qrcode](https://github.com/soldair/node-qrcode) | MIT, Apache‑2.0, ISC, MIT | Los gráficos, el mando del teléfono y los iconos |
 | [atem-connection](https://github.com/Sofie-Automation/sofie-atem-connection) | MIT | Referencia del protocolo de los mezcladores ATEM; no hay código suyo |

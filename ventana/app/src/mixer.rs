@@ -1,17 +1,26 @@
 //! The cameras of an ATEM and its two buttons, and the settings of the camera that it sends.
 use egui::{pos2, vec2, Color32, CornerRadius, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo};
-use reelstore_ui::{card, choice, fit, font, grid, grid_fixed, heading, look, muted, row, semibold, small, Button, Field};
+use reelstore_ui::{card, choice, fit, font, grid, grid_fixed, heading, look, muted, row, semibold, small, tabs, Button, Field};
 use serde_json::json;
 
 use crate::cues;
 use crate::cx::{Cx, Twice, AIR, AIR_TEXT, TILE_BACK};
+use crate::mixer_sound::{mute, warning, MixerSounds};
+use crate::mixer_stills::MixerStills;
 use crate::model::{Mixer, MixerInput, MixerState, State};
 
 #[derive(Default)]
 pub struct MixerPanel {
     all: bool,
     twice: Twice,
+    tab: &'static str,
+    sounds: MixerSounds,
+    pub stills: MixerStills,
 }
+
+const CAMERAS: &str = "Cámaras";
+const SOUNDS: &str = "Sonido";
+const STILLS: &str = "Imágenes";
 
 fn why(m: &MixerState) -> &'static str {
     let net = m.by == "net";
@@ -52,22 +61,44 @@ impl MixerPanel {
         let kind = |k: &'static str| m.inputs.iter().filter(move |i| i.kind == k);
         let mut seen: Vec<&MixerInput> = m.inputs.iter().filter(|i| i.camera).chain(kind("still")).chain(kind("black")).collect();
         let others: Vec<&MixerInput> = m.inputs.iter().filter(|i| !seen.iter().any(|x| x.id == i.id)).collect();
+        let mut tabs_of = vec![CAMERAS];
+        if !m.sounds.is_empty() {
+            tabs_of.push(SOUNDS);
+        }
+        if m.stills.room > 0 {
+            tabs_of.push(STILLS);
+        }
+        let away = m.on && self.tab != CAMERAS && tabs_of.contains(&self.tab);
         card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 12.0;
             row(
                 ui,
                 |ui| {
-                    if m.on && !others.is_empty() && Button::ghost(if self.all { "Menos entradas" } else { "Más entradas" }).selected(self.all).clicked(ui) {
+                    if m.on && !away && !others.is_empty() && Button::ghost(if self.all { "Menos entradas" } else { "Más entradas" }).selected(self.all).clicked(ui) {
                         self.all = !self.all;
                     }
                 },
                 |ui| {
                     ui.label(heading(if m.on && !m.model.is_empty() { &m.model } else { "ATEM" }));
-                    ui.label(muted(if m.on { "Un clic prepara, doble clic pasa al aire" } else { why(m) }));
+                    ui.label(muted(match () {
+                        _ if !m.on => why(m),
+                        _ if away => "",
+                        _ => "Un clic prepara, doble clic pasa al aire",
+                    }));
                 },
             );
             if !m.on {
                 return;
+            }
+            if tabs_of.len() > 1 {
+                match tabs(ui, &tabs_of, &mut self.tab) {
+                    SOUNDS => return self.sounds.show(ui, cx, m),
+                    STILLS => return self.stills.show(ui, cx, m),
+                    _ => {}
+                }
+            }
+            if mute(m) && cx.s.take(&m.take).is_some_and(|t| t.sound) {
+                warning(ui);
             }
             if self.all {
                 seen.extend(&others);
