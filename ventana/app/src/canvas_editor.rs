@@ -1,6 +1,6 @@
 //! Puts a design together layer by layer, over the picture that is on air.
 use egui::{pos2, vec2, Color32, Context, CornerRadius, CursorIcon, EventFilter, Key, Pos2, Rect, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo};
-use reelstore_ui::{body, bold, card, fit, flow, font, heading, icons, look, muted, row, toggle_row, Button, Field, Icon, Toasts, Tone};
+use reelstore_ui::{body, bold, card, fit, flow, font, heading, icons, look, muted, row_of, toggle_row, Button, Field, Icon, Toasts, Tone};
 use serde_json::json;
 
 use crate::cx::Cx;
@@ -251,8 +251,9 @@ impl CanvasEditor {
             let mut toggled = None;
             let back = ui.painter().add(egui::Shape::Noop);
             let top = ui.cursor().min;
-            row(
+            row_of(
                 ui,
+                36.0,
                 |ui| {
                     ui.spacing_mut().item_spacing.x = 0.0;
                     let says = |a: &str| format!("{a} {name}");

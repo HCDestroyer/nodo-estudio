@@ -54,8 +54,8 @@ export function EmptyPlaces({ g, words }: { g: Graphic; words?: boolean }) {
   return layers.filter((l) => l.kind === "media" && !l.items.length && !l.hidden).map((l) => {
     const below = program && layers.indexOf(l) < at && l.w > 99 && l.h > 99; // its words where the program does not cover them
     return (
-      <div key={l.id} className="pointer-events-none absolute border border-dashed border-white/60" style={{ left: `${l.x}%`, top: `${l.y}%`, width: `${l.w}%`, height: `${l.h}%` }}>
-        {words ? <div className={`grid w-full place-content-center overflow-hidden p-1 text-center text-[clamp(10px,2.1cqh,14px)] leading-tight text-white ${below ? "absolute bottom-0" : "h-full bg-black/35"}`} style={below ? { height: `${Math.max(8, 100 - program.y - program.h)}%` } : undefined}><strong className="break-words">{layerName(l)}</strong><span>{px(l)}</span></div> : null}
+      <div key={l.id} className="g-empty" style={{ left: `${l.x}%`, top: `${l.y}%`, width: `${l.w}%`, height: `${l.h}%` }}>
+        {words ? <div className={below ? "g-empty-below" : ""} style={below ? { height: `${Math.max(8, 100 - program.y - program.h)}%` } : undefined}><strong>{layerName(l)}</strong><span>{px(l)}</span></div> : null}
       </div>
     );
   });

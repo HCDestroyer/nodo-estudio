@@ -1,6 +1,6 @@
 //! Pieces that several screens share.
 use egui::{vec2, Color32, ColorImage, CornerRadius, Frame, Margin, Role, ScrollArea, Sense, Stroke, StrokeKind, TextureHandle, TextureOptions, Ui, WidgetInfo};
-use reelstore_ui::{body, flow, heading, icons, look, muted, row, semibold, slider, Button, Field, Icon};
+use reelstore_ui::{body, flow, heading, icons, look, muted, row, row_of, semibold, slider, Button, Field, Icon};
 
 use crate::cx::{colour, ink_over, Cx, AIR_TEXT};
 use crate::model::Item;
@@ -105,8 +105,9 @@ pub fn items(ui: &mut Ui, cx: &mut Cx, list: &mut Vec<Item>) -> bool {
     let mut order: Option<(usize, i32)> = None;
     reelstore_ui::rows(ui, list.iter_mut().enumerate(), |ui, (i, it)| {
         ui.push_id((i, &it.file), |ui| {
-            row(
+            row_of(
                 ui,
+                46.0,
                 |ui| {
                     ui.spacing_mut().item_spacing.x = 0.0;
                     for (icon, says, by, on) in [(Icon::Trash2, "Quitar", 0, true), (Icon::ArrowDown, "Bajar", 1, i + 1 < n), (Icon::ArrowUp, "Subir", -1, i > 0)] {

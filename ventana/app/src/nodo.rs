@@ -96,6 +96,7 @@ impl NodoPanel {
                 }
                 if t.counted {
                     ui.label(body(t.viewers.to_string()));
+                    ui.add_space(4.0);
                     icons::show(ui, Icon::Eye, 15.0, look().muted);
                 }
             },
@@ -106,7 +107,7 @@ impl NodoPanel {
                         cx.act(json!({ "do": "nodoTarget", "id": t.id, "on": on }));
                     }
                 });
-                ui.add_space(4.0);
+                ui.add_space(8.0);
                 let w = target_words(t);
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 1.0;

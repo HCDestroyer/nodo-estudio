@@ -7,7 +7,7 @@ export function Thumb({ g, files = "api/file/", className = "" }: { g: Graphic; 
   if (g.kind === "canvas") {
     return (
       <div className={`g-stage aspect-video w-full ${holdsProgram(g) ? "bg-black" : "bg-[linear-gradient(160deg,#39424f,#171b21_70%)]"} ${className}`} style={{ aspectRatio: "16 / 9", background: holdsProgram(g) ? "#000" : BACK }}>
-        <CanvasView g={g} files={files} still program={() => <div style={{ display: "grid", placeItems: "center", width: "100%", height: "100%", background: BACK, fontSize: "7cqh", color: "#fff" }}>Tu programa</div>} />
+        <CanvasView g={g} files={files} still program={() => <div className="g-program" style={{ background: BACK }}>Tu programa</div>} />
         <EmptyPlaces g={g} />
       </div>
     );

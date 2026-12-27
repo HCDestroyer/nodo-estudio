@@ -5,6 +5,11 @@ use egui::{vec2, Align, CornerRadius, Frame, Layout, Margin, Rect, Sense, Ui, Ui
 /// A row with something at the right and the rest for what is at the left, which is cut or folded if it does not fit.
 pub fn row<X, R>(ui: &mut Ui, right: impl FnOnce(&mut Ui) -> X, left: impl FnOnce(&mut Ui) -> R) -> R {
     let height = ui.spacing().interact_size.y.min(24.0);
+    row_of(ui, height, right, left)
+}
+
+/// The same when it is known how tall it is: both sides have their middle at the same height.
+pub fn row_of<X, R>(ui: &mut Ui, height: f32, right: impl FnOnce(&mut Ui) -> X, left: impl FnOnce(&mut Ui) -> R) -> R {
     ui.allocate_ui_with_layout(vec2(ui.available_width(), height), Layout::right_to_left(Align::Center), |ui| {
         let spacing = ui.spacing().item_spacing;
         right(ui);

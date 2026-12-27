@@ -171,7 +171,7 @@ impl PageView {
             v
         };
         match e {
-            Event::PointerMoved(p) if over || self.held => {
+            Event::PointerMoved(p) if r.contains(p) || self.held => {
                 self.inside = true;
                 self.put(with(place("move", p, Modifiers::NONE), "held", self.held.into()));
             }
@@ -179,7 +179,7 @@ impl PageView {
                 self.inside = false;
                 self.put(json!({ "kind": "leave" }));
             }
-            Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: true, modifiers } if over => {
+            Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: true, modifiers } if r.contains(pos) => {
                 resp.request_focus();
                 let again = now - self.press.0 < 0.5 && self.press.1.distance(pos) < 4.0;
                 self.press = (now, pos, if again { self.press.2 % 3 + 1 } else { 1 });
