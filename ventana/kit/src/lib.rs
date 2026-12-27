@@ -6,6 +6,7 @@ mod controls;
 mod field;
 pub mod icons;
 #[allow(clippy::approx_constant)] // they are points of the drawings
+#[rustfmt::skip]
 mod icons_gen;
 mod layers;
 pub mod layout;
