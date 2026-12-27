@@ -36,7 +36,8 @@ function Layer() {
       setMs(d.moveMs);
       setSeen((old) => {
         const next: Seen[] = d.graphics.map((g) => ({ key: keyOf(g), g, out: 0 }));
-        const leaving = old.filter((o) => !next.some((n) => n.key === o.key)).map((o) => (o.out ? o : { ...o, out: at }));
+        // Without a movement there is nothing to wait for: it would stay whole over the next camera.
+        const leaving = old.filter((o) => o.g.motion !== "none" && !next.some((n) => n.key === o.key)).map((o) => (o.out ? o : { ...o, out: at }));
         return [...leaving, ...next];
       });
       clearTimeout(timer.current);

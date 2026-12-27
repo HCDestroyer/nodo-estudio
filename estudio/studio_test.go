@@ -4,6 +4,7 @@ package estudio
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"image"
 	"image/png"
@@ -21,11 +22,16 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"nodo/estudio/mixer"
 	"nodo/estudio/web"
 )
 
 // TestMain ends as the program does: an engine left open on purpose fails while Windows takes it out.
 func TestMain(m *testing.M) {
+	if os.Getenv("MIXER_CHILD") != "" { // the process that speaks with a mixer by USB
+		mixer.Serve(os.Stdin, os.Stdout, mixer.USB)
+		return
+	}
 	_ = windows.TerminateProcess(windows.CurrentProcess(), uint32(m.Run()))
 }
 
@@ -44,11 +50,17 @@ func engine(t *testing.T, set Settings) *Studio {
 	_ = os.RemoveAll(data)
 	log, _ := os.Create(filepath.Join(os.Getenv("NODO_OUT"), t.Name()+".log"))
 	t.Cleanup(func() { log.Close() })
-	s, err := Open(Options{Root: root, Data: data, Settings: filepath.Join(dir, "estudio.json"), Phones: "127.0.0.1", UI: web.UI(), Log: func(l string) { log.WriteString(l + "\n") }})
+	s, err := Open(Options{Root: root, Data: data, Settings: filepath.Join(dir, "estudio.json"), Phones: "127.0.0.1", USB: mixer.Child(mixerChild), UI: web.UI(), Log: func(l string) { log.WriteString(l + "\n") }})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return s
+}
+
+func mixerChild(ctx context.Context) *exec.Cmd {
+	c := exec.CommandContext(ctx, os.Args[0])
+	c.Env = append(os.Environ(), "MIXER_CHILD=1")
+	return c
 }
 
 func clip(n string) string { return filepath.Join(os.Getenv("NODO_CLIPS"), n) }
