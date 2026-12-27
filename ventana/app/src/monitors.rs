@@ -1,16 +1,17 @@
 //! The two monitors. The studio draws in them with the card, in windows of its own over this one: here is where they go, and the
 //! small picture that is seen when something covers them.
 use egui::{pos2, vec2, Align, Color32, CornerRadius, Layout, Rect, RichText, Sense, Ui, UiBuilder, Vec2};
-use reelstore_ui::{look, muted, semibold, slider, Button};
+use reelstore_ui::{look, muted, semibold, slider, Button, Icon};
 use serde_json::{json, Map, Value};
 
 use crate::cx::{Cx, AIR, AIR_TEXT};
+use crate::frame_editor::{movable, FrameEditor};
 use crate::model::State;
 use crate::words::num;
 
 const BETWEEN: f32 = 136.0;
 const GAP: f32 = 16.0;
-const TITLE: f32 = 28.0;
+const TITLE: f32 = 36.0;
 const NARROWEST: f32 = 200.0;
 
 /// Where the monitors are in this frame, in points; those that do not fit whole are left out.
@@ -79,8 +80,16 @@ fn screen(ui: &mut Ui, cx: &mut Cx, places: &mut Places, wide: f32, air: bool) {
         ("Previa: lo que sigue", &s.preview, look().accent, look().accent, "preview")
     };
     ui.allocate_ui_with_layout(vec2(wide, TITLE - 8.0), Layout::left_to_right(Align::Center), |ui| {
+        ui.set_min_height(TITLE - 8.0);
         ui.label(RichText::new(title).font(semibold(14.0)).color(ink));
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.add(egui::Label::new(muted(name(s, id))).truncate()));
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if let Some(t) = s.take(id).filter(|t| !air && movable(t)) {
+                if Button::ghost("").icon(Icon::Crop).name("Mover y recortar").tip("Mover y recortar lo que se ve").small().height(TITLE - 8.0).clicked(ui) {
+                    cx.arrange(FrameEditor::new(t));
+                }
+            }
+            ui.add(egui::Label::new(muted(name(s, id))).truncate());
+        });
     });
     ui.add_space(8.0 - ui.spacing().item_spacing.y);
     let tall = (wide - 4.0) * 9.0 / 16.0;

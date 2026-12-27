@@ -41,7 +41,9 @@ type drafts struct {
 	painted int           // the last one that the page says it has drawn
 	box     []float64
 
-	page  string // the scene whose page is being used
+	page  string // the scene whose page is being used, or whose inputs are being moved
+	try   motor.Scene
+	tried mixed
 	stop  chan struct{}
 	pics  chan Drawn
 	given Drawn
@@ -79,14 +81,14 @@ func (s *Studio) SetDraft(d Draft) error {
 			k.src.Keep(true)
 		})
 	}
-	s.lookAt(k.src, true)
+	s.lookAt(k.src, motor.Glass)
 	return nil
 }
 
 // endDraft is run with s.mu held.
 func (s *Studio) endDraft() {
 	k := &s.draft
-	s.lookAt(0, false)
+	s.lookAt(0, motor.White)
 	if k.src != 0 {
 		src := k.src
 		k.src = 0
@@ -107,7 +109,7 @@ func (s *Studio) UsePage(id string) error {
 			if src, err := s.page(s.draft.page); err == nil {
 				src.Focus(false)
 			}
-			s.lookAt(0, false)
+			s.lookAt(0, motor.White)
 		}
 		return nil
 	}
@@ -115,14 +117,14 @@ func (s *Studio) UsePage(id string) error {
 	if err != nil {
 		return err
 	}
-	s.lookAt(src, false)
+	s.lookAt(src, motor.White)
 	s.draft.page = id
 	return nil
 }
 
 // lookAt chooses what is sent to the window, and keeps asking for it. s.mu is held.
-func (s *Studio) lookAt(src motor.Source, glass bool) {
-	k := &s.draft
+func (s *Studio) lookAt(src motor.Source, back motor.Back) {
+	k, glass := &s.draft, back == motor.Glass
 	if src != 0 && glass && k.stop != nil && k.page == "" {
 		return // it is looked at already
 	}
@@ -131,15 +133,22 @@ func (s *Studio) lookAt(src motor.Source, glass bool) {
 		close(k.stop)
 		k.stop = nil
 	}
+	if k.try != 0 && src != k.try.Source() {
+		s.e.Do(s.forgetTry)
+	}
 	if src == 0 {
-		s.e.Look(0, 0, 0, false, nil)
+		s.e.Look(0, 0, 0, motor.Glass, nil)
 		return
 	}
 	stop := make(chan struct{})
 	k.stop = stop
-	s.e.Look(src, lookW, lookH, glass, func(m *image.RGBA) { go s.give(m, stop) })
+	s.e.Look(src, lookW, lookH, back, func(m *image.RGBA) { go s.give(m, stop) })
+	every := draftEvery
+	if k.try != 0 {
+		every /= 2 // it follows the hand
+	}
 	go func() {
-		t := time.NewTicker(draftEvery)
+		t := time.NewTicker(every)
 		defer t.Stop()
 		for {
 			select {

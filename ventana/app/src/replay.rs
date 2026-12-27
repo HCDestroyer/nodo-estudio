@@ -1,6 +1,6 @@
 //! What just happened, seen again.
 use egui::{pos2, vec2, Context, CornerRadius, Rect, Role, Sense, Ui, WidgetInfo};
-use reelstore_ui::{body, card, checkbox, fit, flow, font, grid, icons, look, muted, row, rows, semibold, slider, toggle_row, Button, Dialog, Icon, Kind};
+use reelstore_ui::{body, card, checkbox, fit, flow, font, grid, icons, look, muted, row, rows, semibold, slider, tabs, toggle_row, Button, Dialog, Icon, Kind};
 use serde_json::json;
 
 use crate::clock::{clock, hour_exact};
@@ -14,6 +14,7 @@ const MOVES: [&str; 8] = ["camera", "phone", "stream", "screen", "window", "vide
 #[derive(Default)]
 pub struct ReplayPanel {
     setup: Option<Replay>,
+    tab: &'static str,
 }
 
 /// The source that a key repeats: what is on air, when it is kept, or the first that is.
@@ -123,24 +124,28 @@ impl ReplayPanel {
                 other = Button::secondary(if s.replay.on { "Apagar" } else { "Volver" }).clicked(ui);
             },
             |ui| {
-                ui.label(muted("El estudio guarda en memoria los últimos segundos de lo que elijas. Tocas su botón y sale al aire; al terminar, vuelve solo a la cámara."));
-                ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing.y = 2.0;
-                    ui.label(body(format!("Qué se puede repetir (hasta {})", s.again.most)).font(semibold(14.0)));
-                    let moving = s.takes.iter().filter(|t| MOVES.contains(&t.kind.as_str())).map(|t| (t.id.as_str(), t.name.as_str()));
-                    for (id, name) in std::iter::once(("program", "Programa: lo que estaba al aire")).chain(moving) {
-                        let mut on = r.sources.iter().any(|x| x == id);
-                        let free = on || (r.sources.len() as i64) < s.again.most;
-                        ui.add_enabled_ui(free, |ui| {
-                            if checkbox(ui, &mut on, name).changed() {
-                                r.sources.retain(|x| x != id);
-                                if on {
-                                    r.sources.push(id.to_owned());
+                ui.set_min_height(280.0);
+                if tabs(ui, &["Qué repetir", "Cómo sale"], &mut self.tab) == "Qué repetir" {
+                    ui.label(muted("El estudio guarda en memoria los últimos segundos de lo que elijas. Tocas su botón y sale al aire; al terminar, vuelve solo a la cámara."));
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        ui.label(body(format!("Qué se puede repetir (hasta {})", s.again.most)).font(semibold(14.0)));
+                        let moving = s.takes.iter().filter(|t| MOVES.contains(&t.kind.as_str())).map(|t| (t.id.as_str(), t.name.as_str()));
+                        for (id, name) in std::iter::once(("program", "Programa: lo que estaba al aire")).chain(moving) {
+                            let mut on = r.sources.iter().any(|x| x == id);
+                            let free = on || (r.sources.len() as i64) < s.again.most;
+                            ui.add_enabled_ui(free, |ui| {
+                                if checkbox(ui, &mut on, name).changed() {
+                                    r.sources.retain(|x| x != id);
+                                    if on {
+                                        r.sources.push(id.to_owned());
+                                    }
                                 }
-                            }
-                        });
-                    }
-                });
+                            });
+                        }
+                    });
+                    return;
+                }
                 let id = ui.make_persistent_id("kept");
                 if let Some((v, _)) = slider(id, "Cuánto se guarda de cada una", r.seconds as f32, 10.0, 60.0).step(5.0).labeled(ui, |v| format!("{v} s")) {
                     r.seconds = v as i64;

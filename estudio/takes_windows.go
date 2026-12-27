@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"nodo/estudio/motor"
@@ -19,7 +20,7 @@ func (s *Studio) openTake(t Take) {
 	full := motor.Rect{W: float32(v.Width), H: float32(v.Height)}
 	switch t.Kind {
 	case KindMix:
-		s.fillMix(o, t)
+		s.arrange(o.scene, &o.parts, t.Parts, t.Places, s.part)
 		return
 	case KindWait:
 		o.src = motor.NewSource("color_source_v3", t.ID, motor.Settings{"color": 0xff0f0c0b, "width": v.Width, "height": v.Height})
@@ -32,6 +33,7 @@ func (s *Studio) openTake(t Take) {
 		kind, set := s.input(t)
 		o.src = motor.NewSource(kind, t.ID, set)
 		o.item = o.scene.Add(o.src, full, false)
+		s.framing(o, t)
 	}
 	o.src.Keep(true)
 	s.soundOf(o, t)
@@ -85,32 +87,6 @@ func webPage(url string, v motor.Video, css string) (string, motor.Settings) {
 
 const phoneLatency = 300 // ms
 
-// places of each layout, over a picture of 16 by 9.
-var places = map[string][]motor.Rect{
-	"side":   {{X: 0, Y: 0, W: 8, H: 9}, {X: 8, Y: 0, W: 8, H: 9}},
-	"corner": {{X: 0, Y: 0, W: 16, H: 9}, {X: 11.2, Y: 6.1, W: 4.32, H: 2.43}},
-	"three":  {{X: 0, Y: 0, W: 10.5, H: 9}, {X: 10.5, Y: 0, W: 5.5, H: 4.5}, {X: 10.5, Y: 4.5, W: 5.5, H: 4.5}},
-	"four":   {{X: 0, Y: 0, W: 8, H: 4.5}, {X: 8, Y: 0, W: 8, H: 4.5}, {X: 0, Y: 4.5, W: 8, H: 4.5}, {X: 8, Y: 4.5, W: 8, H: 4.5}},
-}
-
-func (s *Studio) fillMix(o *one, t Take) {
-	k := float32(s.size().Height) / 9
-	for i, r := range places[t.Layout] {
-		if i >= len(t.Parts) {
-			return
-		}
-		p := s.open[t.Parts[i]]
-		if p == nil || p.src == 0 {
-			continue
-		}
-		whole := t.Layout == "corner" && i == 0
-		it := o.scene.Add(p.scene.Source(), motor.Rect{X: r.X * k, Y: r.Y * k, W: r.W * k, H: r.H * k}, !whole)
-		if v := s.size(); !s.set.Output.Light {
-			it.SetScale(wayTo(v.Width, v.Height, r.W*k, r.H*k))
-		}
-	}
-}
-
 // soundOf applies the volume of a take. Its sound only reaches the program while the take is on air.
 func (s *Studio) soundOf(o *one, t Take) {
 	if o.src != 0 {
@@ -131,13 +107,19 @@ func (s *Studio) closeTake(id string) {
 	if o.src != 0 && s.using.src == o.src {
 		s.endUse(true)
 	}
+	if s.draft.try != 0 && (s.draft.page == id || slices.ContainsFunc(s.draft.tried.keys, func(k string) bool { return strings.HasSuffix(k, id) })) {
+		s.forgetTry()
+		s.lookAt(0, motor.White)
+	}
 	if s.draft.page == id {
-		s.lookAt(0, false)
+		s.lookAt(0, motor.White)
 	}
 	if o.meter != nil {
 		o.meter.Close()
 	}
+	o.parts.clear()
 	o.scene.Release()
+	o.inner.Release()
 	if o.src != 0 {
 		o.way.wake(o.src, false)
 		o.src.Keep(false)
@@ -244,10 +226,7 @@ func (s *Studio) ChangeTake(n Take) error {
 	heard := t.Kind == KindWindow && n.Sound != t.Sound
 	again := t.Kind == KindMix && n.Layout != "" && (n.Layout != t.Layout || !slices.Equal(n.Parts, t.Parts))
 	if again {
-		next.Layout, next.Parts = n.Layout, n.Parts
-	}
-	if again && n.ID == s.set.Program {
-		return ErrOnAir
+		next.Layout, next.Parts, next.Places = n.Layout, n.Parts, nil
 	}
 	if t.Kind != KindImage && t.Kind != KindVideo { // a file that is gone can still be renamed
 		if err := s.set.check(&next); err != nil {
@@ -259,7 +238,7 @@ func (s *Studio) ChangeTake(n Take) error {
 	s.useDesk()
 	s.e.Do(func() {
 		if again {
-			s.reopen(next)
+			s.put(next)
 			return
 		}
 		if o := s.open[n.ID]; o != nil {
@@ -283,17 +262,6 @@ func (s *Studio) ChangeTake(n Take) error {
 	s.show()
 	s.keep()
 	return nil
-}
-
-// reopen closes a take and opens it with other settings. It is not on air. On the engine's thread.
-func (s *Studio) reopen(t Take) {
-	if m := s.monitors["preview"]; m != nil && s.set.Preview == t.ID {
-		m.Show(s.open["wait"].scene.Source())
-	}
-	s.e.SetCells(nil)
-	s.closeTake(t.ID)
-	s.openTake(t)
-	s.cells()
 }
 
 // RemoveTake closes a take, and the mixes that were made with it.

@@ -74,6 +74,17 @@ mismo que pediría la página (`{"do": "go", "id": …}`), con un número para s
 Todo lo del motor corre en un solo hilo (`Engine.Do`). Orden de los cerrojos: primero el del estudio y después el motor.
 Los monitores se abren desde un hilo que no sea el de la ventana, porque el motor le habla mientras los crea.
 
+## El lienzo
+
+Cada entrada de una escena tiene su lugar (`estudio/place.go`): esquina, tamaño y recorte de cada lado, en porcentaje de la
+imagen, así que sirve igual a 720p que a 1080p. Los repartos preparados (lado a lado, esquina…) son solo lugares ya puestos.
+
+- **Mover no toca el aire:** mientras se arrastra, el motor arma una escena aparte con lo que se está probando (`TryPlaces`) y la
+  manda solo a la ventana. El programa cambia una vez, al guardar, y lo nuevo se pone antes de quitar lo viejo.
+- **Una entrada repetida se oye una sola vez**, y una oculta no se oye.
+- **La ventana** usa las mismas asas, líneas y teclas para los gráficos y para las entradas (`stage.rs`).
+- **Cada ventana va por partes**, con `tabs` de la librería: se ve una a la vez y solo las que esa escena o ese destino tiene.
+
 ## Los gráficos
 
 Todo lo que va encima de la imagen lo dibuja una sola página transparente, del tamaño de la imagen (`ui/capa.html`), que el

@@ -1,6 +1,6 @@
-//! Where it goes, how it looks and what is kept. What is seldom touched waits under «Más ajustes».
+//! Where it goes, how it looks and what is kept. One part at a time.
 use egui::{Context, Ui};
-use reelstore_ui::{body, card, choice, flow, heading, icons, look, muted, row, rows, semibold, slider, small, toggle_row, Button, Dialog, Field, Icon};
+use reelstore_ui::{body, card, choice, flow, heading, icons, look, muted, row, rows, semibold, slider, small, tabs, toggle_row, Button, Dialog, Field, Icon};
 use serde_json::{json, Value};
 
 use crate::cx::Cx;
@@ -25,7 +25,7 @@ const SIZES: [(i64, i64, &str); 4] = [(1080, 30, "1080p a 30"), (1080, 60, "1080
 #[derive(Default)]
 pub struct OutputView {
     pub destination: Destination,
-    more: bool,
+    tab: &'static str,
     about: bool,
     /// The name of the program while it is being written.
     name: Option<String>,
@@ -66,12 +66,13 @@ impl OutputView {
         let s = cx.s;
         let o = &s.output;
         let many = o.address.starts_with("srtla://");
-        page(ui, 768.0, |ui| {
-            part(ui, "A dónde sale", "", |ui| self.destination.show(ui, cx));
-            if many {
-                networks(ui, cx);
-            }
-            part(ui, "Calidad", "", |ui| {
+        let mut names = vec!["Destino", "Imagen", "Grabación", "General"];
+        if many {
+            names.insert(1, "Conexiones");
+        }
+        page(ui, 768.0, |ui| match tabs(ui, &names, &mut self.tab) {
+            "Conexiones" => networks(ui, cx),
+            "Imagen" => part(ui, "Imagen", "Cómo se ve lo que sale.", |ui| {
                 ui.add_enabled_ui(!s.live() && !o.light, |ui| {
                     let at = SIZES.iter().position(|x| x.0 == o.height && x.1 == o.fps);
                     if let Some(i) = choice(ui, "Tamaño de la imagen", &SIZES.map(|x| x.2), at) {
@@ -104,8 +105,8 @@ impl OutputView {
                 ui.add_enabled_ui(!s.live(), |ui| {
                     turn(ui, cx, "Modo ligero", "Para una computadora modesta: 720p a 30 cuadros y menos trabajo en pantalla.", o.light, |o, v| o.light = v);
                 });
-            });
-            part(ui, "Grabación", "Se graba aparte, con buena calidad aunque el internet falle.", |ui| {
+            }),
+            "Grabación" => part(ui, "Grabación", "Se graba aparte, con buena calidad aunque el internet falle.", |ui| {
                 turn(ui, cx, "Grabar siempre que salgas al aire", "", o.record_on_air, |o, v| o.record_on_air = v);
                 ui.label(small(format!("Carpeta, con {} GB libres", num(s.free_gb, 0))));
                 ui.add(egui::Label::new(body(&s.folder)).wrap());
@@ -123,19 +124,17 @@ impl OutputView {
                         });
                     }
                 });
-            });
-            if Button::ghost("Más ajustes").icon(if self.more { Icon::ChevronDown } else { Icon::ChevronRight }).selected(self.more).clicked(ui) {
-                self.more = !self.more;
-            }
-            if self.more {
+            }),
+            "General" => {
                 self.rest(ui, cx);
+                flow(ui, |ui| {
+                    ui.label(small(format!("Nodo Estudio {} © 2026 HC Destroyer. Programa libre, sin garantía.", s.version)));
+                    if Button::secondary("Acerca de").small().clicked(ui) {
+                        self.about = true;
+                    }
+                });
             }
-            flow(ui, |ui| {
-                ui.label(small(format!("Nodo Estudio {} © 2026 HC Destroyer. Programa libre, sin garantía.", s.version)));
-                if Button::secondary("Acerca de").small().clicked(ui) {
-                    self.about = true;
-                }
-            });
+            _ => part(ui, "A dónde sale", "", |ui| self.destination.show(ui, cx)),
         });
     }
 

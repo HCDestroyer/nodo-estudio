@@ -1,6 +1,6 @@
 //! What the studio does by itself: it changes cameras, is a channel all day and puts ads.
 use egui::{Context, Ui};
-use reelstore_ui::{ask, body, bold, card, flow, grid, muted, row, rows, semibold, separator, slider, small, toggle_row, Button, Field, Icon, Kind};
+use reelstore_ui::{ask, body, bold, card, flow, grid, muted, row, rows, semibold, slider, small, tabs, toggle_row, Button, Field, Icon, Kind};
 use serde_json::{json, Value};
 
 use crate::app::App;
@@ -35,6 +35,7 @@ pub struct AutoView {
     /// The hour that is being written, and where.
     hour: Option<(usize, String)>,
     removing: bool,
+    tab: &'static str,
 }
 
 /// A time as it is said: 8 s, 2 min, 1 h 30 min.
@@ -180,7 +181,7 @@ impl AutoView {
     pub fn show(&mut self, ui: &mut Ui, cx: &mut Cx) {
         let now = ui.input(|i| i.time);
         if !self.open {
-            *self = AutoView { a: cx.s.auto.clone(), open: true, list: cx.s.auto.channel.list.clone(), ..AutoView::default() };
+            *self = AutoView { a: cx.s.auto.clone(), open: true, list: cx.s.auto.channel.list.clone(), tab: self.tab, ..AutoView::default() };
         } else if self.changed.is_none() && (now > self.wait || self.a == cx.s.auto) {
             self.a = cx.s.auto.clone(); // it may have been changed from the phone
         }
@@ -188,9 +189,13 @@ impl AutoView {
         page(ui, 1024.0, |ui| {
             ui.label(body("Automático").font(bold(20.0)));
             auto_bar::show(ui, cx, false);
-            card(ui, |ui| self.cameras(ui, cx));
-            card(ui, |ui| self.channel(ui, cx));
-            card(ui, |ui| self.ads(ui, cx));
+            let open = tabs(ui, &["Cámaras", "Canal", "Horarios", "Publicidad"], &mut self.tab);
+            card(ui, |ui| match open {
+                "Canal" => self.channel(ui, cx),
+                "Horarios" => self.blocks(ui),
+                "Publicidad" => self.ads(ui, cx),
+                _ => self.cameras(ui, cx),
+            });
         });
         if self.a != before {
             self.changed = Some(now);
@@ -217,7 +222,7 @@ impl AutoView {
         if self.changed.is_some() {
             self.send(cx, 0.0);
         }
-        *self = AutoView::default();
+        *self = AutoView { tab: self.tab, ..AutoView::default() };
     }
 
     fn cameras(&mut self, ui: &mut Ui, cx: &mut Cx) {
@@ -299,13 +304,20 @@ impl AutoView {
             }
             toggle_row(ui, "En orden al azar", None, &mut l.random);
         });
-        separator(ui);
-        self.blocks(ui);
+        toggle_row(ui, "Fundir entre uno y otro", None, &mut c.fade);
     }
 
     fn blocks(&mut self, ui: &mut Ui) {
+        ui.spacing_mut().item_spacing.y = 14.0;
+        title(ui, "Horarios", "A qué hora pasa cada lista del canal.", None);
         let c = &mut self.a.channel;
-        ui.label(body("Horarios").font(semibold(16.0)));
+        if c.lists.is_empty() {
+            ui.label(muted("Todavía no hay listas. Crea la primera en «Canal» y vuelve aquí para darle su hora."));
+            return;
+        }
+        if !c.lists.iter().any(|l| l.id == self.list) {
+            self.list = c.lists[0].id.clone();
+        }
         if c.blocks.is_empty() {
             let all_day = c.lists.iter().find(|l| l.id == c.list).map_or("", |l| &l.name);
             ui.label(muted(format!("Sin horarios, pasa todo el día «{all_day}».")));
@@ -386,7 +398,6 @@ impl AutoView {
         if !c.blocks.is_empty() {
             toggle_row(ui, "Empezar a la hora en punto", Some(if c.exact { "Corta lo que esté pasando." } else { "Espera a que termine lo que está pasando." }), &mut c.exact);
         }
-        toggle_row(ui, "Fundir entre uno y otro", None, &mut c.fade);
     }
 
     fn ads(&mut self, ui: &mut Ui, cx: &mut Cx) {

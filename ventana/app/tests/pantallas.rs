@@ -383,6 +383,12 @@ fn changes_a_graphic_without_losing_anything() {
         s.click(&format!("Editar {}", g["name"].as_str().unwrap()));
         s.draw();
         s.picture(&format!("grafico-{}", g["kind"].as_str().unwrap()));
+        for tab in ["Tiempo", "Publicidad", "Estilo", "En pantalla"] {
+            if s.button(tab).is_some() {
+                s.click(tab);
+                s.picture(&format!("grafico-{}-{}", g["kind"].as_str().unwrap(), &tab[..2]));
+            }
+        }
         s.click("Guardar");
         let v = s.deed("changeGraphic");
         for (k, x) in g.as_object().unwrap() {
@@ -441,12 +447,20 @@ fn drags_a_layer() {
 fn works_by_itself() {
     let mut s = Studio::open(1500.0, 2600.0, |_| ());
     s.click("Automático");
+    s.click("Canal");
     s.click("Nueva lista");
     s.click("Agregar videos e imágenes");
     s.answer("pick", json!({ "paths": ["C:\\videos\\Promo.mp4", "C:/fotos/Menú del día.png"] }));
+    s.turn(4);
+    s.picture("automatico-canal");
+    let v = s.deed("setAuto"); // the studio takes it and says so
+    let mut now = s.state.clone();
+    now["auto"] = v["auto"].clone();
+    s.tell(&json!({ "state": now }));
+    s.click("Horarios");
     s.click("Agregar horario");
     s.turn(8);
-    s.picture("automatico");
+    s.picture("automatico-horarios");
     let all = s.asked();
     let v = all.iter().rfind(|v| v["do"] == "setAuto").unwrap();
     let c = &v["auto"]["channel"];
@@ -456,6 +470,7 @@ fn works_by_itself() {
     let mut now = s.state.clone();
     now["auto"] = v["auto"].clone();
     s.tell(&json!({ "state": now }));
+    s.click("Canal");
     s.click("Borrar lista");
     s.click("Borrar");
     s.click("En vivo");
@@ -468,6 +483,7 @@ fn uses_the_page_of_a_scene() {
     let mut s = Studio::open(1500.0, 1000.0, |v| v["takes"][1]["kind"] = json!("web"));
     let name = s.state["takes"][1]["name"].as_str().unwrap().to_owned();
     s.click(&format!("Ajustar {name}"));
+    s.click("Contenido");
     s.picture("pagina-antes");
     s.click("Usar la página");
     s.picture("pagina-despues");
@@ -501,12 +517,86 @@ fn opens_the_other_screens() {
             assert!(s.button(button).is_some(), "no «{button}»");
             s.click(button);
             s.picture(&format!("{name}{end}"));
+            for tab in ["Conexiones", "Imagen", "Grabación", "General", "Canal", "Horarios", "Publicidad"] {
+                if s.button(tab).is_some() {
+                    s.click(tab);
+                    s.picture(&format!("{name}-{}{end}", &tab[..3]));
+                }
+            }
         }
         s.click("En vivo");
         s.click("Panel Noticiero de la noche: abrir otro o crear uno");
         s.picture(&format!("paneles-dialogo{end}"));
+        s.click("Crear otro");
+        s.picture(&format!("paneles-crear{end}"));
     }
 }
+
+const STAGE: &str = "La escena: las flechas mueven la entrada elegida, con Mayúsculas cambian su tamaño";
+
+/// The inputs of a scene are taken, made bigger and cut over its picture.
+#[test]
+fn moves_and_cuts_the_inputs() {
+    let mut s = Studio::open(1500.0, 1500.0, |_| ());
+    let mix = s.state["takes"].as_array().unwrap().iter().find(|t| t["kind"] == "mix").unwrap().clone();
+    s.click(&format!("Ajustar {}", mix["name"].as_str().unwrap()));
+    s.click("En pantalla");
+    s.picture("escena-pantalla");
+    s.click("Mover y recortar");
+    s.done();
+    let try_it = s.asked().into_iter().rev().find(|v| v["do"] == "tryPlaces").unwrap();
+    assert_eq!((&try_it["id"], &try_it["ids"]), (&mix["id"], &mix["parts"]));
+    s.picture("lienzo");
+    let r = s.h.get_by_label(STAGE).rect();
+    let at = |x: f32, y: f32| r.min + vec2(x, y) * r.size();
+    let hand = |s: &mut Studio, from: (f32, f32), to: (f32, f32)| {
+        s.h.drag_at(at(from.0, from.1));
+        s.turn(2);
+        s.h.hover_at(at((from.0 + to.0) / 2.0, (from.1 + to.1) / 2.0));
+        s.turn(2);
+        s.h.drop_at(at(to.0, to.1));
+        s.turn(3);
+    };
+    s.click("Cuatro"); // it has two inputs: that one is not for it
+    s.click("Una en la esquina");
+    // The small one goes from 70, 67.78 to 97, 94.78.
+    hand(&mut s, (0.8, 0.8), (0.4, 0.4));
+    hand(&mut s, (0.57, 0.5478), (0.77, 0.7478));
+    hand(&mut s, (0.3, 0.5), (0.4, 0.5));
+    s.picture("lienzo-recorte");
+    s.click("Guardar");
+    let v = s.deed("setPlaces");
+    let two = &v["places"][1];
+    let n = |k: &str| two[k].as_f64().unwrap();
+    assert!((n("x") - 40.0).abs() < 1.6 && (n("y") - 27.8).abs() < 1.6 && (n("size") - 47.0).abs() < 1.6, "{two}");
+    assert!((two["crop"][0].as_f64().unwrap() - 21.0).abs() < 4.0 && two["crop"][2] == 0.0, "{two}");
+    assert_eq!(v["places"][0]["size"], 100.0);
+    s.done();
+    s.turn(3);
+    assert!(s.asked().iter().any(|v| v["do"] == "tryPlaces" && v["id"].is_null()), "the engine is told that nobody looks");
+    s.h.get_by_label("Fundir");
+}
+
+#[test]
+fn makes_a_scene_by_hand() {
+    let mut s = Studio::open(1500.0, 1200.0, |_| ());
+    s.click("Mover y recortar"); // of the preview
+    s.picture("lienzo-una");
+    s.click("Combinar con otra escena");
+    let first = s.state["preview"].clone();
+    s.click("Agregar Cámara principal");
+    s.click("Duplicar");
+    s.click("Ocultar Cámara principal");
+    s.click("Deshacer");
+    s.click("Mitad derecha");
+    s.picture("lienzo-nueva");
+    s.click("Agregar escena");
+    let t = s.deed("addTake")["take"].clone();
+    assert_eq!((t["kind"].as_str(), &t["parts"]), (Some("mix"), &json!([first, "cam1", "cam1"])));
+    assert_eq!(t["places"][2]["crop"], json!([25.0, 0.0, 25.0, 0.0]));
+    assert!(t["places"][1].get("hidden").is_none(), "{t}");
+}
+
 /// The buttons of a dialog are where they will be: the hand does not miss them.
 #[test]
 fn a_dialog_does_not_move_once_it_is_seen() {

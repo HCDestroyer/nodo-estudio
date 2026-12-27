@@ -42,6 +42,9 @@ type one struct {
 	src    motor.Source // its own picture; 0 in a mix
 	extra  []motor.Source
 	scene  motor.Scene
+	inner  motor.Scene // around its picture, when that is moved or cut in the scene
+	framed motor.Item
+	parts  mixed // of a mix
 	meter  *motor.Meter
 	seen   bool // it has had a picture
 	lostAt time.Time

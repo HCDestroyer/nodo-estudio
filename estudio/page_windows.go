@@ -71,7 +71,7 @@ func (s *Studio) PagePicture(id string) ([]byte, error) {
 	}
 	if s.using.src != src {
 		pics := make(chan *image.RGBA, 1)
-		s.e.Look(src, lookW, lookH, false, func(m *image.RGBA) {
+		s.e.Look(src, lookW, lookH, motor.White, func(m *image.RGBA) {
 			select {
 			case <-pics:
 			default:
@@ -98,7 +98,7 @@ func (s *Studio) PagePicture(id string) ([]byte, error) {
 func (s *Studio) endUse(now bool) {
 	if s.using.src != 0 && (now || time.Since(s.using.last) > lookFor) {
 		s.using.src.Focus(false)
-		s.e.Look(0, 0, 0, false, nil)
+		s.e.Look(0, 0, 0, motor.Glass, nil)
 		s.using = using{}
 	}
 }

@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 use crate::link::{Drawn, Link};
 use crate::model::Graphic;
 use crate::shared::CELL;
+use crate::spot::Spot;
 
 const WHOLE: Rect = Rect { min: pos2(0.0, 0.0), max: pos2(1.0, 1.0) };
 /// So many small ones in a picture.
@@ -25,6 +26,8 @@ enum Asked {
     Still(String),
     /// The page of a scene, that is being used.
     Page(String),
+    /// The inputs of a scene in other places.
+    Places(String),
 }
 
 pub struct Drafts {
@@ -82,7 +85,7 @@ impl Drafts {
     /// Takes in what was drawn.
     pub fn take(&mut self, ctx: &Context, d: Drawn) {
         // While it is being changed, any of its pictures is better than the one before.
-        if !matches!(self.asked, Asked::Page(_)) && (d.n < self.first || d.n > self.n) {
+        if !matches!(self.asked, Asked::Page(_) | Asked::Places(_)) && (d.n < self.first || d.n > self.n) {
             return;
         }
         self.got = d.n;
@@ -99,7 +102,7 @@ impl Drafts {
                 self.still = Some((k.clone(), ctx.load_texture("others", d.picture, TextureOptions::LINEAR)));
                 self.asked = Asked::Nothing;
             }
-            Asked::One(_) | Asked::Page(_) => match &mut self.one {
+            Asked::One(_) | Asked::Page(_) | Asked::Places(_) => match &mut self.one {
                 Some((t, place)) => {
                     t.set(d.picture, TextureOptions::LINEAR);
                     *place = d.place;
@@ -185,6 +188,27 @@ impl Drafts {
         self.one.as_ref().map(|(t, _)| t.id())
     }
 
+    /// A scene with its inputs in these places, as it is now.
+    pub fn places(&mut self, ctx: &Context, link: &mut Link, id: &str, parts: &[String], places: &[Spot]) -> Option<egui::TextureId> {
+        self.used = true;
+        let v = json!({ "do": "tryPlaces", "id": id, "ids": parts, "places": places });
+        let key = v.to_string();
+        let now = ctx.input(|i| i.time);
+        match &self.asked {
+            Asked::Places(k) if *k == key => {}
+            // While it is dragged the studio is told so many times a second.
+            Asked::Places(_) if now - self.at < 0.03 => ctx.request_repaint_after_secs(0.03),
+            was => {
+                if !matches!(was, Asked::Places(_)) {
+                    self.one = None;
+                }
+                (self.asked, self.at, self.open) = (Asked::Places(key), now, true);
+                link.act(v);
+            }
+        }
+        self.one.as_ref().map(|(t, _)| t.id())
+    }
+
     /// The end of a turn: asks for the small ones that are missing, or says that nobody looks any more.
     pub fn turn(&mut self, link: &mut Link, now: f64, off: bool) {
         let used = std::mem::take(&mut self.used) && !off;
@@ -192,10 +216,14 @@ impl Drafts {
         if !used {
             if self.open {
                 self.open = false;
-                let page = matches!(self.asked, Asked::Page(_));
+                let end = match self.asked {
+                    Asked::Page(_) => "usePage",
+                    Asked::Places(_) => "tryPlaces",
+                    _ => "draft",
+                };
                 self.asked = Asked::Nothing;
                 (self.one, self.still) = (None, None);
-                link.act(if page { json!({ "do": "usePage" }) } else { json!({ "do": "draft" }) });
+                link.act(json!({ "do": end }));
             }
             return;
         }

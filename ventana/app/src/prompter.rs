@@ -115,7 +115,7 @@ impl PrompterPanel {
                 }
                 toggle_row(ui, "Al revés, para un vidrio frente a la cámara", None, &mut p.mirror);
                 ui.label(muted(
-                    "Ábrelo en otra pantalla de esta computadora, o en una tableta: enciende el mando (en Destino y ajustes, Más ajustes), escanea el código y toca «Apuntador».",
+                    "Ábrelo en otra pantalla de esta computadora, o en una tableta: enciende el mando (en Destino y ajustes, General), escanea el código y toca «Apuntador».",
                 ));
             },
         );

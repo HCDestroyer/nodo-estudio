@@ -226,7 +226,7 @@ func (e *Engine) stopGraphics() {
 		call("gs_stagesurface_destroy", g.stage)
 		call("obs_leave_graphics")
 	}
-	e.Look(0, 0, 0, false, nil)
+	e.Look(0, 0, 0, Glass, nil)
 	call("obs_enter_graphics")
 	e.freeLook()
 	call("obs_leave_graphics")

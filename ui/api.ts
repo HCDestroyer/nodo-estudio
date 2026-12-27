@@ -9,7 +9,7 @@ import type { Saver } from "./SaverView";
 export type Kind = "camera" | "phone" | "screen" | "window" | "image" | "video" | "mix" | "web" | "stream" | "saver" | "wait";
 
 export interface Take {
-  id: string; name: string; kind: Kind; device?: string; file?: string; url?: string; port?: number; layout?: string; parts?: string[]; loop?: boolean; zoom?: number;
+  id: string; name: string; kind: Kind; device?: string; file?: string; url?: string; port?: number; layout?: string; parts?: string[]; places?: unknown[]; loop?: boolean; zoom?: number;
   title?: string; subtitle?: string; sound: boolean; volume: number; muted: boolean; listen?: boolean; mixer?: Mixer; saver?: Saver; group?: string;
 }
 /** The ATEM that sends a camera. */

@@ -59,5 +59,17 @@ func (i Item) Place(r Rect, fill bool) {
 	call("obs_sceneitem_defer_update_end", uintptr(i))
 }
 
+// Stretch puts what is left of an item, once cut, exactly in r. The cut is in pixels: left, top, right and bottom.
+func (i Item) Stretch(r Rect, cut [4]int32) {
+	pos, size := vec2{r.X, r.Y}, vec2{r.W, r.H}
+	call("obs_sceneitem_defer_update_begin", uintptr(i))
+	call("obs_sceneitem_set_crop", uintptr(i), uintptr(unsafe.Pointer(&cut)))
+	call("obs_sceneitem_set_pos", uintptr(i), uintptr(unsafe.Pointer(&pos)))
+	call("obs_sceneitem_set_bounds_type", uintptr(i), stretch)
+	call("obs_sceneitem_set_bounds", uintptr(i), uintptr(unsafe.Pointer(&size)))
+	call("obs_sceneitem_set_bounds_crop", uintptr(i), 0)
+	call("obs_sceneitem_defer_update_end", uintptr(i))
+}
+
 // ToBottom puts an item under all the others of its scene.
 func (i Item) ToBottom() { call("obs_sceneitem_set_order_position", uintptr(i), 0) }

@@ -7,6 +7,7 @@ use reelstore_ui::{Toasts, Tone};
 use serde_json::Value;
 
 use crate::drafts::Drafts;
+use crate::frame_editor::FrameEditor;
 use crate::link::{Levels, Link};
 use crate::media::Thumbs;
 use crate::model::State;
@@ -27,6 +28,8 @@ pub enum View {
     Auto,
     Output,
     Add,
+    /// The inputs of a scene, to move them.
+    Frame,
     Review,
 }
 
@@ -42,11 +45,20 @@ pub struct Cx<'a> {
     pub thumbs: &'a mut Thumbs,
     pub drafts: &'a mut Drafts,
     pub phones: &'a mut Phones,
+    pub frame: &'a mut Option<FrameEditor>,
 }
 
 impl Cx<'_> {
     pub fn act(&mut self, v: Value) {
         self.link.act(v);
+    }
+
+    /// Opens the place where the inputs of a scene are moved. What was left without saving there is still as it was.
+    pub fn arrange(&mut self, e: FrameEditor) {
+        if self.frame.as_ref().is_none_or(|f| f.id != e.id || f.id == crate::frame_editor::NEW) {
+            *self.frame = Some(e);
+        }
+        *self.view = View::Frame;
     }
 
     pub fn tell(&mut self, ctx: &Context, text: &str) {

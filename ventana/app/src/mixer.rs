@@ -144,10 +144,12 @@ impl MixerPanel {
 }
 
 /// In the settings of a camera: whether an ATEM sends it, how to reach it, and who is in each of its cameras.
+/// Only one scene is of an ATEM.
+pub fn free(s: &State, take: &str) -> bool {
+    !s.takes.iter().any(|t| t.mixer.is_some() && t.id != take)
+}
+
 pub fn fields(ui: &mut Ui, s: &State, take: &str, mixer: &mut Option<Mixer>) {
-    if s.takes.iter().any(|t| t.mixer.is_some() && t.id != take) {
-        return;
-    }
     let at = match mixer.as_ref().map(|m| m.by.as_str()) {
         None => 0,
         Some("usb") => 1,

@@ -145,6 +145,7 @@ type Rect struct{ X, Y, W, H float32 }
 
 const (
 	topLeft    = 5
+	stretch    = 1
 	fitInside  = 2
 	fitOutside = 3
 )

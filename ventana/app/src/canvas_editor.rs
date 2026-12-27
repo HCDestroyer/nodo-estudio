@@ -1,6 +1,6 @@
 //! Puts a design together layer by layer, over the picture that is on air.
-use egui::{pos2, vec2, Color32, Context, CornerRadius, CursorIcon, EventFilter, Key, Pos2, Rect, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo};
-use reelstore_ui::{body, bold, card, fit, flow, font, heading, icons, look, muted, row_of, toggle_row, Button, Field, Icon, Toasts, Tone};
+use egui::{pos2, vec2, Color32, Context, CornerRadius, CursorIcon, EventFilter, Pos2, Rect, Role, Sense, Ui, WidgetInfo};
+use reelstore_ui::{body, bold, card, flow, heading, look, muted, tabs, toggle_row, Button, Field, Icon, Toasts, Tone};
 use serde_json::json;
 
 use crate::cx::Cx;
@@ -10,7 +10,8 @@ use crate::graphics::{removing, save, saving};
 use crate::media::bring;
 use crate::model::{Graphic, Layer};
 use crate::pieces::{colours, items, page, range, range_of};
-use crate::shape::{drag, resize, Handle, Lines, Place, HANDLES};
+use crate::shape::{drag, resize, Handle, Lines, Place};
+use crate::stage::{self, Did, Keys, Piece, Steps};
 use crate::words::num;
 
 const MOST: usize = 40;
@@ -37,15 +38,14 @@ struct Hold {
 pub struct CanvasEditor {
     first: Graphic,
     pub g: Graphic,
-    /// Everything that was done to it, to be undone.
-    steps: Vec<Graphic>,
-    at: usize,
+    steps: Steps<Graphic>,
     pub chosen: String,
     hold: Option<Hold>,
     /// The lines that it is stuck to while it moves.
     lines: [Option<f64>; 2],
     hex: String,
     removing: bool,
+    tab: &'static str,
 }
 
 fn has_program(g: &Graphic) -> Option<usize> {
@@ -60,7 +60,7 @@ fn keeps(l: &Layer) -> bool {
 impl CanvasEditor {
     pub fn new(g: Graphic) -> Self {
         let chosen = g.layers.iter().rev().find(|l| l.kind == "media").map(|l| l.id.clone()).unwrap_or_default();
-        CanvasEditor { first: g.clone(), steps: vec![g.clone()], g, at: 0, chosen, hold: None, lines: [None; 2], hex: String::new(), removing: false }
+        CanvasEditor { first: g.clone(), steps: Steps::new(g.clone()), g, chosen, hold: None, lines: [None; 2], hex: String::new(), removing: false, tab: "" }
     }
 
     fn one(&mut self) -> Option<&mut Layer> {
@@ -80,24 +80,10 @@ impl CanvasEditor {
     }
 
     fn undo(&mut self, back: bool) {
-        self.at = if back { self.at.saturating_sub(1) } else { (self.at + 1).min(self.steps.len() - 1) };
-        let before = std::mem::replace(&mut self.g, self.steps[self.at].clone());
+        let before = std::mem::replace(&mut self.g, self.steps.go(back));
         // What comes back is chosen again.
         if let Some(l) = self.g.layers.iter().find(|l| before.layers.iter().all(|b| b.id != l.id)) {
             self.chosen = l.id.clone();
-        }
-    }
-
-    /// What was done is a step once the hand lets it go.
-    fn keep(&mut self, ui: &Ui) {
-        let busy = ui.input(|i| i.pointer.any_down()) || ui.ctx().text_edit_focused();
-        if !busy && self.g != self.steps[self.at] {
-            self.steps.truncate(self.at + 1);
-            self.steps.push(self.g.clone());
-            if self.steps.len() > 60 {
-                self.steps.remove(0);
-            }
-            self.at = self.steps.len() - 1;
         }
     }
 
@@ -130,7 +116,7 @@ impl CanvasEditor {
                 self.right(ui, cx);
             }
         });
-        self.keep(ui);
+        self.steps.keep(ui, &self.g);
         back
     }
 
@@ -140,9 +126,6 @@ impl CanvasEditor {
         let on = s.graphics.iter().any(|x| x.id == self.g.id && x.on);
         let free = !saving(cx);
         let ready = free && !self.g.layers.is_empty();
-        let keys = ui.input(|i| i.modifiers.command && !i.pointer.any_down()) && !ui.ctx().text_edit_focused();
-        let pressed = |k: Key, shift: bool| keys && ui.input(|i| i.key_pressed(k) && i.modifiers.shift == shift);
-        let (z, y) = (pressed(Key::Z, false), pressed(Key::Z, true) || pressed(Key::Y, false));
         flow(ui, |ui| {
             ui.label(body(if self.g.name.is_empty() { "Diseño nuevo" } else { &self.g.name }).font(bold(20.0)));
             ui.add_space(12.0);
@@ -153,11 +136,8 @@ impl CanvasEditor {
                 save(cx, self.g.clone(), &self.name(), true);
             }
             back = Button::secondary("Volver").clicked(ui);
-            if Button::icon_only(Icon::Undo2, "Deshacer").enabled(self.at > 0).clicked(ui) || z {
-                self.undo(true);
-            }
-            if Button::icon_only(Icon::Redo2, "Rehacer").enabled(self.at + 1 < self.steps.len()).clicked(ui) || y {
-                self.undo(false);
+            if let Some(back) = self.steps.buttons(ui) {
+                self.undo(back);
             }
             if Button::ghost("Guardar en mis diseños").icon(Icon::BookmarkPlus).enabled(!self.g.layers.is_empty()).clicked(ui) {
                 let g = Graphic { name: self.name().chars().take(60).collect(), ..self.g.clone() };
@@ -207,9 +187,11 @@ impl CanvasEditor {
             n => text += &format!(" {n} espacios están vacíos: no se verán al aire."),
         }
         ui.label(muted(text));
+    }
+
+    fn screen(&mut self, ui: &mut Ui) {
         card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 14.0;
-            ui.label(heading("En pantalla"));
             let name = self.name();
             let g = &mut self.g;
             if range(ui, "Se quita", &mut g.seconds, 0, 120, 5, leaves) && g.seconds == 0 {
@@ -227,6 +209,10 @@ impl CanvasEditor {
 
     fn right(&mut self, ui: &mut Ui, cx: &mut Cx) {
         ui.spacing_mut().item_spacing.y = 14.0;
+        if tabs(ui, &["Capas", "En pantalla"], &mut self.tab) == "En pantalla" {
+            self.screen(ui);
+            return;
+        }
         card(ui, |ui| self.layers(ui));
         let Some(at) = self.g.layers.iter().position(|l| l.id == self.chosen) else { return };
         card(ui, |ui| {
@@ -238,82 +224,44 @@ impl CanvasEditor {
 
     fn layers(&mut self, ui: &mut Ui) {
         ui.spacing_mut().item_spacing.y = 4.0;
-        ui.label(heading("Capas"));
         if self.g.layers.is_empty() {
             ui.label(muted("Agrega la primera capa con los botones de abajo de la imagen."));
         }
         let n = self.g.layers.len();
-        let l = look();
         for i in (0..n).rev() {
             let one = &self.g.layers[i];
             let here = one.id == self.chosen;
-            let (name, kind, hidden, locked) = (layer_name(one).to_owned(), one.kind.clone(), one.hidden, one.locked);
-            let mut toggled = None;
-            let back = ui.painter().add(egui::Shape::Noop);
-            let top = ui.cursor().min;
-            row_of(
-                ui,
-                36.0,
-                |ui| {
-                    ui.spacing_mut().item_spacing.x = 0.0;
-                    let says = |a: &str| format!("{a} {name}");
-                    if Button::icon_only(if locked { Icon::Lock } else { Icon::LockOpen }, &says(if locked { "Soltar" } else { "Bloquear" })).clicked(ui) {
-                        toggled = Some(false);
-                    }
-                    if Button::icon_only(if hidden { Icon::EyeOff } else { Icon::Eye }, &says(if hidden { "Mostrar" } else { "Ocultar" })).clicked(ui) {
-                        toggled = Some(true);
-                    }
-                },
-                |ui| {
-                    let wide = ui.available_width();
-                    let (r, resp) = ui.allocate_exact_size(vec2(wide, 36.0), Sense::click());
-                    let enabled = ui.is_enabled();
-                    resp.widget_info(|| WidgetInfo::selected(Role::Button, enabled, here, &name));
-                    let p = ui.painter();
-                    icons::paint(p, icons::square(pos2(r.left() + 10.0, r.center().y), 17.0), icon(&kind), if kind == "program" { l.accent } else { l.foreground });
-                    let g = fit(ui, &name, font(14.0), wide - 42.0, 2);
-                    p.galley(pos2(r.left() + 38.0, r.center().y - g.size().y / 2.0), g, if hidden || !resp.hovered() && !here { l.muted } else { l.foreground });
-                    if resp.has_focus() {
-                        p.rect_stroke(r, CornerRadius::same(8), Stroke::new(2.0, l.accent), StrokeKind::Inside);
-                    }
-                    if resp.clicked() {
-                        self.chosen = self.g.layers[i].id.clone();
-                    }
-                },
-            );
-            match toggled {
-                Some(true) => self.g.layers[i].hidden = !hidden,
-                Some(false) => self.g.layers[i].locked = !locked,
-                None => {}
-            }
-            if here {
-                let mut order = None;
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 0.0;
-                    if Button::icon_only(Icon::ArrowUp, "Traer adelante").enabled(i + 1 < n).clicked(ui) {
-                        order = Some(i + 1);
-                    }
-                    if Button::icon_only(Icon::ArrowDown, "Enviar atrás").enabled(i > 0).clicked(ui) {
-                        order = Some(i - 1);
-                    }
-                    if Button::icon_only(Icon::Copy, "Duplicar").enabled(kind != "program" && n < MOST).clicked(ui) {
-                        let l = self.g.layers[i].clone();
-                        self.twin(&l);
-                    }
-                    if Button::icon_only(Icon::Trash2, "Quitar la capa").clicked(ui) {
-                        self.g.layers.remove(i);
-                        self.chosen.clear();
-                    }
-                });
-                if let Some(to) = order {
-                    self.g.layers.swap(i, to);
+            let kind = one.kind.as_str();
+            let piece = Piece {
+                name: layer_name(one),
+                icon: icon(kind),
+                ink: if kind == "program" { look().accent } else { look().foreground },
+                here,
+                hidden: one.hidden,
+                locked: one.locked,
+                up: i + 1 < n,
+                down: i > 0,
+                twin: kind != "program" && n < MOST,
+                drop: "Quitar la capa",
+            };
+            let Some(did) = piece.show(ui) else { continue };
+            let l = &mut self.g.layers[i];
+            match did {
+                Did::Choose => self.chosen = l.id.clone(),
+                Did::Hide => l.hidden = !l.hidden,
+                Did::Lock => l.locked = !l.locked,
+                Did::Up => self.g.layers.swap(i, i + 1),
+                Did::Down => self.g.layers.swap(i, i - 1),
+                Did::Twin => {
+                    let l = l.clone();
+                    self.twin(&l);
                 }
-                let all = Rect::from_min_max(top, pos2(ui.max_rect().right(), ui.cursor().top()));
-                ui.painter().set(back, egui::epaint::RectShape::filled(all, CornerRadius::same(10), l.surface_tertiary));
-                if order.is_some() || self.g.layers.len() != n {
-                    return; // the rest is seen in the next turn
+                Did::Drop => {
+                    self.g.layers.remove(i);
+                    self.chosen.clear();
                 }
             }
+            return; // the rest is seen in the next turn
         }
     }
 
@@ -326,7 +274,7 @@ impl CanvasEditor {
         if ui.is_rect_visible(r) {
             self.paint(ui, cx, r);
         }
-        let to = |q: Pos2| pos2((q.x - r.left()) / r.width() * 100.0, (q.y - r.top()) / r.height() * 100.0);
+        let to = |q: Pos2| stage::part(r, q);
         self.pointer(ui, &resp, r, to);
         if resp.has_focus() {
             ui.memory_mut(|m| m.set_focus_lock_filter(resp.id, EventFilter { horizontal_arrows: true, vertical_arrows: true, ..Default::default() }));
@@ -335,7 +283,6 @@ impl CanvasEditor {
     }
 
     fn paint(&mut self, ui: &mut Ui, cx: &mut Cx, r: Rect) {
-        let l = look();
         let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
         let cell = Some(cx.s.program_cell());
         let to = |x: f64, y: f64| r.min + vec2(x as f32, y as f32) / 100.0 * r.size();
@@ -355,36 +302,21 @@ impl CanvasEditor {
                 p.image(t, r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
             }
         }
-        let line = Stroke::new(1.0, l.accent);
-        if let Some(x) = self.lines[0] {
-            p.vline(to(x, 0.0).x, r.y_range(), line);
-        }
-        if let Some(y) = self.lines[1] {
-            p.hline(r.x_range(), to(0.0, y).y, line);
-        }
+        stage::lines(&p, r, self.lines);
         let Some(one) = self.one().filter(|l| !l.hidden) else { return };
         let b = place(one);
-        if one.locked {
-            let c = [b.left_top(), b.right_top(), b.right_bottom(), b.left_bottom(), b.left_top()];
-            p.extend(egui::Shape::dashed_line(&c, Stroke::new(2.0, Color32::from_white_alpha(180)), 6.0, 5.0));
-            return;
-        }
-        p.rect_stroke(b, CornerRadius::ZERO, Stroke::new(2.0, l.accent), StrokeKind::Middle);
-        for h in HANDLES {
-            p.circle(handle_at(b, r, h), 5.5, l.accent, Stroke::new(1.0, Color32::BLACK));
-        }
+        stage::frame(&p, b, r, one.locked);
     }
 
     fn pointer(&mut self, ui: &Ui, resp: &egui::Response, r: Rect, to: impl Fn(Pos2) -> Pos2) {
         let place = |x: &Layer| Rect::from_min_size(r.min + vec2(x.x as f32, x.y as f32) / 100.0 * r.size(), vec2(x.w as f32, x.h as f32) / 100.0 * r.size());
         let over = |e: &mut Self, q: Pos2| {
             let one = e.one().filter(|l| !l.hidden && !l.locked)?;
-            let b = place(one);
-            HANDLES.into_iter().map(|h| (handle_at(b, r, h).distance(q), h)).filter(|x| x.0 < 13.0).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
+            stage::handle(place(one), r, q)
         };
         if let (Some(q), None) = (resp.hover_pos(), &self.hold) {
             if let Some(h) = over(self, q) {
-                ui.ctx().set_cursor_icon(cursor(h));
+                ui.ctx().set_cursor_icon(stage::cursor(h));
             } else if self.g.layers.iter().any(|l| !l.hidden && !l.locked && place(l).contains(q)) {
                 ui.ctx().set_cursor_icon(CursorIcon::Move);
             }
@@ -426,15 +358,9 @@ impl CanvasEditor {
     }
 
     fn keys(&mut self, ui: &Ui) {
-        let (pressed, shift, ctrl) = ui.input(|i| {
-            let of = |k: Key| i.key_pressed(k);
-            let by =
-                [(Key::ArrowLeft, -1.0, 0.0), (Key::ArrowRight, 1.0, 0.0), (Key::ArrowUp, 0.0, -1.0), (Key::ArrowDown, 0.0, 1.0)].into_iter().find(|k| of(k.0)).map(|k| (k.1, k.2));
-            ((by, of(Key::Delete) || of(Key::Backspace), of(Key::D)), i.modifiers.shift, i.modifiers.command)
-        });
-        let (by, drop, twin) = pressed;
+        let Keys { by, drop, twin, shift } = stage::keys(ui);
         let Some(l) = self.one() else { return };
-        if ctrl && twin {
+        if twin {
             let l = l.clone();
             self.twin(&l);
             return;
@@ -469,21 +395,6 @@ impl CanvasEditor {
             );
             self.removing = removing(ctx, cx, &self.first, &text);
         }
-    }
-}
-
-/// Where a handle is: always inside the picture, to be taken.
-fn handle_at(b: Rect, all: Rect, (x, y): Handle) -> Pos2 {
-    let at = b.center() + vec2(x as f32 * b.width() / 2.0, y as f32 * b.height() / 2.0);
-    all.shrink(6.0).clamp(at)
-}
-
-fn cursor(h: Handle) -> CursorIcon {
-    match h {
-        (0, _) => CursorIcon::ResizeVertical,
-        (_, 0) => CursorIcon::ResizeHorizontal,
-        (a, b) if a == b => CursorIcon::ResizeNwSe,
-        _ => CursorIcon::ResizeNeSw,
     }
 }
 

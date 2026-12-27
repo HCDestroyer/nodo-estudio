@@ -1,6 +1,6 @@
 //! The mixer of sound, the equipment it takes and the headphones.
 use egui::{vec2, Context, CornerRadius, Frame, Margin, Ui};
-use reelstore_ui::{ask, body, card, heading, look, meter, muted, row, rows, slider, small, spinner, toggle_row, Button, Dialog, Icon, Kind};
+use reelstore_ui::{ask, body, card, heading, look, meter, muted, row, rows, slider, small, spinner, tabs, toggle_row, Button, Dialog, Icon, Kind};
 use serde_json::{json, Value};
 
 use crate::cx::{Cx, AMBER};
@@ -18,6 +18,7 @@ pub struct Sound {
     ears: Option<Ears>,
     pub found: Option<Devices>,
     asked: bool,
+    tab: &'static str,
 }
 
 /// What the headphones are asked for: only to choose them, or to listen to one sound as soon as they are chosen.
@@ -238,8 +239,12 @@ impl Sound {
             ctx,
             |ui| done = Button::new("Listo").clicked(ui),
             |ui| {
-                if !s.mics.is_empty() {
-                    ui.label(heading("En uso"));
+                ui.set_min_height(300.0);
+                let open = tabs(ui, &["Micrófonos", "Escenas", "Esta computadora", "En uso"], &mut self.tab);
+                if open == "En uso" {
+                    if s.mics.is_empty() {
+                        ui.label(muted("Todavía no hay ninguno. Agrégalo en «Micrófonos»."));
+                    }
                     rows(ui, &s.mics, |ui, m| {
                         row(
                             ui,
@@ -257,6 +262,17 @@ impl Sound {
                             cx.act(json!({ "do": "changeMic", "mic": Mic { delay_ms: v as i64, ..m.clone() } }));
                         }
                     });
+                    return;
+                }
+                if open == "Escenas" {
+                    let mute: Vec<&Take> = s.takes.iter().filter(|t| WITH_SOUND.contains(&t.kind.as_str()) && !t.sound).collect();
+                    ui.label(muted(if mute.is_empty() { "No hay más escenas con sonido." } else { "El sonido de una escena se oye solo mientras está al aire." }));
+                    rows(ui, mute, |ui, t| {
+                        if one(ui, &t.name, "", "Agregar", &format!("Agregar el sonido de {}", t.name)) {
+                            cx.act(json!({ "do": "changeTake", "take": Take { sound: true, ..t.clone() } }));
+                        }
+                    });
+                    return;
                 }
                 let Some(found) = &self.found else {
                     searching(ui);
@@ -270,35 +286,15 @@ impl Sound {
                         cx.act(json!({ "do": "addMic", "mic": { "name": if system { "Esta computadora" } else { &d.name }, "device": d.id, "system": system } }));
                     }
                 };
-                ui.label(heading("Micrófonos y consolas"));
-                let mics = free(s, &found.mics, false);
-                if mics.is_empty() {
-                    ui.label(muted("No hay más conectados."));
+                if open == "Micrófonos" {
+                    let mics = free(s, &found.mics, false);
+                    ui.label(muted(if mics.is_empty() { "No hay más micrófonos ni consolas conectados." } else { "Micrófonos y consolas conectados a esta computadora." }));
+                    rows(ui, mics, |ui, d| add(ui, d, false));
+                    return;
                 }
-                rows(ui, mics, |ui, d| add(ui, d, false));
-                let mute: Vec<&Take> = s.takes.iter().filter(|t| WITH_SOUND.contains(&t.kind.as_str()) && !t.sound).collect();
-                if !mute.is_empty() {
-                    ui.label(heading("El sonido de las escenas"));
-                    let mut more = None;
-                    rows(ui, mute, |ui, t| {
-                        if one(ui, &t.name, "", "Agregar", &format!("Agregar el sonido de {}", t.name)) {
-                            more = Some(t);
-                        }
-                    });
-                    if let Some(t) = more {
-                        cx.link.act(json!({ "do": "changeTake", "take": Take { sound: true, ..t.clone() } }));
-                    }
-                }
-                ui.label(heading("Lo que suena en esta computadora"));
                 let speakers = free(s, &found.speakers, true);
-                if speakers.is_empty() {
-                    ui.label(muted("Ya está todo agregado."));
-                }
-                rows(ui, speakers, |ui, d| {
-                    if one(ui, &d.name, "", "Agregar", &format!("Agregar {}", d.name)) {
-                        cx.link.act(json!({ "do": "addMic", "mic": { "name": "Esta computadora", "device": d.id, "system": true } }));
-                    }
-                });
+                ui.label(muted(if speakers.is_empty() { "Ya está todo agregado." } else { "Lo que suena en esta computadora: música, llamadas o un video." }));
+                rows(ui, speakers, |ui, d| add(ui, d, true));
             },
         );
         if closed || done {

@@ -45,6 +45,7 @@ type Take struct {
 	Key    string   `json:"key,omitempty"`  // phone
 	Layout string   `json:"layout,omitempty"`
 	Parts  []string `json:"parts,omitempty"`
+	Places []Place  `json:"places,omitempty"` // of each part of a mix; of the others, only if they were moved or cut
 	Loop   bool     `json:"loop,omitempty"`
 	// Title and Subtitle are what the lower third that follows the takes says while this one is on air.
 	Title    string `json:"title,omitempty"`
@@ -147,6 +148,12 @@ func (s *Settings) repair() {
 		s.Takes = s.Takes[:MaxTakes]
 	}
 	s.Takes = slices.DeleteFunc(s.Takes, func(t Take) bool { return t.Kind == KindSaver && t.Saver == nil })
+	for i := range s.Takes { // the settings of before had no places
+		if t := &s.Takes[i]; t.Kind == KindMix && len(t.Places) != len(t.Parts) || t.checkPlaces() != nil {
+			t.Places = placesOf(t.Layout)
+		}
+	}
+	s.Takes = slices.DeleteFunc(s.Takes, func(t Take) bool { return t.Kind == KindMix && s.checkInputs(&t) != nil })
 	for _, p := range []*string{&s.Preview, &s.Program} {
 		if s.take(*p) == nil {
 			*p = "wait"
@@ -265,24 +272,25 @@ func (s *Settings) check(t *Take) error {
 		if _, err := parseStream(t.URL); err != nil {
 			return err
 		}
-	case KindMix:
-		if len(t.Parts) != Layouts[t.Layout] || len(t.Parts) == 0 {
-			return ErrInvalid
-		}
-		for _, p := range t.Parts {
-			if q := s.take(p); q == nil || q.Kind == KindMix {
-				return ErrInvalid
-			}
-		}
 	case KindSaver:
 		if t.Saver == nil {
 			return ErrInvalid
 		}
-	case KindPhone, KindWait:
+	case KindMix, KindPhone, KindWait:
 	default:
 		return ErrInvalid
 	}
-	return nil
+	return s.checkInputs(t)
+}
+
+// checkInputs looks at what a take is made of, and where each thing goes.
+func (s *Settings) checkInputs(t *Take) error {
+	for _, p := range t.Parts {
+		if q := s.take(p); q == nil || q.Kind == KindMix {
+			return ErrInvalid
+		}
+	}
+	return t.checkPlaces()
 }
 
 const letters = "abcdefghijkmnpqrstuvwxyz23456789"

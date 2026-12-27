@@ -124,7 +124,7 @@ fn sections(ui: &mut Ui, cx: &mut Cx) {
         (View::Auto, "Automático", View::Auto),
         (View::Output, "Destino y ajustes", View::Review),
     ] {
-        let on = *cx.view == v || *cx.view == also;
+        let on = *cx.view == v || *cx.view == also || v == View::Live && *cx.view == View::Frame;
         if Button::new(name).kind(if on { Kind::Secondary } else { Kind::Ghost }).selected(on).clicked(ui) {
             *cx.view = v;
         }

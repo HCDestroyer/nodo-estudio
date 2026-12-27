@@ -11,6 +11,7 @@ use crate::auto_view::AutoView;
 use crate::clock::now;
 use crate::cx::{Cx, Meters, Pics, View};
 use crate::drafts::Drafts;
+use crate::frame_editor::FrameEditor;
 use crate::graphics::Graphics;
 use crate::header::{strip, Header};
 use crate::link::{Link, News};
@@ -48,6 +49,7 @@ pub struct App {
     pub drafts: Drafts,
     pub auto: AutoView,
     pub graphics: Graphics,
+    pub frame: Option<FrameEditor>,
     /// The person wants to close it, and it is on air.
     closing: bool,
     /// It was said, and it can go.
@@ -79,6 +81,7 @@ impl App {
             drafts: Drafts::default(),
             auto: AutoView::default(),
             graphics: Graphics::default(),
+            frame: None,
             closing: false,
             leave: false,
             looking: None,
@@ -166,6 +169,7 @@ impl App {
             thumbs: &mut self.thumbs,
             drafts: &mut self.drafts,
             phones: &mut self.phones,
+            frame: &mut self.frame,
         };
         if s.air.is_some() || s.recording.is_some() || s.pilot.is_some() || s.again.playing.is_some() {
             ctx.request_repaint_after_secs(0.25);
@@ -189,6 +193,16 @@ impl App {
             View::Graphics => self.graphics.show(&mut page, &mut cx),
             View::Review => review::show(&mut page, &mut cx, &mut self.live.sound),
             View::Auto => self.auto.show(&mut page, &mut cx),
+            View::Frame => match cx.frame.take() {
+                Some(mut f) => {
+                    if f.show(&mut page, &mut cx) {
+                        *cx.view = View::Live;
+                    } else {
+                        *cx.frame = Some(f);
+                    }
+                }
+                None => *cx.view = View::Live,
+            },
         }
         let mut foot = ui.new_child(egui::UiBuilder::new().id_salt("foot").max_rect(bottom));
         reelstore_ui::separator(&mut foot);

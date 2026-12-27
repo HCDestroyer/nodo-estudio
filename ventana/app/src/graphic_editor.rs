@@ -1,6 +1,6 @@
 //! Makes a graphic: what it says, how it looks and where it goes, over the picture that is on air.
 use egui::{pos2, vec2, Color32, Context, CornerRadius, EventFilter, Key, Rect, Role, Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo};
-use reelstore_ui::{body, bold, card, choice, flow, heading, look, muted, separator, small, toggle_row, Button, Field, Icon};
+use reelstore_ui::{body, bold, card, choice, flow, look, muted, small, tabs, toggle_row, Button, Field, Icon};
 
 use crate::cx::Cx;
 use crate::designs::{covers, followed, kind_name, sample, styles, FONTS, MOTIONS};
@@ -22,6 +22,22 @@ pub struct Editor {
     removing: bool,
     /// Where it was taken, from its corner.
     hold: Option<Vec2>,
+    tab: &'static str,
+}
+
+const LOOKS: &str = "Estilo";
+const SCREEN: &str = "En pantalla";
+
+/// The parts of what can be changed of a graphic.
+fn parts(kind: &str) -> Vec<&'static str> {
+    let mut all = if kind == "score" { vec!["Equipos", "Tiempo", "Publicidad"] } else { vec!["Contenido"] };
+    if has_words(kind) {
+        all.push(LOOKS);
+    }
+    if kind != "web" {
+        all.push(SCREEN);
+    }
+    all
 }
 
 pub fn pages_of(text: &str) -> Vec<String> {
@@ -78,7 +94,7 @@ fn missing(g: &Graphic) -> bool {
 
 impl Editor {
     pub fn new(g: Graphic) -> Self {
-        Editor { score: ScoreFields::new(&g), words: g.pages.join("\n\n"), first: g.clone(), g, hex: String::new(), others: true, removing: false, hold: None }
+        Editor { score: ScoreFields::new(&g), words: g.pages.join("\n\n"), first: g.clone(), g, hex: String::new(), others: true, removing: false, hold: None, tab: "" }
     }
 
     /// Says whether to go back to the library.
@@ -201,12 +217,14 @@ impl Editor {
     fn fields(&mut self, ui: &mut Ui, cx: &mut Cx) {
         card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 16.0;
-            ui.label(heading("Contenido"));
-            self.content(ui, cx);
+            let names = parts(&self.g.kind);
+            let open = if names.len() > 1 { tabs(ui, &names, &mut self.tab) } else { names[0] };
+            if open != LOOKS && open != SCREEN {
+                self.content(ui, cx, open);
+                return;
+            }
             let g = &mut self.g;
-            if has_words(&g.kind) {
-                separator(ui);
-                ui.label(heading("Estilo"));
+            if open == LOOKS {
                 if let Some(x) = pick(ui, "Forma", styles(&g.kind), &g.style) {
                     g.style = x.into();
                 }
@@ -215,12 +233,8 @@ impl Editor {
                 if let Some(x) = pick(ui, "Letra", &FONTS, &g.font) {
                     g.font = x.into();
                 }
-            }
-            if g.kind == "web" {
                 return;
             }
-            separator(ui);
-            ui.label(heading("En pantalla"));
             let ads = g.kind == "ads";
             if let Some(x) = pick(ui, if ads { "Cómo cambia de una a otra" } else { "Cómo entra y sale" }, &MOTIONS, &g.motion) {
                 g.motion = x.into();
@@ -233,7 +247,7 @@ impl Editor {
         });
     }
 
-    fn content(&mut self, ui: &mut Ui, cx: &mut Cx) {
+    fn content(&mut self, ui: &mut Ui, cx: &mut Cx, open: &str) {
         let g = &mut self.g;
         let name = usual_name(&Graphic { name: String::new(), ..g.clone() });
         match g.kind.as_str() {
@@ -256,7 +270,7 @@ impl Editor {
             "web" => {
                 Field::new("Dirección").hint("https://").help("Lo que la página deje transparente deja ver la imagen. Aquí se ve solo su lugar.").show(ui, &mut g.url);
             }
-            "score" | "timer" => self.score.show(ui, cx, g),
+            "score" | "timer" => self.score.show(ui, cx, g, open),
             "words" => {
                 if Field::new("Texto").hint("Primera estrofa\nen dos líneas\n\nSegunda estrofa").rows(10).show(ui, &mut self.words).changed() {
                     (g.pages, g.page) = (pages_of(&self.words), 0);
@@ -284,6 +298,9 @@ impl Editor {
                 }
             }
             _ => {}
+        }
+        if open != parts(&self.g.kind)[0] {
+            return;
         }
         Field::new("Nombre en la biblioteca").hint(&name).show(ui, &mut self.g.name);
     }

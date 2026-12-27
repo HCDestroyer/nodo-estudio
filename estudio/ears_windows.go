@@ -85,8 +85,8 @@ func (s *Studio) route() {
 	hears := s.set.Ears.Device != "" && !s.earsHeld
 	out := map[string]bool{s.set.Program: true}
 	if t := s.set.take(s.set.Program); t != nil {
-		for _, p := range t.Parts {
-			out[p] = true
+		for i, p := range t.Parts {
+			out[p] = out[p] || i >= len(t.Places) || !t.Places[i].Hidden
 		}
 	}
 	later := false

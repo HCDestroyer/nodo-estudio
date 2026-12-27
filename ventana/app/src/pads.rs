@@ -1,6 +1,6 @@
 //! The panel of buttons: each one does what it was told, in one press.
 use egui::{pos2, vec2, Color32, Context, CornerRadius, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo};
-use reelstore_ui::{body, card, choice, fit, flow, font, grid_fixed, heading, look, muted, row, rows, semibold, slider, small, toggle_row, Button, Dialog, Field, Icon};
+use reelstore_ui::{body, card, choice, fit, flow, font, grid_fixed, heading, look, muted, row, rows, semibold, slider, small, tabs, toggle_row, Button, Dialog, Field, Icon};
 use serde_json::{json, Value};
 
 use crate::cx::{colour, ink_over, Cx};
@@ -23,6 +23,7 @@ struct Editor {
     /// What is being added.
     next: Step,
     hex: String,
+    tab: &'static str,
 }
 
 fn order(cx: &mut Cx, buttons: &[Pad]) {
@@ -92,7 +93,7 @@ impl Pads {
                                 next = Some(l);
                             }
                             if Button::icon_only(Icon::Pencil, &format!("Cambiar {}", b.name)).clicked(ui) {
-                                self.one = Some(Editor { b: b.clone(), next: Step::default(), hex: String::new() });
+                                self.one = Some(Editor { b: b.clone(), next: Step::default(), hex: String::new(), tab: "" });
                             }
                             if Button::icon_only(Icon::ArrowDown, &format!("Bajar {}", b.name)).enabled(i + 1 < s.buttons.len()).clicked(ui) {
                                 let mut l = s.buttons.clone();
@@ -125,7 +126,7 @@ impl Pads {
                     order(cx, &l);
                 }
                 if Button::secondary("Nuevo botón").icon(Icon::Plus).enabled(s.buttons.len() < 60).clicked(ui) {
-                    self.one = Some(Editor { b: Pad::default(), next: Step::default(), hex: String::new() });
+                    self.one = Some(Editor { b: Pad::default(), next: Step::default(), hex: String::new(), tab: "" });
                 }
                 ui.add_space(6.0);
                 ui.label(heading("Traer los de ReelStore"));
@@ -328,37 +329,44 @@ impl Editor {
                 back = Button::secondary("Volver").clicked(ui);
             },
             |ui| {
-                Field::new("Nombre").hint("Gol local").show(ui, &mut self.b.name);
-                let mut change: Option<(usize, i32)> = None;
-                let n = self.b.steps.len();
-                rows(ui, self.b.steps.iter().enumerate(), |ui, (i, x)| {
-                    row(
-                        ui,
-                        |ui| {
-                            ui.spacing_mut().item_spacing.x = 0.0;
-                            for (icon, says, by, on) in
-                                [(Icon::Trash2, "Quitarlo", 0, true), (Icon::ArrowDown, "Hacerlo después", 1, i + 1 < n), (Icon::ArrowUp, "Hacerlo antes", -1, i > 0)]
-                            {
-                                if Button::icon_only(icon, says).enabled(on).clicked(ui) {
-                                    change = Some((i, by));
+                ui.set_min_height(360.0);
+                if tabs(ui, &["Qué hace", "Color y tecla"], &mut self.tab) == "Qué hace" {
+                    Field::new("Nombre").hint("Gol local").show(ui, &mut self.b.name);
+                    let mut change: Option<(usize, i32)> = None;
+                    let n = self.b.steps.len();
+                    rows(ui, self.b.steps.iter().enumerate(), |ui, (i, x)| {
+                        row(
+                            ui,
+                            |ui| {
+                                ui.spacing_mut().item_spacing.x = 0.0;
+                                for (icon, says, by, on) in
+                                    [(Icon::Trash2, "Quitarlo", 0, true), (Icon::ArrowDown, "Hacerlo después", 1, i + 1 < n), (Icon::ArrowUp, "Hacerlo antes", -1, i > 0)]
+                                {
+                                    if Button::icon_only(icon, says).enabled(on).clicked(ui) {
+                                        change = Some((i, by));
+                                    }
                                 }
-                            }
-                        },
-                        |ui| {
-                            ui.label(muted(format!("{}.", i + 1)));
-                            ui.label(body(describe(s, x)));
-                        },
-                    );
-                });
-                match change {
-                    Some((i, 0)) => {
-                        self.b.steps.remove(i);
+                            },
+                            |ui| {
+                                ui.label(muted(format!("{}.", i + 1)));
+                                ui.label(body(describe(s, x)));
+                            },
+                        );
+                    });
+                    match change {
+                        Some((i, 0)) => {
+                            self.b.steps.remove(i);
+                        }
+                        Some((i, by)) => self.b.steps.swap(i, (i as i32 + by) as usize),
+                        None => {}
                     }
-                    Some((i, by)) => self.b.steps.swap(i, (i as i32 + by) as usize),
-                    None => {}
-                }
-                if n < 8 {
-                    self.adder(ui, s);
+                    if n < 8 {
+                        self.adder(ui, s);
+                    }
+                    if !wrong.is_empty() {
+                        ui.label(muted("Revisa su tecla en «Color y tecla»."));
+                    }
+                    return;
                 }
                 let mut on = !self.b.color.is_empty();
                 if toggle_row(ui, "Con color", None, &mut on).changed() {

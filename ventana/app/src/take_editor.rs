@@ -1,12 +1,13 @@
 //! Everything about a take: its name, what is written over it, its sound and its place.
 use egui::Context;
-use reelstore_ui::{ask, body, flow, muted, row, semibold, small, toggle_row, Button, Dialog, Field, Icon, Kind};
+use reelstore_ui::{ask, body, flow, muted, row, semibold, small, tabs, toggle_row, Button, Dialog, Field, Icon, Kind};
 use serde_json::json;
 
 use crate::cx::Cx;
+use crate::frame_editor::{movable, FrameEditor};
 use crate::live::groups_of;
 use crate::mixer;
-use crate::model::Take;
+use crate::model::{State, Take};
 use crate::page_view::PageView;
 use crate::saver::SaverForm;
 use crate::sound::WITH_SOUND;
@@ -20,11 +21,33 @@ pub struct TakeEditor {
     pub saver: Option<SaverForm>,
     /// The page of the scene, while it is used.
     pub page: Option<PageView>,
+    tab: &'static str,
+}
+
+const MAIN: &str = "General";
+const SCREEN: &str = "En pantalla";
+const WHAT: &str = "Contenido";
+const SOUND: &str = "Sonido";
+const DESK: &str = "ATEM";
+
+/// The parts that the settings of a scene have.
+fn parts(s: &State, t: &Take) -> Vec<&'static str> {
+    let mut all = vec![MAIN, SCREEN];
+    if ["stream", "web", "video", "saver", "phone"].contains(&t.kind.as_str()) {
+        all.insert(1, WHAT);
+    }
+    if WITH_SOUND.contains(&t.kind.as_str()) {
+        all.push(SOUND);
+    }
+    if t.kind == "camera" && mixer::free(s, &t.id) {
+        all.push(DESK);
+    }
+    all
 }
 
 impl TakeEditor {
     pub fn new(t: &Take) -> Self {
-        TakeEditor { id: t.id.clone(), t: t.clone(), removing: false, saver: t.saver.as_ref().map(SaverForm::new), page: None }
+        TakeEditor { id: t.id.clone(), t: t.clone(), removing: false, saver: t.saver.as_ref().map(SaverForm::new), page: None, tab: MAIN }
     }
 
     /// Says whether it was closed.
@@ -58,7 +81,7 @@ impl TakeEditor {
             };
         }
         let air = s.program == take.id || users.iter().any(|u| u.id == s.program);
-        let (mut back, mut save) = (false, false);
+        let (mut back, mut save, mut arrange) = (false, false, false);
         let t = &mut self.t;
         let ready =
             !t.name.trim().is_empty() && !t.mixer.as_ref().is_some_and(|m| m.by == "net" && m.address.trim().is_empty()) && self.saver.as_ref().is_none_or(SaverForm::ready);
@@ -77,15 +100,20 @@ impl TakeEditor {
                     });
                 }
             },
-            |ui| {
-                Field::new("Nombre de la escena").show(ui, &mut t.name);
-                Field::new("Nombre en pantalla")
-                    .hint("Lucía Marroquín")
-                    .help("Sale con «Nombre de la escena» cuando está al aire. El estilo se elige en Gráficos.")
-                    .show(ui, &mut t.title);
-                Field::new("Segunda línea").hint("Conductora").show(ui, &mut t.subtitle);
-                group_field(ui, &s.takes, &mut t.group);
-                match take.kind.as_str() {
+            |ui| match tabs(ui, &parts(s, take), &mut self.tab) {
+                SCREEN => {
+                    Field::new("Nombre en pantalla")
+                        .hint("Lucía Marroquín")
+                        .help("Sale con «Nombre de la escena» cuando está al aire. El estilo se elige en Gráficos.")
+                        .show(ui, &mut t.title);
+                    Field::new("Segunda línea").hint("Conductora").show(ui, &mut t.subtitle);
+                    if movable(take) {
+                        ui.label(body("Su imagen").font(semibold(14.0)));
+                        arrange = Button::secondary("Mover y recortar").icon(Icon::Crop).enabled(ready).clicked(ui);
+                        ui.label(small("Cambia su tamaño y su lugar, o corta lo que sobra."));
+                    }
+                }
+                WHAT => match take.kind.as_str() {
                     "stream" => {
                         Field::new("Dirección de la señal").help("Al cambiarla, la escena pasa a la señal nueva, también si está al aire.").show(ui, &mut t.url);
                     }
@@ -120,43 +148,49 @@ impl TakeEditor {
                     }
                     "phone" => cx.phones.guide(ui, s, cx.link, &take.id),
                     _ => {}
-                }
-                if WITH_SOUND.contains(&take.kind.as_str()) {
+                },
+                SOUND => {
                     toggle_row(ui, "Usar su sonido", Some("Se oye solo mientras la escena está al aire."), &mut t.sound);
+                    ui.label(small("Su volumen se cambia en «Sonido», en la pantalla En vivo."));
                 }
-                if take.kind == "camera" {
-                    mixer::fields(ui, s, &take.id, &mut t.mixer);
-                }
-                let mut by = 0;
-                row(
-                    ui,
-                    |ui| {
-                        if Button::icon_only(Icon::ArrowRight, "Mover después").kind(Kind::Secondary).enabled(at + 1 < s.takes.len()).clicked(ui) {
-                            by = 1;
-                        }
-                        if Button::icon_only(Icon::ArrowLeft, "Mover antes").kind(Kind::Secondary).enabled(at > 0).clicked(ui) {
-                            by = -1;
-                        }
-                    },
-                    |ui| ui.label(body(format!("Lugar: {} de {}", at + 1, s.takes.len())).font(semibold(14.0))),
-                );
-                if by != 0 {
-                    let mut ids: Vec<&str> = s.takes.iter().map(|x| x.id.as_str()).collect();
-                    ids.swap(at, (at as i32 + by) as usize);
-                    cx.link.act(json!({ "do": "order", "ids": ids }));
-                }
-                if air {
-                    ui.label(muted("Está al aire: para quitarla, pasa antes a otra escena."));
+                DESK => mixer::fields(ui, s, &take.id, &mut t.mixer),
+                _ => {
+                    Field::new("Nombre de la escena").show(ui, &mut t.name);
+                    group_field(ui, &s.takes, &mut t.group);
+                    let mut by = 0;
+                    row(
+                        ui,
+                        |ui| {
+                            if Button::icon_only(Icon::ArrowRight, "Mover después").kind(Kind::Secondary).enabled(at + 1 < s.takes.len()).clicked(ui) {
+                                by = 1;
+                            }
+                            if Button::icon_only(Icon::ArrowLeft, "Mover antes").kind(Kind::Secondary).enabled(at > 0).clicked(ui) {
+                                by = -1;
+                            }
+                        },
+                        |ui| ui.label(body(format!("Lugar: {} de {}", at + 1, s.takes.len())).font(semibold(14.0))),
+                    );
+                    if by != 0 {
+                        let mut ids: Vec<&str> = s.takes.iter().map(|x| x.id.as_str()).collect();
+                        ids.swap(at, (at as i32 + by) as usize);
+                        cx.link.act(json!({ "do": "order", "ids": ids }));
+                    }
+                    if air {
+                        ui.label(muted("Está al aire: para quitarla, pasa antes a otra escena."));
+                    }
                 }
             },
         );
-        if save {
+        if save || arrange {
             let mut t = Take { volume: take.volume, muted: take.muted, listen: take.listen, ..self.t.clone() };
             if let Some(m) = &mut t.mixer {
                 m.names.retain(|_, n| !n.title.is_empty() || !n.subtitle.is_empty());
             }
             if let Some(f) = &self.saver {
                 t.saver = Some(f.done());
+            }
+            if arrange {
+                cx.arrange(FrameEditor::new(take));
             }
             cx.link.then(json!({ "do": "changeTake", "take": t }), |app, _| app.live.editor = None);
         }

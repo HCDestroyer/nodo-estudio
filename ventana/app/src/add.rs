@@ -4,6 +4,7 @@ use reelstore_ui::{body, bold, card, choice, flow, font, grid_fixed, icons, look
 use serde_json::{json, Value};
 
 use crate::cx::{Cx, View};
+use crate::frame_editor::{spots_of, FrameEditor};
 use crate::model::{Device, Devices};
 use crate::pieces::{note, page, title, wrong};
 use crate::saver::SaverForm;
@@ -21,10 +22,10 @@ const WAYS: [(Icon, &str); 8] = [
 ];
 
 /// Where each scene goes: left, top, width and height, in parts of the picture.
-const LAYOUTS: [(&str, &str, &[[f32; 4]]); 4] = [
+pub const LAYOUTS: [(&str, &str, &[[f32; 4]]); 4] = [
     ("side", "Lado a lado", &[[0.0, 0.0, 0.5, 1.0], [0.5, 0.0, 0.5, 1.0]]),
-    ("corner", "Una en la esquina", &[[0.0, 0.0, 1.0, 1.0], [0.7, 0.68, 0.27, 0.27]]),
-    ("three", "Una grande y dos", &[[0.0, 0.0, 0.66, 1.0], [0.66, 0.0, 0.34, 0.5], [0.66, 0.5, 0.34, 0.5]]),
+    ("corner", "Una en la esquina", &[[0.0, 0.0, 1.0, 1.0], [0.7, 0.6778, 0.27, 0.27]]),
+    ("three", "Una grande y dos", &[[0.0, 0.0, 0.65625, 1.0], [0.65625, 0.0, 0.34375, 0.5], [0.65625, 0.5, 0.34375, 0.5]]),
     ("four", "Cuatro", &[[0.0, 0.0, 0.5, 0.5], [0.5, 0.0, 0.5, 0.5], [0.0, 0.5, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5]]),
 ];
 
@@ -313,7 +314,7 @@ impl AddView {
     /// Puts scenes together: first the places, then who goes in each one.
     fn mix(&mut self, ui: &mut Ui, cx: &mut Cx, busy: bool) {
         let s = cx.s;
-        title(ui, "Elige cómo se reparten", "Después toca las escenas en orden: la primera va en el lugar 1.", None);
+        title(ui, "Elige cómo se reparten", "Después toca las escenas en orden: la primera va en el lugar 1. Luego puedes mover, agrandar y recortar cada una.", None);
         grid_fixed(ui, LAYOUTS.len(), 136.0, 12.0, |ui, i| {
             if layout_button(ui, i, self.layout == i) {
                 self.layout = i;
@@ -348,6 +349,9 @@ impl AddView {
                 let names: Vec<&str> = self.parts.iter().filter_map(|p| s.take(p)).map(|t| t.name.as_str()).collect();
                 let name: String = names.join(" y ").chars().take(60).collect();
                 add(cx, json!({ "kind": "mix", "layout": id, "parts": self.parts, "name": name }));
+            }
+            if Button::secondary("Mover y recortar antes").icon(Icon::Crop).enabled(!busy && left == 0).clicked(ui) {
+                cx.arrange(FrameEditor::of(self.parts.clone(), spots_of(self.layout)));
             }
             if usable.len() < boxes.len() {
                 ui.label(muted(format!("Primero agrega {} escenas.", boxes.len())));

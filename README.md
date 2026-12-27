@@ -11,6 +11,8 @@ cámaras, con vista previa y programa.
 
 - **Todo es una escena.** Una cámara, una capturadora, un teléfono, una señal por red, la pantalla, un video, una imagen, una página web o varias juntas. Un clic
   la prepara en la previa y «Fundir» o «Cortar» la pasa al aire. Doble clic la pasa directo.
+- **Mover, agrandar y recortar** las entradas de una escena con el ratón, sobre la imagen en vivo y sin complementos:
+  encimadas, duplicadas, ocultas o fijas, con líneas que ayudan a cuadrar. Lo que está al aire no cambia hasta guardar.
 - **Hasta 32 escenas en orden:** grupos con nombre y un buscador. Las teclas `1` a `9` siguen a las que se ven.
 - **Cambio automático:** pasa de una cámara a otra con el tiempo de cada una y se salta las que no tengan imagen. Si alguien
   cambia a mano, espera hasta que le digan que siga.

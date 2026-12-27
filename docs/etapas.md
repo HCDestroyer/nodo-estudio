@@ -17,7 +17,9 @@
    los botones, nombres largos en una línea, escucha por audífonos sin tocar el programa y sonidos que se quitan en su fila.
 7. **Ventana nativa, hecha (0.7.0):** el programa se dibuja con sus propios componentes en vez de una página, gasta menos memoria y
    procesador, y si la ventana falla la transmisión sigue. La página queda para el teléfono y de repuesto.
-8. **Con equipos reales:** probar con capturadoras, consolas, teléfonos y sesiones de horas, y corregir lo que aparezca.
-9. **Grabación:** cada cámara en su archivo y clips.
-10. **Más formatos y fuentes:** vertical, radio con imagen, importar escenas de otros programas, tarjetas profesionales y
+8. **Lienzo y pestañas, hecha (sin publicar):** las entradas de una escena se mueven, cambian de tamaño y se recortan sobre su
+   imagen, y cada ventana va por partes en pestañas.
+9. **Con equipos reales:** probar con capturadoras, consolas, teléfonos y sesiones de horas, y corregir lo que aparezca.
+10. **Grabación:** cada cámara en su archivo y clips.
+11. **Más formatos y fuentes:** vertical, radio con imagen, importar escenas de otros programas, tarjetas profesionales y
    video de la red local sin configurar (NDI).

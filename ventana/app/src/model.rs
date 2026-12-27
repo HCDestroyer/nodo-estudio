@@ -7,6 +7,8 @@ use serde_json::{Map, Value};
 
 pub type Rest = Map<String, Value>;
 
+use crate::spot::Spot;
+
 /// Go writes an empty list as null.
 fn list<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Vec<T>, D::Error> {
     Ok(Option::<Vec<T>>::deserialize(d)?.unwrap_or_default())
@@ -40,6 +42,8 @@ pub struct Take {
     pub layout: String,
     #[serde(deserialize_with = "list", skip_serializing_if = "Vec::is_empty")]
     pub parts: Vec<String>,
+    #[serde(deserialize_with = "list", skip_serializing_if = "Vec::is_empty")]
+    pub places: Vec<Spot>,
     #[serde(rename = "loop", skip_serializing_if = "is_false")]
     pub again: bool,
     #[serde(skip_serializing_if = "String::is_empty")]
