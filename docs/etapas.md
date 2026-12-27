@@ -21,7 +21,8 @@
    imagen, y cada ventana va por partes en pestañas.
    Las entradas tienen formas, bordes y neón de varios colores con estilos propios, y los gráficos salen solos con cada escena
    o cámara del ATEM.
-9. **Con equipos reales:** probar con capturadoras, consolas, teléfonos y sesiones de horas, y corregir lo que aparezca.
+9. **Con equipos reales, empezada:** una consola USB (Maonocaster C2 Neo) probada el 2026-12-27, con grabaciones de 12 minutos sin desfase ni
+   cuadros perdidos. Faltan un ATEM, capturadoras, teléfonos y sesiones de horas, y corregir lo que aparezca.
 10. **Grabación:** cada cámara en su archivo y clips.
 11. **Más formatos y fuentes:** vertical, radio con imagen, importar escenas de otros programas, tarjetas profesionales y
    video de la red local sin configurar (NDI).
