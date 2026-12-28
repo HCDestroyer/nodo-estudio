@@ -74,6 +74,13 @@ func (s standing) Bounds() image.Rectangle {
 
 func (s standing) At(x, y int) color.Color {
 	b := s.Image.Bounds()
+	x, y = s.from(x, y)
+	return s.Image.At(b.Min.X+x, b.Min.Y+y)
+}
+
+// from says which point of the picture is seen in one.
+func (s standing) from(x, y int) (int, int) {
+	b := s.Image.Bounds()
 	w, h := b.Dx()-1, b.Dy()-1
 	switch s.turn {
 	case 2:
@@ -91,5 +98,5 @@ func (s standing) At(x, y int) color.Color {
 	case 8:
 		x, y = w-y, x
 	}
-	return s.Image.At(b.Min.X+x, b.Min.Y+y)
+	return x, y
 }

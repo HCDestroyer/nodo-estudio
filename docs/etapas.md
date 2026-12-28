@@ -28,6 +28,7 @@
    con su cámara) y entra con su imagen o aparte, y sus imágenes se cargan, se ponen como Still y se sobreponen. Faltan un
    micrófono o cámara con sonido en el ATEM, quitar y poner su cable al aire, capturadoras, teléfonos y sesiones de horas, y
    corregir lo que aparezca.
+   Hecho después de 0.8.0, sin publicar: ajuste de cada entrada al lienzo (completa, llenar, estirar o a mano), que se recuerda.
 10. **Grabación:** cada cámara en su archivo y clips.
 11. **Más formatos y fuentes:** vertical, radio con imagen, importar escenas de otros programas, tarjetas profesionales y
    video de la red local sin configurar (NDI).

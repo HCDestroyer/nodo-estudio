@@ -6,10 +6,11 @@ use serde_json::json;
 use crate::add::LAYOUTS;
 use crate::border::Chooser;
 use crate::cx::{Cx, View};
+use crate::fitting::{self, ratio, size_of};
 use crate::model::{State, Take};
 use crate::pieces::{colours, page, range_of};
 use crate::shape::{Handle, Lines, Place};
-use crate::spot::{Spot, MOST};
+use crate::spot::{tidy, Spot};
 use crate::stage::{self, Did, Keys, Piece, Steps};
 use crate::words::short;
 
@@ -49,6 +50,7 @@ pub struct FrameEditor {
     below: &'static str,
 }
 
+const FIT: &str = "Ajuste";
 const PLACE: &str = "Lugar";
 const SHAPE: &str = "Forma";
 const LINE: &str = "Borde";
@@ -98,9 +100,13 @@ impl FrameEditor {
             lines: [None; 2],
             chooser: Chooser::default(),
             typed: String::new(),
-            tab: PLACE,
+            tab: FIT,
             below: ADD,
         }
+    }
+
+    fn ratio(&self, s: &State, i: usize) -> f64 {
+        ratio(size_of(s, &self.now.parts[i], &self.now.spots[i], self.mix))
     }
 
     fn one(&mut self) -> Option<&mut Spot> {
@@ -209,7 +215,14 @@ impl FrameEditor {
     fn left(&mut self, ui: &mut Ui, cx: &mut Cx) {
         ui.spacing_mut().item_spacing.y = 14.0;
         self.stage(ui, cx);
-        ui.label(muted("Arrastra para mover. Las esquinas cambian el tamaño; los lados recortan. Las líneas ayudan a cuadrar: con Ctrl no se pega a ellas."));
+        let slides = self.chosen.is_some_and(|i| self.now.spots[i].slides(self.ratio(cx.s, i)));
+        ui.label(muted(if slides {
+            "Arrastra la imagen para elegir qué parte se ve. Las esquinas y los lados cambian su lugar."
+        } else if self.chosen.is_some_and(|i| !self.now.spots[i].fit.is_empty()) {
+            "Arrastra para mover. Las esquinas cambian el tamaño; los lados, la forma de su lugar. Las líneas ayudan a cuadrar: con Ctrl no se pega a ellas."
+        } else {
+            "Arrastra para mover. Las esquinas cambian el tamaño; los lados recortan. Las líneas ayudan a cuadrar: con Ctrl no se pega a ellas."
+        }));
         card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 12.0;
             match tabs(ui, if self.mix { &[ADD, SHARE, BACK] } else { &[ADD, BACK] }, &mut self.below) {
@@ -241,7 +254,9 @@ impl FrameEditor {
             for t in cx.s.takes.iter().filter(|t| t.kind != "mix" && t.kind != "wait") {
                 if Button::secondary(&t.name).name(&format!("Agregar {}", t.name)).icon(Icon::Plus).enabled(!full).clicked(ui) {
                     let first = self.now.parts.is_empty();
-                    self.put(t.id.clone(), if first { Spot::default() } else { Spot { size: 40.0, ..Default::default() }.centred() });
+                    let x = Spot { size: 40.0, ..Default::default() }.centred();
+                    let r = ratio(size_of(cx.s, &t.id, &x, true));
+                    self.put(t.id.clone(), if first { Spot::default() } else { x.hug(r) });
                 }
             }
         });
@@ -277,6 +292,7 @@ impl FrameEditor {
         };
         let name = s.take(&self.now.parts[i]).map_or("", |t| t.name.as_str());
         let (many, mut every) = (self.now.spots.len() > 1, false);
+        let size = size_of(s, &self.now.parts[i], &self.now.spots[i], self.mix);
         let spot = &mut self.now.spots[i];
         card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 14.0;
@@ -285,10 +301,12 @@ impl FrameEditor {
                 ui.label(muted("Está bloqueada: suéltala en la lista para moverla."));
                 return;
             }
-            let open = tabs(ui, &[PLACE, SHAPE, LINE, STYLES], &mut self.tab);
+            let open = tabs(ui, &[FIT, PLACE, SHAPE, LINE, STYLES], &mut self.tab);
             ui.push_id((i, open), |ui| {
-                if open == PLACE {
-                    return fields(ui, spot);
+                match open {
+                    FIT => return fitting::fields(ui, s, spot, size),
+                    PLACE => return fields(ui, spot, ratio(size)),
+                    _ => {}
                 }
                 let mut b = spot.look.clone().unwrap_or_default();
                 match open {
@@ -356,10 +374,10 @@ impl FrameEditor {
         if ui.is_rect_visible(r) {
             self.paint(ui, cx, r);
         }
-        self.pointer(ui, &resp, r);
+        self.pointer(ui, cx.s, &resp, r);
         if resp.has_focus() {
             ui.memory_mut(|m| m.set_focus_lock_filter(resp.id, EventFilter { horizontal_arrows: true, vertical_arrows: true, ..Default::default() }));
-            self.keys(ui);
+            self.keys(ui, cx.s);
         }
     }
 
@@ -381,14 +399,16 @@ impl FrameEditor {
             }
         }
         stage::lines(&p, r, self.lines);
+        let shape = self.chosen.map_or(1.0, |i| self.ratio(cx.s, i));
         let Some(x) = self.one().filter(|x| !x.hidden) else { return };
-        if x.is_cut() {
-            stage::dashes(&p, on(r, x.whole()), 1.0, 110); // what is cut
+        let (all, b) = (x.picture(shape), x.seen());
+        if all.x < b.x - 0.05 || all.y < b.y - 0.05 || all.x + all.w > b.x + b.w + 0.05 || all.y + all.h > b.y + b.h + 0.05 {
+            stage::dashes(&p, on(r, all), 1.0, 110); // what is cut
         }
         stage::frame(&p, on(r, x.seen()), r, x.locked);
     }
 
-    fn pointer(&mut self, ui: &Ui, resp: &egui::Response, r: Rect) {
+    fn pointer(&mut self, ui: &Ui, s: &State, resp: &egui::Response, r: Rect) {
         let over = |e: &Self, q: Pos2| {
             let x = e.now.spots.get(e.chosen?).filter(|x| !x.hidden && !x.locked)?;
             stage::handle(on(r, x.seen()), r, q)
@@ -412,11 +432,13 @@ impl FrameEditor {
             self.hold = self.chosen.map(|i| Hold { from: self.now.spots[i].clone(), handle, at: stage::part(r, q) });
         }
         if let (Some(h), Some(q), Some(i)) = (&self.hold, resp.interact_pointer_pos().filter(|_| resp.dragged() || resp.drag_stopped()), self.chosen) {
+            let shape = self.ratio(s, i);
             let by = stage::part(r, q) - h.at;
             let (x, y) = (by.x as f64, by.y as f64);
             let free = ui.input(|i| i.modifiers.command);
             let near = (!free).then(|| Lines::of(self.now.spots.iter().enumerate().filter(|o| o.0 != i && !o.1.hidden).map(|o| o.1.seen())));
             let (spot, lines) = match h.handle {
+                None if h.from.slides(shape) => (h.from.slid(x, y, shape), [None; 2]),
                 None => h.from.moved(x, y, near.as_ref()),
                 Some(k) if k.0 != 0 && k.1 != 0 && !alt => h.from.sized(k, x, y, near.as_ref()),
                 Some(k) => h.from.cut(k, x, y, near.as_ref()),
@@ -429,13 +451,14 @@ impl FrameEditor {
         }
     }
 
-    fn keys(&mut self, ui: &Ui) {
+    fn keys(&mut self, ui: &Ui, s: &State) {
         let Keys { by, drop, twin, shift } = stage::keys(ui);
         let Some(i) = self.chosen else { return };
         if twin {
             self.twin(i);
             return;
         }
+        let shape = self.ratio(s, i);
         let x = &mut self.now.spots[i];
         if x.locked {
             return;
@@ -445,7 +468,13 @@ impl FrameEditor {
             return;
         }
         if let Some((dx, dy)) = by {
-            *x = if shift { x.with_size(x.size + dx - dy) } else { x.moved(dx * 0.5, dy * 0.5, None).0 };
+            *x = if shift {
+                x.with_size(x.size + dx - dy)
+            } else if x.slides(shape) {
+                x.slid(dx, dy, shape)
+            } else {
+                x.moved(dx * 0.5, dy * 0.5, None).0
+            };
         }
     }
 }
@@ -455,22 +484,37 @@ fn on(r: Rect, p: Place) -> Rect {
     Rect::from_min_size(r.min + vec2(p.x as f32, p.y as f32) / 100.0 * r.size(), vec2(p.w as f32, p.h as f32) / 100.0 * r.size())
 }
 
-fn fields(ui: &mut Ui, x: &mut Spot) {
+fn fields(ui: &mut Ui, x: &mut Spot, ratio: f64) {
     let percent = |v: f64| format!("{} %", short(v));
-    let mut size = x.size;
-    if range_of(ui, "Tamaño", &mut size, 5.0, MOST as f32, 1.0, percent) {
-        *x = x.with_size(size);
+    let hand = x.fit.is_empty();
+    if hand {
+        let mut size = x.size;
+        let most = size.max(300.0) as f32; // one much bigger than the program is seen as it is
+        if range_of(ui, "Tamaño", &mut size, 5.0, most, 1.0, percent) {
+            *x = x.with_size(size);
+        }
+    } else {
+        let b = x.seen();
+        let (mut w, mut h) = (tidy(b.w), tidy(b.h));
+        if range_of(ui, "Ancho", &mut w, 2.0, 100.0, 0.5, percent) | range_of(ui, "Alto", &mut h, 2.0, 100.0, 0.5, percent) {
+            *x = x.with_sides(w, h);
+        }
     }
     flow(ui, |ui| {
         for (name, at) in [("Toda la pantalla", [0.0, 0.0, 100.0, 100.0]), ("Mitad izquierda", [0.0, 0.0, 50.0, 100.0]), ("Mitad derecha", [50.0, 0.0, 50.0, 100.0])] {
             if Button::secondary(name).small().clicked(ui) {
-                *x = Spot { look: x.look.clone(), ..Spot::fill(at) };
+                *x = x.in_box(at);
             }
         }
         if Button::secondary("Centrar").small().clicked(ui) {
             *x = x.centred();
         }
     });
+    if !hand {
+        ui.label(muted("Es el lugar que ocupa. Para recortar la imagen, elige «A mano» en «Ajuste»."));
+        return;
+    }
+    let plain = Spot { crop: [0.0; 4], ..x.uncut() }.hug(ratio);
     ui.label(heading("Recorte"));
     for (name, side) in [("Izquierda", 0), ("Derecha", 2), ("Arriba", 1), ("Abajo", 3)] {
         let mut v = x.crop[side];
@@ -479,8 +523,8 @@ fn fields(ui: &mut Ui, x: &mut Spot) {
         }
     }
     flow(ui, |ui| {
-        if Button::secondary("Quitar el recorte").small().enabled(x.is_cut()).clicked(ui) {
-            *x = x.uncut();
+        if Button::secondary("Quitar el recorte").small().enabled(x.crop != plain.crop).clicked(ui) {
+            *x = plain;
         }
     });
 }

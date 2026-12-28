@@ -602,6 +602,8 @@ pub struct State {
     pub preview: String,
     pub program: String,
     pub fade_ms: i64,
+    /// How the next takes will be in the picture.
+    pub fit: String,
     #[serde(deserialize_with = "list")]
     pub graphics: Vec<Graphic>,
     #[serde(deserialize_with = "list")]
@@ -618,6 +620,8 @@ pub struct State {
     pub buttons: Vec<Pad>,
     pub reel: String,
     pub has: HashMap<String, bool>,
+    /// Of the picture of each take, as it comes.
+    pub sizes: HashMap<String, [i64; 2]>,
     pub air: Option<Air>,
     pub nodo: Option<Nodo>,
     #[serde(deserialize_with = "list")]

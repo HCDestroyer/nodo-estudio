@@ -411,6 +411,18 @@ fn opens_the_other_screens() {
 
 const STAGE: &str = "La escena: las flechas mueven la entrada elegida, con Mayúsculas cambian su tamaño";
 
+/// Drags over the picture of the editor, in parts of it.
+fn hand(s: &mut Studio, from: (f32, f32), to: (f32, f32)) {
+    let r = s.h.get_by_label(STAGE).rect();
+    let at = |x: f32, y: f32| r.min + vec2(x, y) * r.size();
+    s.h.drag_at(at(from.0, from.1));
+    s.turn(2);
+    s.h.hover_at(at((from.0 + to.0) / 2.0, (from.1 + to.1) / 2.0));
+    s.turn(2);
+    s.h.drop_at(at(to.0, to.1));
+    s.turn(3);
+}
+
 /// The inputs of a scene are taken, made bigger and cut over its picture.
 #[test]
 fn moves_and_cuts_the_inputs() {
@@ -424,16 +436,6 @@ fn moves_and_cuts_the_inputs() {
     let try_it = s.asked().into_iter().rev().find(|v| v["do"] == "tryPlaces").unwrap();
     assert_eq!((&try_it["id"], &try_it["ids"]), (&mix["id"], &mix["parts"]));
     s.picture("lienzo");
-    let r = s.h.get_by_label(STAGE).rect();
-    let at = |x: f32, y: f32| r.min + vec2(x, y) * r.size();
-    let hand = |s: &mut Studio, from: (f32, f32), to: (f32, f32)| {
-        s.h.drag_at(at(from.0, from.1));
-        s.turn(2);
-        s.h.hover_at(at((from.0 + to.0) / 2.0, (from.1 + to.1) / 2.0));
-        s.turn(2);
-        s.h.drop_at(at(to.0, to.1));
-        s.turn(3);
-    };
     s.click("Repartir");
     s.click("Cuatro"); // it has two inputs: that one is not for it
     s.click("Una en la esquina");
@@ -446,8 +448,10 @@ fn moves_and_cuts_the_inputs() {
     let v = s.deed("setPlaces");
     let two = &v["places"][1];
     let n = |k: &str| two[k].as_f64().unwrap();
-    assert!((n("x") - 40.0).abs() < 1.6 && (n("y") - 27.8).abs() < 1.6 && (n("size") - 47.0).abs() < 1.6, "{two}");
-    assert!((two["crop"][0].as_f64().unwrap() - 21.0).abs() < 4.0 && two["crop"][2] == 0.0, "{two}");
+    let side = |i: usize| two["crop"][i].as_f64().unwrap();
+    let (wide, high) = (n("size") * (100.0 - side(0) - side(2)) / 100.0, n("size") * (100.0 - side(1) - side(3)) / 100.0);
+    assert!((n("x") - 40.0).abs() < 1.6 && (n("y") - 27.8).abs() < 1.6 && (high - 47.0).abs() < 1.6, "{two}");
+    assert!((n("x") + wide - 77.0).abs() < 1.6 && two["fit"] == "cover", "{two}");
     assert_eq!(v["places"][0]["size"], 100.0);
     s.done();
     s.turn(3);
@@ -466,6 +470,7 @@ fn makes_a_scene_by_hand() {
     s.click("Duplicar");
     s.click("Ocultar Cámara principal");
     s.click("Deshacer");
+    s.click("Lugar");
     s.click("Mitad derecha");
     s.picture("lienzo-nueva");
     s.click("Agregar escena");
@@ -473,6 +478,53 @@ fn makes_a_scene_by_hand() {
     assert_eq!((t["kind"].as_str(), &t["parts"]), (Some("mix"), &json!([first, "cam1", "cam1"])));
     assert_eq!(t["places"][2]["crop"], json!([25.0, 0.0, 25.0, 0.0]));
     assert!(t["places"][1].get("hidden").is_none(), "{t}");
+}
+
+/// A photograph much bigger than the program, taken upright: it is seen whole, fills the picture where the hand says, or goes in its
+/// size, and the way for the next ones is kept.
+#[test]
+fn fits_what_is_bigger_than_the_program() {
+    let mut s = Studio::open(1500.0, 1300.0, |v| v["sizes"] = json!({ "cam2": [3000, 6000] }));
+    s.click("Mover y recortar");
+    s.h.get_by_label_contains("Mide 3000 × 6000");
+    s.picture("lienzo-ajuste-completa");
+    s.click("Llenar");
+    s.picture("lienzo-ajuste-llenar");
+    hand(&mut s, (0.5, 0.5), (0.5, 0.75));
+    let tried = |s: &mut Studio| s.asked().into_iter().rev().find(|v| v["do"] == "tryPlaces").unwrap()["places"][0].clone();
+    let p = tried(&mut s);
+    assert_eq!((&p["fit"], &p["size"], &p["x"], &p["y"]), (&json!("cover"), &json!(100.0), &json!(0.0), &json!(0.0)), "{p}");
+    // All of it is 355 high, and 255 are left: a quarter of the picture is a tenth of that.
+    assert!((p["focus"][1].as_f64().unwrap() + 19.6).abs() < 2.0 && p["focus"][0] == 0.0, "{p}");
+    s.click("Ver el centro");
+    s.click("Tamaño original");
+    s.picture("lienzo-ajuste-original");
+    let p = tried(&mut s);
+    assert!(p.get("fit").is_none() && (p["size"].as_f64().unwrap() - 555.56).abs() < 0.1, "{p}");
+    s.click("Estirar");
+    s.click("Lugar");
+    s.picture("lienzo-ajuste-lugar");
+    s.click("Guardar");
+    let v = s.deed("setPlaces");
+    assert_eq!((&v["places"][0]["fit"], &v["places"][0]["size"], &v["places"][0]["crop"]), (&json!("stretch"), &json!(100.0), &json!([0.0, 0.0, 0.0, 0.0])));
+}
+
+#[test]
+fn chooses_the_way_without_opening_the_picture() {
+    let mut s = Studio::open(1500.0, 1100.0, |v| v["sizes"] = json!({ "cam1": [1080, 1920] }));
+    s.button("Ajustar Cámara principal").unwrap().click();
+    s.turn(3);
+    s.click("En pantalla");
+    s.picture("ajuste-en-pantalla");
+    s.click("Llenar");
+    let v = s.deed("setPlaces");
+    assert_eq!((&v["id"], &v["places"][0]["fit"], &v["places"][0]["size"]), (&json!("cam1"), &json!("cover"), &json!(100.0)));
+    s.click("Volver");
+    s.click("Agregar escena");
+    s.click("Imagen o video");
+    s.picture("ajuste-nuevas");
+    s.click("Llenar");
+    assert_eq!(s.deed("fit")["how"], "cover");
 }
 
 /// The shape of an input, its neon of one or several colours, and the styles that are kept.

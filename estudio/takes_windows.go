@@ -32,6 +32,11 @@ func (s *Studio) openTake(t Take) {
 	default:
 		kind, set := s.input(t)
 		o.src = motor.NewSource(kind, t.ID, set)
+		if t.Kind == KindVideo {
+			if turn := filmTurn(t.File); turn != 0 {
+				o.src.Turn(turn)
+			}
+		}
 		o.item = o.scene.Add(o.src, full, false)
 		s.framing(o, t)
 	}
@@ -52,7 +57,7 @@ func (s *Studio) input(t Take) (string, motor.Settings) {
 	case KindWindow:
 		return "window_capture", motor.Settings{"window": t.Device, "method": 0, "cursor": true, "client_area": true, "capture_audio": t.Sound}
 	case KindImage:
-		return "image_source", motor.Settings{"file": filepath.ToSlash(t.File)}
+		return "image_source", motor.Settings{"file": filepath.ToSlash(s.photos.open(t.File))}
 	case KindWeb:
 		return s.webTake(t)
 	case KindSaver:
@@ -117,9 +122,8 @@ func (s *Studio) closeTake(id string) {
 	if o.meter != nil {
 		o.meter.Close()
 	}
-	o.parts.clear()
+	o.parts.clear(s.e)
 	o.scene.Release()
-	o.inner.Release()
 	if o.src != 0 {
 		o.way.wake(o.src, false)
 		o.src.Keep(false)
@@ -141,6 +145,9 @@ func (s *Studio) useDesk() {
 
 // AddTake opens a new take and leaves it in the preview.
 func (s *Studio) AddTake(t Take) (Take, error) {
+	if t.Kind == KindImage && filepath.IsAbs(t.File) && checkSize(t.File) == nil {
+		s.photos.open(t.File) // the studio does not wait for it
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(s.set.Takes) >= MaxTakes {
@@ -172,6 +179,7 @@ func (s *Studio) AddTake(t Take) (Take, error) {
 		t.Port, t.Key, t.Sound = s.freePort(), random(16), true
 	}
 	s.pair(&t)
+	s.set.fitOf(&t)
 	// The waiting screen stays the last one.
 	at := len(s.set.Takes)
 	if s.set.Takes[at-1].ID == "wait" {

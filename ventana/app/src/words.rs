@@ -33,6 +33,7 @@ pub fn words_for(code: &str) -> &'static str {
         "on air" => "Está al aire: pasa antes a otra escena.",
         "not found" => "Ya no está. Puede que lo hayan quitado o movido.",
         "full" => "Ya no caben más. Quita uno para agregar otro.",
+        "too big" => "Esa imagen es demasiado grande: el máximo es de 16 384 píxeles por lado. Redúcela y agrégala otra vez.",
         "file" => "Ese tipo de archivo no sirve. Usa imágenes PNG, JPG, GIF o WebP y videos MP4. Las listas del canal también admiten MOV, MKV, AVI y TS.",
         "invalid" => "Falta algún dato o no es válido.",
         "cannot open" => "No se pudo abrir. Mira si otro programa lo está usando.",

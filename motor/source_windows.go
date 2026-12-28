@@ -43,6 +43,11 @@ func (s Source) Size() (int, int) {
 	return int(uint32(call("obs_source_get_width", uintptr(s)))), int(uint32(call("obs_source_get_height", uintptr(s))))
 }
 
+// Turn shows a video turned to the right, in degrees. The library counts them to the left.
+func (s Source) Turn(degrees int) {
+	call("obs_source_set_async_rotation", uintptr(s), uintptr((360-degrees)%360))
+}
+
 // Time is where a signal or a file is, in milliseconds: it stands still when nothing new comes.
 func (s Source) Time() int64 { return int64(call("obs_source_media_get_time", uintptr(s))) }
 

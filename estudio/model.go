@@ -101,6 +101,7 @@ type Settings struct {
 	Preview  string    `json:"preview"`
 	Program  string    `json:"program"`
 	FadeMs   int       `json:"fadeMs"`
+	Fit      string    `json:"fit"` // how the next takes will be in the picture
 	Graphics []Graphic `json:"graphics"`
 	Designs  []Graphic `json:"designs"` // kept to be used again in any panel
 	Output   Output    `json:"output"`
@@ -121,6 +122,7 @@ var (
 	ErrOnAir    = errors.New("on air")
 	ErrFull     = errors.New("full")
 	ErrFile     = errors.New("file")
+	ErrBig      = errors.New("too big") // a picture that no card takes
 	ErrInvalid  = errors.New("invalid")
 	ErrOpen     = errors.New("cannot open")
 	ErrAddress  = errors.New("address")
@@ -164,6 +166,9 @@ func (s *Settings) repair() {
 		}
 	}
 	s.FadeMs = min(max(s.FadeMs, 100), 3000)
+	if !slices.Contains(fits, s.Fit) {
+		s.Fit = FitHand
+	}
 	if s.Name == "" {
 		s.Name = d.Name
 	}
@@ -267,6 +272,11 @@ func (s *Settings) check(t *Take) error {
 		}
 		if st, err := os.Stat(t.File); err != nil || st.IsDir() {
 			return ErrNotFound
+		}
+		if t.Kind == KindImage {
+			if err := checkSize(t.File); err != nil {
+				return err
+			}
 		}
 	case KindWeb:
 		var err error

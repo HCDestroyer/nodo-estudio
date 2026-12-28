@@ -588,6 +588,12 @@ func (s *Studio) openNext(now time.Time) {
 	if n == nil || n.id != "" {
 		return
 	}
+	if n.File != "" && !n.video() && !s.photos.soon(n.File) {
+		if n.asked.IsZero() {
+			n.asked = now
+		}
+		return
+	}
 	n.asked = now
 	if n.File == "" {
 		n.id = n.Take

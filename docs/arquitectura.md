@@ -85,6 +85,19 @@ imagen, así que sirve igual a 720p que a 1080p. Los repartos preparados (lado a
 - **La ventana** usa las mismas asas, líneas y teclas para los gráficos y para las entradas (`stage.rs`).
 - **Cada ventana va por partes**, con `tabs` de la librería: se ve una a la vez y solo las que esa escena o ese destino tiene.
 
+### Ajuste
+
+Un lugar dice también cómo va la imagen dentro de él (`estudio/fit.go`): completa, llenándolo, estirada o a mano. Las cuentas
+salen del tamaño real de la imagen, y la ventana hace las mismas (`fitting.rs`) para las asas y el contorno de lo que no se ve.
+
+- **El motor vuelve a acomodar cada entrada cuando su imagen cambia de tamaño** (`motor/seat_windows.go`), antes de dibujar ese
+  cuadro: un teléfono que gira al aire no deja franjas ni un cuadro negro.
+- **Se usa la imagen como viene**, sin encogerla antes al tamaño del programa: al acercar una de 4K no pierde detalle. Dentro de una
+  mezcla se usa la escena de la entrada solo si en ella se movió o se recortó.
+- **Fotos y videos de teléfono:** el motor no lee cómo se sostuvo. De una foto se guarda una copia derecha en `fotos`, sin tocar la
+  original (`photo.go`); un video se gira al dibujarlo (`film.go`).
+- Una imagen de más de 16 384 píxeles por lado no la acepta la tarjeta: se avisa al agregarla.
+
 ### Formas y bordes
 
 Un lugar puede llevar una forma con su línea y su luz (`estudio/look.go`). La dibuja un filtro propio (`motor/shape_windows.go`)

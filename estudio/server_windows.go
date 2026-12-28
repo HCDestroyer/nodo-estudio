@@ -348,6 +348,8 @@ func (v *Server) do(d deed) (any, error) {
 		return nil, nil
 	case "setPlaces":
 		return nil, s.SetPlaces(d.ID, d.IDs, d.Places, d.Back)
+	case "fit":
+		return nil, s.SetFit(d.How)
 	case "tryPlaces":
 		return nil, s.TryPlaces(d.ID, d.IDs, d.Places, d.Back)
 	case "usePage":

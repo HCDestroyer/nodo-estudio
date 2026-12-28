@@ -13,6 +13,9 @@ cámaras, con vista previa y programa.
   la prepara en la previa y «Fundir» o «Cortar» la pasa al aire. Doble clic la pasa directo.
 - **Mover, agrandar y recortar** las entradas de una escena con el ratón, sobre la imagen en vivo y sin complementos:
   encimadas, duplicadas, ocultas o fijas, con líneas que ayudan a cuadrar. Lo que está al aire no cambia hasta guardar.
+- **Cualquier tamaño y forma:** una imagen o un video más grande que el lienzo, vertical o panorámico se ve completo, llena la
+  pantalla (y se elige qué parte se ve), se estira o se acomoda a mano, también a su tamaño original y con todo su detalle. Cada
+  escena recuerda el suyo, y las nuevas entran con el último elegido. Las fotos y los videos de un teléfono entran derechos.
 - **Formas, bordes y neón:** cada entrada puede ser un recuadro con esquinas redondeadas, círculo, triángulo, rombo, hexágono,
   inclinada o estrella, con línea y luz de uno a seis colores, quieta, que late, que da vueltas o con los colores girando, alrededor
   o solo a los lados. Hay estilos listos y se pueden crear, guardar y modificar los propios. La escena puede tener color de fondo.

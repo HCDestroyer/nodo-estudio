@@ -23,6 +23,7 @@ const ERRORS: Record<string, string> = {
   reel: "Ese no es un enlace de control de ReelStore. Es el que lleva /c/ en medio.",
   "link silent": "El otro programa no contesta. Revisa que esté abierto y la dirección.",
   "link refused": "El otro programa no aceptó la orden. Puede que el enlace haya cambiado.",
+  "too big": "Esa imagen es demasiado grande: el máximo es de 16 384 píxeles por lado. Redúcela y agrégala otra vez.",
   empty: "Todavía no hay nada que pasar. Agrégalo en Automático.",
   busy: "Ya está en uso.",
   "no ears": "Elige primero en qué audífonos escuchar.",

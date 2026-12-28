@@ -1,45 +1,63 @@
 package estudio
 
 import (
-	"math"
 	"slices"
 	"strings"
 
 	"nodo/estudio/motor"
 )
 
-// lay puts an item in its place, in a picture of this size.
-func (s *Studio) lay(it motor.Item, p Place) {
-	v := s.size()
-	w, h := float64(v.Width), float64(v.Height)
-	px := func(part, of float64) int32 { return int32(math.Round(part / 100 * of)) }
-	r := motor.Rect{X: float32(p.X / 100 * w), Y: float32(p.Y / 100 * h), W: float32(p.W() / 100 * w), H: float32(p.H() / 100 * h)}
-	it.Stretch(r, [4]int32{px(p.Crop[0], w), px(p.Crop[1], h), px(p.Crop[2], w), px(p.Crop[3], h)})
-	if !s.set.Output.Light {
-		it.SetScale(wayTo(v.Width, v.Height, float32(p.Size/100*w), float32(p.Size/100*h)))
-	}
+// lay puts an item in its place, and in it again each time that its picture has another size: a telephone that was turned, a
+// window that was made bigger. The shell is the one that is around it, if any.
+func (s *Studio) lay(it motor.Item, src motor.Source, p Place, k *shell) {
+	v, light := s.size(), s.set.Output.Light
+	s.e.Seat(it, src, func(w, h int) motor.Seat {
+		to := p.sit(w, h, v.Width, v.Height)
+		if k != nil {
+			b := to.at
+			if p.Fit != FitWhole || to.none { // the line is around its place; around the picture, when it does not fill it
+				b = box{p.X / 100 * float64(v.Width), p.Y / 100 * float64(v.Height), p.W() / 100 * float64(v.Width), p.H() / 100 * float64(v.Height)}
+			}
+			k.dress(p.Look, b, v)
+		}
+		if to.none {
+			return motor.Seat{Out: true}
+		}
+		how := motor.ScaleFast
+		if !light {
+			how = wayTo(w, h, float32(to.drawn[0]), float32(to.drawn[1]))
+		}
+		return motor.Seat{At: motor.Rect{X: float32(to.at[0]), Y: float32(to.at[1]), W: float32(to.at[2]), H: float32(to.at[3])}, Cut: to.cut, Scale: how}
+	})
 	it.SetVisible(!p.Hidden)
+	if k != nil {
+		k.out.SetVisible(!p.Hidden)
+	}
 }
 
-// shell is around an input that has a shape: a picture of its own, as big as all of it, where the shape is cut and its light
-// has room.
+// shell is around an input that has a shape, or that is there again without its sound: a picture of its own, as big as all of it,
+// where the shape is cut and its light has room.
 type shell struct {
 	scene motor.Scene
 	out   motor.Item
-	shape *motor.Shape
+	shape *motor.Shape // none when it is only quiet
 }
 
 func (k *shell) clear() {
 	k.out.Remove()
-	k.shape.Release(k.scene.Source())
+	if k.shape != nil {
+		k.shape.Release(k.scene.Source())
+	}
 	k.scene.Release()
 }
 
-// dress gives a shell the shape of a place.
-func (s *Studio) dress(k *shell, p Place) {
-	v, l := s.size(), p.Look
+// dress gives a shell a shape in a part of the picture.
+func (k *shell) dress(l *Look, b box, v motor.Video) {
+	if k.shape == nil || l == nil {
+		return
+	}
 	w, h := float64(v.Width), float64(v.Height)
-	x, y, wide, high := p.X/100*w, p.Y/100*h, p.W()/100*w, p.H()/100*h
+	x, y, wide, high := b[0], b[1], b[2], b[3]
 	pts, round := l.outline(x, y, wide, high)
 	d := motor.Look{Corners: len(pts), Round: float32(round), Edge: float32(l.Edge / 100 * h), Wide: float32(w), High: float32(h),
 		Middle: [2]float32{float32(x + wide/2), float32(y + high/2)}, Half: [2]float32{float32(wide / 2), float32(high / 2)},
@@ -68,22 +86,14 @@ func (s *Studio) dress(k *shell, p Place) {
 		d.Points[i] = [2]float32{float32(q[0]), float32(q[1])}
 	}
 	k.shape.Set(d)
-	k.out.SetVisible(!p.Hidden)
-}
-
-// bare is the picture of a take as it comes, before it is put in its place.
-func (o *one) bare() motor.Source {
-	if o.inner != 0 {
-		return o.inner.Source()
-	}
-	return o.scene.Source()
 }
 
 // arrange puts the parts of a mix in a scene, also while it is on air: what was there leaves once the new is in, so there is
 // always a picture. Without changes in the parts, they only move. back is the colour behind them. On the engine's thread.
-func (s *Studio) arrange(scene motor.Scene, m *mixed, ids []string, places []Place, back string, src func(string) motor.Source) {
-	keys, heard := slices.Clone(ids), map[string]bool{}
+func (s *Studio) arrange(scene motor.Scene, m *mixed, ids []string, places []Place, back string, src func(string, Place) motor.Source) {
+	keys, heard, from := slices.Clone(ids), map[string]bool{}, make([]motor.Source, len(ids))
 	for i, id := range ids {
+		from[i] = src(id, places[i])
 		if heard[id] { // the same input twice is heard once
 			keys[i] = "quiet " + id
 		}
@@ -92,26 +102,21 @@ func (s *Studio) arrange(scene motor.Scene, m *mixed, ids []string, places []Pla
 		}
 		heard[id] = heard[id] || !places[i].Hidden // the engine does not play what is hidden
 	}
-	if !slices.Equal(m.keys, keys) || len(m.items) != len(ids) {
+	if !slices.Equal(m.keys, keys) || !slices.Equal(m.from, from) {
 		old := *m
-		*m = mixed{keys: keys, back: old.back, under: old.under, color: old.color}
+		*m = mixed{keys: keys, from: from, back: old.back, under: old.under, color: old.color}
 		old.back, old.under = 0, 0
 		for i, id := range ids {
 			var it motor.Item
 			var k *shell
-			if p := src(id); p != 0 {
-				if strings.HasSuffix(keys[i], "quiet "+id) {
-					w := motor.NewScene(keys[i])
-					v := s.size()
-					w.Add(p, motor.Rect{W: float32(v.Width), H: float32(v.Height)}, false)
-					w.Source().SetMuted(true)
-					m.quiet = append(m.quiet, w)
-					p = w.Source()
-				}
-				if places[i].Look != nil {
+			if p := from[i]; p != 0 {
+				if keys[i] != id {
 					k = &shell{scene: motor.NewScene(keys[i])}
+					k.scene.Source().SetMuted(strings.HasSuffix(keys[i], "quiet "+id))
 					it = k.scene.Add(p, motor.Rect{W: 1, H: 1}, false)
-					k.shape = motor.NewShape(k.scene.Source())
+					if places[i].Look != nil {
+						k.shape = motor.NewShape(k.scene.Source())
+					}
 					v := s.size()
 					k.out = scene.Add(k.scene.Source(), motor.Rect{W: float32(v.Width), H: float32(v.Height)}, false)
 					k.out.SetVisible(false)
@@ -122,14 +127,11 @@ func (s *Studio) arrange(scene motor.Scene, m *mixed, ids []string, places []Pla
 			}
 			m.items, m.shells = append(m.items, it), append(m.shells, k)
 		}
-		defer old.clear()
+		defer old.clear(s.e)
 	}
 	for i, it := range m.items {
 		if it != 0 {
-			s.lay(it, places[i])
-		}
-		if k := m.shells[i]; k != nil {
-			s.dress(k, places[i])
+			s.lay(it, from[i], places[i], m.shells[i])
 		}
 	}
 	if back != m.color {
@@ -152,17 +154,18 @@ func (s *Studio) arrange(scene motor.Scene, m *mixed, ids []string, places []Pla
 // mixed is what was put in a scene, in its order.
 type mixed struct {
 	keys   []string
+	from   []motor.Source // the picture of each one
 	items  []motor.Item
-	shells []*shell      // of those that have a shape
-	quiet  []motor.Scene // around those that are there again, without sound
-	back   motor.Source  // the colour behind them
+	shells []*shell     // of those that have a shape, or are there again without sound
+	back   motor.Source // the colour behind them
 	under  motor.Item
 	color  string
 }
 
-func (m *mixed) clear() {
+func (m *mixed) clear(e *motor.Engine) {
 	for i, it := range m.items {
 		if it != 0 {
+			e.Unseat(it)
 			it.Remove()
 		}
 		if m.shells[i] != nil {
@@ -173,40 +176,38 @@ func (m *mixed) clear() {
 		m.under.Remove()
 		m.back.Release()
 	}
-	for _, w := range m.quiet {
-		w.Release()
-	}
 	*m = mixed{}
 }
 
-func (s *Studio) part(id string) motor.Source {
-	if p := s.open[id]; p != nil && (p.src != 0 || p.inner != 0) {
-		return p.scene.Source()
+// part is the picture of a take for a mix: as it comes, with all its detail, or, if it was moved or cut in its own scene, as it is
+// seen there.
+func (s *Studio) part(id string, p Place) motor.Source {
+	o, t := s.open[id], s.set.take(id)
+	if o == nil || o.src == 0 {
+		return 0
 	}
-	return 0
+	if t != nil && t.Kind != KindWait && (len(t.Places) == 0 || p.Fit != FitHand && t.Back == "" && t.Places[0].onlyFits()) {
+		return o.src
+	}
+	return o.scene.Source()
 }
 
 // framing puts the picture of a take that is not a mix in its place. With none, it is seen whole. On the engine's thread.
 func (s *Studio) framing(o *one, t Take) {
 	if len(t.Places) == 0 {
-		if o.inner == 0 {
-			return
+		if o.item == 0 {
+			v := s.size()
+			o.item, o.how = o.scene.Add(o.src, motor.Rect{W: float32(v.Width), H: float32(v.Height)}, false), 0
+			s.sharpen(o)
+			o.parts.clear(s.e)
 		}
-		v := s.size()
-		it := o.scene.Add(o.src, motor.Rect{W: float32(v.Width), H: float32(v.Height)}, false)
-		o.parts.clear()
-		o.inner.Release()
-		o.inner, o.item, o.how = 0, it, 0
 		return
 	}
-	if o.inner == 0 {
-		v := s.size()
-		old := o.item
-		o.inner = motor.NewScene(t.ID + " inside")
-		o.item, o.how = o.inner.Add(o.src, motor.Rect{W: float32(v.Width), H: float32(v.Height)}, false), 0
-		defer old.Remove()
+	s.arrange(o.scene, &o.parts, []string{t.ID}, t.Places, t.Back, func(string, Place) motor.Source { return o.src })
+	if o.item != 0 {
+		o.item.Remove()
+		o.item = 0
 	}
-	s.arrange(o.scene, &o.parts, []string{t.ID}, t.Places, t.Back, func(string) motor.Source { return o.inner.Source() })
 }
 
 // SetPlaces moves and cuts the inputs of a take, or changes which ones a mix has, with the colour that is
@@ -230,8 +231,27 @@ func (s *Studio) SetPlaces(id string, parts []string, places []Place, back strin
 		return err
 	}
 	*t = next
-	s.e.Do(func() { s.put(next) })
+	s.e.Do(func() {
+		s.put(next)
+		for _, m := range s.set.Takes { // those that show it may need its other picture
+			if m.Kind == KindMix && slices.Contains(m.Parts, id) {
+				s.put(m)
+			}
+		}
+	})
 	s.show()
+	s.keep()
+	return nil
+}
+
+// SetFit keeps how the next takes will be in the picture.
+func (s *Studio) SetFit(fit string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !slices.Contains(fits, fit) {
+		return ErrInvalid
+	}
+	s.set.Fit = fit
 	s.keep()
 	return nil
 }
@@ -252,7 +272,7 @@ func (s *Studio) put(t Take) {
 // forgetTry closes the picture of TryPlaces. On the engine's thread.
 func (s *Studio) forgetTry() {
 	k := &s.draft
-	k.tried.clear()
+	k.tried.clear(s.e)
 	k.try.Release()
 	k.try = 0
 }
@@ -282,13 +302,14 @@ func (s *Studio) TryPlaces(id string, parts []string, places []Place, back strin
 		if len(places) == 0 && len(parts) > 0 {
 			return ErrInvalid
 		}
-	} else if len(places) == 0 {
-		next.Places = []Place{{Size: 100}}
 	}
 	if len(next.Places) > 0 { // a mix that has been emptied is seen in black
 		if err := s.set.checkInputs(&next); err != nil {
 			return err
 		}
+	}
+	if len(next.Places) == 0 && t.Kind != KindMix { // as it comes
+		next.Places = []Place{{Size: 100}}
 	}
 	if s.draft.try == 0 || s.draft.page != id {
 		s.lookAt(0, motor.White)
@@ -301,9 +322,9 @@ func (s *Studio) TryPlaces(id string, parts []string, places []Place, back strin
 			s.arrange(s.draft.try, &s.draft.tried, next.Parts, next.Places, next.Back, s.part)
 			return
 		}
-		s.arrange(s.draft.try, &s.draft.tried, []string{id}, next.Places, next.Back, func(string) motor.Source {
+		s.arrange(s.draft.try, &s.draft.tried, []string{id}, next.Places, next.Back, func(string, Place) motor.Source {
 			if o := s.open[id]; o != nil {
-				return o.bare()
+				return o.src
 			}
 			return 0
 		})

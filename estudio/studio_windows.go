@@ -8,6 +8,7 @@ import (
 	"log"
 	"math"
 	"os"
+	"path/filepath"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -42,11 +43,11 @@ type one struct {
 	src    motor.Source // its own picture; 0 in a mix
 	extra  []motor.Source
 	scene  motor.Scene
-	inner  motor.Scene // around its picture, when that is moved or cut in the scene
-	parts  mixed       // of a mix, or that picture in its place
+	parts  mixed // of a mix, or that picture in its place
 	meter  *motor.Meter
-	flow   flow // the sound of a camera
-	seen   bool // it has had a picture
+	flow   flow   // the sound of a camera
+	seen   bool   // it has had a picture
+	size   [2]int // of that picture
 	lostAt time.Time
 	// Of a signal of the network: where it was, when it moved, and when it was opened again.
 	at      int64
@@ -73,7 +74,8 @@ type Studio struct {
 	opt Options
 	e   *motor.Engine
 
-	video motor.Video
+	video  motor.Video
+	photos photos
 
 	mu        sync.Mutex // before the engine's thread, never after
 	set       Settings
@@ -152,6 +154,8 @@ func Open(opt Options) (*Studio, error) {
 	}
 	s := &Studio{opt: opt, e: e, video: motor.Video{Width: h * 16 / 9, Height: h, FPS: set.Output.FPS}, set: set, open: map[string]*one{}, mics: map[string]*channel{}, monitors: map[string]*motor.Monitor{}, shown: map[string]time.Time{}, stop: make(chan struct{})}
 	s.draft.pics = make(chan Drawn, 1)
+	s.photos.dir = filepath.Join(filepath.Dir(opt.Settings), "fotos")
+	go s.photos.tidy()
 	s.nodo = newNodo(set.Nodo, s.nodoTook)
 	s.desk = newDesk(opt.USB)
 	s.desk.moved = func() {
@@ -542,7 +546,7 @@ func (s *Studio) look(now time.Time) {
 		if o.src == 0 {
 			continue
 		}
-		w, _ := o.src.Size()
+		w, h := o.src.Size()
 		t := s.set.take(id)
 		if t != nil && t.Kind == KindStream && w > 0 && o.still(now) {
 			w = 0
@@ -557,7 +561,7 @@ func (s *Studio) look(now time.Time) {
 				_, set := s.input(x)
 				o.src.Update(set)
 			}
-			o.seen, o.lostAt = true, time.Time{}
+			o.seen, o.lostAt, o.size = true, time.Time{}, [2]int{w, h}
 			s.sharpen(o)
 			s.tendSound(o, t, now)
 		} else if o.seen && o.lostAt.IsZero() {

@@ -32,6 +32,7 @@ type Engine struct {
 	graph  graphics
 	look   look
 	move   moves
+	seats  seats
 	meters meters
 	Failed []string // modules that did not load
 }

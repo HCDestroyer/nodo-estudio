@@ -7,7 +7,7 @@
 {"id":"web","name":"Página","kind":"web","url":"https://tv.example","sound":false,"volume":100,"muted":false},
 {"id":"mix","name":"Entrevista","kind":"mix","layout":"side","parts":["cam1","cam2"],"sound":false,"volume":100,"muted":false}],
 "mics":[{"id":"mic1","name":"Micrófono de la conductora","device":"a","volume":75,"muted":false,"delayMs":40,"listen":true},{"id":"mic2","name":"Esta computadora","device":"b","system":true,"volume":40,"muted":true,"delayMs":0}],
-"preview":"cam2","program":"cam1","fadeMs":600,
+"preview":"cam2","program":"cam1","fadeMs":600,"fit":"","sizes":{},
 "graphics":[{"id":"names","name":"Nombre de la escena","kind":"lower","on":true,"style":"barra","follow":true,"color":"#b8ff3d","font":"modern","x":5,"y":90,"size":100,"motion":"slide-left","items":[]},
 {"id":"clock","name":"Reloj","kind":"clock","on":false,"style":"caja","color":"#b8ff3d","font":"modern","x":96,"y":6,"size":100,"items":[]},
 {"id":"game","name":"Final del torneo","kind":"score","on":true,"color":"#b8ff3d","items":[],"score":{"sport":"basquet","home":{"name":"Leones","color":"#1f6feb","points":42,"extra":3},"away":{"name":"Águilas","color":"#e5383b","points":39,"extra":0},"period":2,"added":0,"timed":true,"adWay":"","adEvery":5,"adGoal":false,"adWord":""},"watch":{"on":false,"ms":185000,"at":0,"down":true,"length":600}},

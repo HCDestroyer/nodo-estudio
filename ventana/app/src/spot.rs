@@ -21,19 +21,29 @@ pub struct Spot {
     pub locked: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub look: Option<Border>,
+    /// How it is in that (see fitting.rs). Then the cut is only of its place, and not of its picture.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub fit: String,
+    /// Of one that covers its place, which part is seen: from -100, its left or its top, to 100.
+    #[serde(skip_serializing_if = "middle")]
+    pub focus: [f64; 2],
+}
+
+fn middle(v: &[f64; 2]) -> bool {
+    *v == [0.0; 2]
 }
 
 /// How much is always left of an input, and how big it can be.
 const LEFT: f64 = 2.0;
-pub const MOST: f64 = 300.0;
+pub const MOST: f64 = 1000.0;
 
 impl Default for Spot {
     fn default() -> Self {
-        Spot { x: 0.0, y: 0.0, size: 100.0, crop: [0.0; 4], hidden: false, locked: false, look: None }
+        Spot { x: 0.0, y: 0.0, size: 100.0, crop: [0.0; 4], hidden: false, locked: false, look: None, fit: String::new(), focus: [0.0; 2] }
     }
 }
 
-fn tidy(v: f64) -> f64 {
+pub fn tidy(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
 
@@ -42,7 +52,7 @@ impl Spot {
     pub fn fill([x, y, w, h]: [f64; 4]) -> Self {
         let size = w.max(h);
         let (a, b) = (tidy((1.0 - w / size) * 50.0), tidy((1.0 - h / size) * 50.0));
-        Spot { x: tidy(x), y: tidy(y), size: tidy(size), crop: [a, b, a, b], ..Default::default() }
+        Spot { x: tidy(x), y: tidy(y), size: tidy(size), crop: [a, b, a, b], fit: crate::fitting::COVER.into(), ..Default::default() }
     }
 
     /// What is seen of it.
@@ -83,10 +93,14 @@ impl Spot {
         (Spot { x: tidy(x), y: tidy(y), ..to }, at)
     }
 
-    /// From a side it is cut, or what was cut comes back. What is seen of it stays where it is.
+    /// From a side it is cut, or what was cut comes back. What is seen of it stays where it is. If it was not put by hand, its place
+    /// is what gets another shape.
     pub fn cut(&self, h: Handle, dx: f64, dy: f64, lines: Option<&Lines>) -> (Spot, [Option<f64>; 2]) {
         let was = self.seen();
         let (p, at) = resize(was, h, dx, dy, lines, false, false);
+        if !self.fit.is_empty() {
+            return (self.in_box([p.x, p.y, p.w, p.h]), at);
+        }
         let part = |v: f64| v / self.size * 100.0;
         let mut to = self.clone();
         for (side, by) in [(h.0, [part(p.x - was.x), part(was.x + was.w - p.x - p.w)]), (h.1, [part(p.y - was.y), part(was.y + was.h - p.y - p.h)])].iter().enumerate().flat_map(
@@ -172,7 +186,9 @@ mod tests {
         let s = Spot::fill([50.0, 0.0, 50.0, 100.0]);
         assert_eq!((s.size, s.crop), (100.0, [25.0, 0.0, 25.0, 0.0]));
         assert_eq!(s.seen(), Place { x: 50.0, y: 0.0, w: 50.0, h: 100.0 });
-        assert!(Spot::fill([0.0, 0.0, 100.0, 100.0]).is_plain());
+        assert!(Spot::fill([0.0, 0.0, 100.0, 100.0]).only_fits());
+        let (wide, _) = s.cut((-1, 0), -40.0, 0.0, None);
+        assert_eq!(wide.seen(), Place { x: 10.0, y: 0.0, w: 90.0, h: 100.0 }, "a place grows without an end");
     }
 
     #[test]

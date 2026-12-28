@@ -15,32 +15,33 @@ import (
 // State is all the page shows.
 type State struct {
 	Settings
-	Has       map[string]bool `json:"has"` // which takes have a picture
-	Air       *AirState       `json:"air"`
-	Nodo      *NodoState      `json:"nodo"` // in the place of the settings', that have the key
-	Panels    []PanelInfo     `json:"panels"`
-	Cut       bool            `json:"cut"`      // the last run was cut while on air or recording
-	LostNets  []string        `json:"lostNets"` // addresses that another router gave, of no use
-	Pilot     *PilotState     `json:"pilot"`
-	Lit       []string        `json:"lit"`   // the buttons whose thing is on
-	Mixer     *MixerState     `json:"mixer"` // the ATEM
-	Recording *RecState       `json:"recording"`
-	Networks  []Network       `json:"networks"`
-	Review    Review          `json:"review"`
-	Encoder   string          `json:"encoder"` // card or processor
-	Folder    string          `json:"folder"`
-	FreeGB    float64         `json:"freeGB"`
-	Late      float64         `json:"late"` // % of pictures this computer could not draw in time
-	Notice    string          `json:"notice"`
-	Again     ReplayState     `json:"again"`
-	SaveError bool            `json:"saveError"`
-	EarsHeld  bool            `json:"earsHeld"` // the headphones are taken by the program too
-	Version   string          `json:"version"`
-	Restart   bool            `json:"restart"` // another size of picture waits for the next start
-	Closing   bool            `json:"closing"` // someone pressed the X while on air
-	NoWeb     bool            `json:"noWeb"`   // the part that draws web pages and graphics is missing
-	Warming   bool            `json:"warming"` // that part is still starting: no graphics yet
-	Native    bool            `json:"native"`  // the window draws the monitors
+	Has       map[string]bool   `json:"has"`   // which takes have a picture
+	Sizes     map[string][2]int `json:"sizes"` // of the picture of each take, as it comes
+	Air       *AirState         `json:"air"`
+	Nodo      *NodoState        `json:"nodo"` // in the place of the settings', that have the key
+	Panels    []PanelInfo       `json:"panels"`
+	Cut       bool              `json:"cut"`      // the last run was cut while on air or recording
+	LostNets  []string          `json:"lostNets"` // addresses that another router gave, of no use
+	Pilot     *PilotState       `json:"pilot"`
+	Lit       []string          `json:"lit"`   // the buttons whose thing is on
+	Mixer     *MixerState       `json:"mixer"` // the ATEM
+	Recording *RecState         `json:"recording"`
+	Networks  []Network         `json:"networks"`
+	Review    Review            `json:"review"`
+	Encoder   string            `json:"encoder"` // card or processor
+	Folder    string            `json:"folder"`
+	FreeGB    float64           `json:"freeGB"`
+	Late      float64           `json:"late"` // % of pictures this computer could not draw in time
+	Notice    string            `json:"notice"`
+	Again     ReplayState       `json:"again"`
+	SaveError bool              `json:"saveError"`
+	EarsHeld  bool              `json:"earsHeld"` // the headphones are taken by the program too
+	Version   string            `json:"version"`
+	Restart   bool              `json:"restart"` // another size of picture waits for the next start
+	Closing   bool              `json:"closing"` // someone pressed the X while on air
+	NoWeb     bool              `json:"noWeb"`   // the part that draws web pages and graphics is missing
+	Warming   bool              `json:"warming"` // that part is still starting: no graphics yet
+	Native    bool              `json:"native"`  // the window draws the monitors
 }
 
 // AirState is how the air goes.
@@ -84,7 +85,7 @@ func round1(v float64) float64 { return math.Round(v*10) / 10 }
 func (s *Studio) State() State {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	st := State{Settings: s.set, Has: map[string]bool{}, Review: s.review, Encoder: "card", Folder: s.folder(), Notice: s.notice, SaveError: s.saveErr != nil, Networks: []Network{}}
+	st := State{Settings: s.set, Has: map[string]bool{}, Sizes: map[string][2]int{}, Review: s.review, Encoder: "card", Folder: s.folder(), Notice: s.notice, SaveError: s.saveErr != nil, Networks: []Network{}}
 	st.Version, st.Closing, st.NoWeb, st.EarsHeld = s.opt.Version, s.closing, s.noWeb, s.earsHeld
 	st.Nodo = s.nodo.state()
 	st.Settings.Nodo = NodoLink{}
@@ -113,6 +114,9 @@ func (s *Studio) State() State {
 	}
 	for id, o := range s.open {
 		st.Has[id] = o.src == 0 || o.seen && o.lostAt.IsZero()
+		if o.size[0] > 0 {
+			st.Sizes[id] = o.size
+		}
 	}
 	st.FreeGB = math.Round(free(st.Folder) / 1e9)
 	st.Late = s.pace.late()

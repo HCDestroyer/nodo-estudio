@@ -64,6 +64,22 @@ func Picture(file, where string, size int) (out *image.RGBA, err error) {
 	if err := CheckPicture(file); err != nil {
 		return nil, err
 	}
+	p, err := open(file)
+	if err != nil {
+		return nil, err
+	}
+	out = image.NewRGBA(image.Rect(0, 0, wide, tall))
+	at := place(p.Bounds().Dx(), p.Bounds().Dy(), where, size)
+	if at.Size() == p.Bounds().Size() {
+		draw.Draw(out, at, p, p.Bounds().Min, draw.Src)
+	} else {
+		draw.CatmullRom.Scale(out, at, p, p.Bounds(), draw.Src, nil)
+	}
+	return out, nil
+}
+
+// open reads a picture, and gives it as it was taken.
+func open(file string) (image.Image, error) {
 	f, err := os.Open(file)
 	if err != nil {
 		return nil, ErrPicture
@@ -77,15 +93,7 @@ func Picture(file, where string, size int) (out *image.RGBA, err error) {
 	if err != nil {
 		return nil, ErrPicture
 	}
-	p = upright(p, turn)
-	out = image.NewRGBA(image.Rect(0, 0, wide, tall))
-	at := place(p.Bounds().Dx(), p.Bounds().Dy(), where, size)
-	if at.Size() == p.Bounds().Size() {
-		draw.Draw(out, at, p, p.Bounds().Min, draw.Src)
-	} else {
-		draw.CatmullRom.Scale(out, at, p, p.Bounds(), draw.Src, nil)
-	}
-	return out, nil
+	return upright(p, turn), nil
 }
 
 // place says where a picture of w by h goes, whole and without changing its shape.

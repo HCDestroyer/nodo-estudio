@@ -1,10 +1,11 @@
 //! Adds a scene: a camera, a phone, a signal, a screen, a file, a page or several at once.
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, Rect, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo};
-use reelstore_ui::{body, bold, card, choice, flow, font, grid_fixed, icons, look, muted, row, rows, semibold, small, spinner, toggle_row, Button, Field, Icon, Kind};
+use reelstore_ui::{body, bold, card, choice, flow, font, grid_fixed, icons, look, muted, row, rows, semibold, separator, small, spinner, toggle_row, Button, Field, Icon, Kind};
 use serde_json::{json, Value};
 
 use crate::add_camera::AddCamera;
 use crate::cx::{Cx, View};
+use crate::fitting;
 use crate::frame_editor::{spots_of, FrameEditor};
 use crate::model::{Device, Devices};
 use crate::pieces::{note, page, title, wrong};
@@ -249,6 +250,10 @@ impl AddView {
                 }
             }
             _ => self.mix(ui, cx, busy),
+        }
+        if self.way < 5 {
+            separator(ui);
+            fitting::of_new(ui, cx);
         }
     }
 

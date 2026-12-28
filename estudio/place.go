@@ -14,6 +14,9 @@ type Place struct {
 	Hidden bool       `json:"hidden,omitempty"`
 	Locked bool       `json:"locked,omitempty"`
 	Look   *Look      `json:"look,omitempty"`
+	// Fit is how the input is in what the rest says. Then the cut is only of its place, and not of its picture.
+	Fit   string     `json:"fit,omitempty"`
+	Focus [2]float64 `json:"focus"` // of one that covers it, which part is seen: from -100, its left or its top, to 100
 }
 
 // NewMix stands for a mix that is being put together and is not a scene yet.
@@ -35,7 +38,7 @@ func (p Place) H() float64 { return p.Size * (100 - p.Crop[1] - p.Crop[3]) / 100
 
 // check leaves a bit of it inside the picture, and a bit of it to be seen.
 func (p *Place) check() error {
-	for _, v := range append([]float64{p.X, p.Y, p.Size}, p.Crop[:]...) {
+	for _, v := range append([]float64{p.X, p.Y, p.Size, p.Focus[0], p.Focus[1]}, p.Crop[:]...) {
 		if math.IsNaN(v) || math.IsInf(v, 0) {
 			return ErrInvalid
 		}
@@ -47,6 +50,14 @@ func (p *Place) check() error {
 	}
 	p.X, p.Y = min(max(p.X, 1-p.W()), 99), min(max(p.Y, 1-p.H()), 99)
 	p.Look = p.Look.tidy()
+	if !slices.Contains(fits, p.Fit) {
+		p.Fit = FitHand
+	}
+	for i, v := range p.Focus {
+		if p.Focus[i] = min(max(v, -100), 100); p.Fit != FitCover {
+			p.Focus[i] = 0
+		}
+	}
 	return nil
 }
 
@@ -62,7 +73,7 @@ var boxes = map[string][][4]float64{
 func fill(b [4]float64) Place {
 	size := max(b[2], b[3])
 	x, y := (1-b[2]/size)*50, (1-b[3]/size)*50
-	return Place{X: b[0], Y: b[1], Size: size, Crop: [4]float64{x, y, x, y}}
+	return Place{X: b[0], Y: b[1], Size: size, Crop: [4]float64{x, y, x, y}, Fit: FitCover}
 }
 
 // placesOf gives the places of a layout that comes ready.
@@ -100,6 +111,10 @@ func (t *Take) checkPlaces() error {
 	}
 	if t.Kind == KindMix {
 		t.Layout = layoutOf(t.Places)
+	} else if len(t.Places) == 1 && t.Back == "" {
+		if p := t.Places[0]; p.onlyFits() && !p.Locked && (p.Fit == FitHand || p.Fit == FitWhole) {
+			t.Places = nil // as it comes
+		}
 	}
 	return nil
 }

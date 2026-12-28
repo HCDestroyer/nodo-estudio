@@ -15,6 +15,7 @@ mod designs;
 mod destination;
 mod drafts;
 mod figures;
+mod fitting;
 mod frame_editor;
 mod game;
 mod graphic_editor;

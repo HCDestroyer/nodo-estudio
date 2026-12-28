@@ -5,6 +5,7 @@ use serde_json::json;
 
 use crate::cues;
 use crate::cx::Cx;
+use crate::fitting;
 use crate::frame_editor::{movable, FrameEditor};
 use crate::live::groups_of;
 use crate::mixer;
@@ -119,8 +120,12 @@ impl TakeEditor {
                         .show(ui, &mut t.title);
                     Field::new("Segunda línea").hint("Conductora").show(ui, &mut t.subtitle);
                     if movable(take) {
-                        ui.label(body("Su imagen").font(semibold(14.0)));
-                        arrange = Button::secondary("Mover y recortar").icon(Icon::Crop).enabled(ready).clicked(ui);
+                        if fitting::shaped(&take.kind) {
+                            fitting::of_take(ui, cx, take);
+                        } else {
+                            ui.label(body("Su imagen").font(semibold(14.0)));
+                        }
+                        arrange = fitting::arrange_button(ui, ready);
                         ui.label(small("Cambia su tamaño y su lugar, o corta lo que sobra."));
                     }
                 }
