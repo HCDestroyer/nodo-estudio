@@ -204,15 +204,21 @@ func (s *Studio) checkSound() Check {
 			c.About = append(c.About, id)
 		}
 	}
+	var gone []string
 	for _, m := range s.set.Mics {
 		look(m.ID, m.Muted || m.Volume == 0)
 	}
 	for _, t := range s.set.Takes {
 		if t.Sound {
 			look(t.ID, t.Muted || t.Volume == 0)
+			if o := s.open[t.ID]; o != nil && !t.Muted && o.flow.lost(time.Now()) {
+				gone = append(gone, t.ID)
+			}
 		}
 	}
 	switch {
+	case len(gone) > 0:
+		c.State, c.Why, c.About = CheckWarn, "gone", gone
 	case !any:
 		c.State, c.Why = CheckWarn, "none"
 	case !heard:

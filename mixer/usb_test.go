@@ -28,13 +28,17 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// usbProcess speaks with the mixer as the studio does: in a process apart.
+var usbProcess = Child(func(ctx context.Context) *exec.Cmd {
+	c := exec.CommandContext(ctx, os.Args[0])
+	c.Env = append(os.Environ(), "MIXER_CHILD=1")
+	c.Stderr = os.Stderr
+	return c
+})
+
 // With no mixer at the USB, the process says so and ends; with the mixer it would go on.
 func TestTheProcessOfTheUSB(t *testing.T) {
-	run := Child(func(ctx context.Context) *exec.Cmd {
-		c := exec.CommandContext(ctx, os.Args[0])
-		c.Env = append(os.Environ(), "MIXER_CHILD=1")
-		return c
-	})
+	run := usbProcess
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	began := time.Now()
@@ -133,7 +137,9 @@ func TestRealStill(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	orders, told := make(chan Order, 8), make(chan State, 5000)
-	go func() { t.Log("the end: ", run(ctx, orders, func(s State) { told <- s })) }()
+	end := make(chan error, 1)
+	go func() { end <- run(ctx, orders, func(s State) { told <- s }) }()
+	defer func() { cancel(); t.Log("the end: ", <-end) }()
 	var now State
 	until := func(what string, ok func(State) bool) bool {
 		t.Helper()

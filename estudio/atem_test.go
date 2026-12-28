@@ -300,6 +300,12 @@ func TestRealCameraSound(t *testing.T) {
 	if got := s.State().Takes[0].Audio; got != c.Sound {
 		t.Errorf("it opens %q, not %q", got, c.Sound)
 	}
+	defer func() {
+		if t.Failed() {
+			o := s.open[a.ID]
+			t.Logf("levels %v, picture %v, the mixer %+v, it came %d times", s.Levels(), s.State().Has[a.ID], s.State().Mixer.Sounds, o.meter.Came())
+		}
+	}()
 	soon(t, "its sound", func() bool { l, ok := s.Levels()[a.ID]; return ok && l > -100 && l < 0 })
 	t.Logf("with its sound: %v dB in %v", s.Levels()[a.ID], time.Since(began).Round(time.Millisecond))
 	soon(t, "its picture again", func() bool { return s.State().Has[a.ID] })
@@ -312,5 +318,11 @@ func TestRealCameraSound(t *testing.T) {
 		t.Fatal(err)
 	}
 	time.Sleep(3 * time.Second) // it may be pure silence, -100: what matters is that it opens, and that the engine closes after
-	t.Logf("apart: %v dB", s.Levels()[m.ID])
+	s.mu.Lock()
+	came := s.mics[m.ID].meter.Came()
+	s.mu.Unlock()
+	t.Logf("apart: %v dB, it came %d times", s.Levels()[m.ID], came)
+	if came < 10 {
+		t.Error("the microphone gives nothing")
+	}
 }

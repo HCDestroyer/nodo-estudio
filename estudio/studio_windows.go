@@ -45,6 +45,7 @@ type one struct {
 	inner  motor.Scene // around its picture, when that is moved or cut in the scene
 	parts  mixed       // of a mix, or that picture in its place
 	meter  *motor.Meter
+	flow   flow // the sound of a camera
 	seen   bool // it has had a picture
 	lostAt time.Time
 	// Of a signal of the network: where it was, when it moved, and when it was opened again.
@@ -558,6 +559,7 @@ func (s *Studio) look(now time.Time) {
 			}
 			o.seen, o.lostAt = true, time.Time{}
 			s.sharpen(o)
+			s.tendSound(o, t, now)
 		} else if o.seen && o.lostAt.IsZero() {
 			o.lostAt = now
 		}

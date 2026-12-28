@@ -119,3 +119,10 @@ func (m *Mixer) takeStill(name string, d []byte) {
 		m.send(m.key())
 	}
 }
+
+// Keep puts a picture in a place, as if somebody else had.
+func (m *Mixer) Keep(n int, name string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.st.names[n] = name
+}

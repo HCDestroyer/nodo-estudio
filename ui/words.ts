@@ -101,6 +101,7 @@ export function checkWords(c: Check, s: State): { title: string; text: string; f
     case "sound":
       if (c.why === "none") return { title: "Sonido", text: "No hay ningún sonido encendido.", fix: "sound" };
       if (c.why === "silent") return { title: "Sonido", text: "No se ha oído nada en los últimos segundos. Habla al micrófono y revisa otra vez.", fix: "live" };
+      if (c.why === "gone") return { title: "Sonido", text: `No llega el sonido de ${names}. Apágalo y enciéndelo, o revisa su cable.`, fix: "sound" };
       if (c.why === "loud") return { title: "Sonido", text: `Demasiado fuerte, se oirá distorsionado: ${names}.`, fix: "live" };
       return { title: "Sonido", text: "Se oye bien." };
     case "server":

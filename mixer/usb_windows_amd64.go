@@ -183,6 +183,9 @@ func component(ctx context.Context, address string, orders <-chan Order, tell fu
 			if !ok {
 				return nil
 			}
+			if !o.fits(&st) {
+				continue
+			}
 			switch o.Do {
 			case Program:
 				me.call(setProgram, uintptr(o.Input))

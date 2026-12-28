@@ -61,6 +61,18 @@ func (s *State) StillSeen() bool {
 	return s.Stills.Over || s.Program == firstPlayer
 }
 
+// fits is whether an order is about something that exists: the mixer would take a number too large for a small one, and do it
+// to another picture or camera.
+func (o Order) fits(s *State) bool {
+	switch o.Do {
+	case Choose, Drop:
+		return o.Input >= 0 && o.Input < s.Stills.Room
+	case Program, Preview, Hear, Volume:
+		return o.Input >= 0 && o.Input <= math.MaxUint16
+	}
+	return true
+}
+
 const (
 	firstPlayer = 3010
 	firstKey    = 3011 // how much its picture covers
@@ -157,23 +169,50 @@ type upload struct {
 	start time.Time
 }
 
-// load begins to send a picture. First it asks for the store: only one at a time may write in it.
-func (m *netMixer) load(o Order) {
+// readyPicture is one as the network protocol takes it.
+type readyPicture struct {
+	name string
+	raw  int
+	hash [16]byte
+	left []byte
+	err  error
+}
+
+// prepare makes a picture ready on the side: a large one takes seconds, and the cameras cannot wait for it.
+func (m *netMixer) prepare(o Order) {
 	s := &m.st.Stills
-	if m.up != nil || s.Room == 0 {
+	if m.up != nil || m.making || s.Room == 0 {
 		return
 	}
-	n := s.Free()
-	p, err := Picture(o.File, o.Where, o.Size)
-	if n < 0 || err != nil {
+	if s.Free() < 0 {
 		s.Failed = true
 		return
 	}
-	b := yuva(p)
+	m.making, s.Sending, s.Failed = true, 0, false
+	made := m.made
+	go func() {
+		p, err := Picture(o.File, o.Where, o.Size)
+		if err != nil {
+			made <- readyPicture{err: err}
+			return
+		}
+		b := yuva(p)
+		made <- readyPicture{name: shortName(o.Name), raw: len(b), hash: md5.Sum(b), left: shorten(b)}
+	}()
+}
+
+// load begins to send a picture. First it asks for the store: only one at a time may write in it.
+func (m *netMixer) load(p readyPicture) {
+	s := &m.st.Stills
+	m.making = false
+	n := s.Free()
+	if n < 0 || p.err != nil {
+		s.Sending, s.Failed = -1, true
+		return
+	}
 	m.uploads++
-	m.up = &upload{id: m.uploads, n: n, name: shortName(o.Name), raw: len(b), hash: md5.Sum(b), left: shorten(b), at: time.Now(), start: time.Now()}
+	m.up = &upload{id: m.uploads, n: n, name: p.name, raw: p.raw, hash: p.hash, left: p.left, at: time.Now(), start: time.Now()}
 	m.up.all = len(m.up.left)
-	s.Sending, s.Failed = 0, false
 	m.send(Command("LOCK", []byte{0, 0, 1, 0}))
 }
 
@@ -263,7 +302,7 @@ func (m *netMixer) orderStills(o Order) {
 	s := &m.st.Stills
 	switch o.Do {
 	case Load:
-		m.load(o)
+		m.prepare(o)
 	case Choose:
 		m.choose(o.Input)
 	case Drop:

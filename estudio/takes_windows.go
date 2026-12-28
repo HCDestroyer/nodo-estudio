@@ -251,6 +251,7 @@ func (s *Studio) ChangeTake(n Take) error {
 			if moved {
 				_, set := s.input(next)
 				o.src.Update(set)
+				o.flow = flow{}
 			}
 			if loops || heard {
 				_, set := s.input(next)

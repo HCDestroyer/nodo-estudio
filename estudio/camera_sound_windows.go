@@ -3,6 +3,7 @@ package estudio
 import (
 	"slices"
 	"strings"
+	"time"
 
 	"nodo/estudio/motor"
 )
@@ -90,4 +91,58 @@ func (s *Studio) checkMixerSound() (c Check, ok bool) {
 		})
 	}
 	return Check{ID: "mixer", State: CheckWarn, Why: "closed", About: []string{t.ID}}, used
+}
+
+const (
+	soundLate  = 2500 * time.Millisecond
+	soundTries = 4
+	soundFirm  = 30 * time.Second
+)
+
+// flow follows the sound of a camera. Windows opens it now and then and gives nothing, not even silence, until it is opened
+// again.
+type flow struct {
+	came  int       // the measures the meter had
+	at    time.Time // when the last one came, or since when it is waited for
+	tried time.Time
+	tries int
+	began bool // it has come since it was asked for
+}
+
+// look says whether to open the camera again. That takes its picture away for a moment: with a sound that did come, it is
+// not done while it is seen.
+func (f *flow) look(came int, seen bool, now time.Time) (again bool) {
+	switch {
+	case came > f.came:
+		f.came, f.at, f.began = came, now, true
+		if now.Sub(f.tried) > soundFirm {
+			f.tries = 0
+		}
+	case came < f.came || f.at.IsZero(): // another meter
+		f.came, f.at = came, now
+	case now.Sub(f.at) > soundLate && f.tries < soundTries && !(seen && f.began):
+		f.tries++
+		f.at, f.tried = now, now
+		return true
+	}
+	return false
+}
+
+// lost says whether the sound does not come, and opening again is not the way or did not do.
+func (f *flow) lost(now time.Time) bool {
+	return !f.at.IsZero() && now.Sub(f.at) > 2*soundLate
+}
+
+// tendSound opens a camera again when its sound does not come. On the engine's thread, with a picture in the camera.
+func (s *Studio) tendSound(o *one, t *Take, now time.Time) {
+	if t == nil || t.Kind != KindCamera || !t.Sound || t.Audio == "" || o.meter == nil {
+		o.flow = flow{}
+		return
+	}
+	p := s.set.take(s.set.Program)
+	seen := t.ID == s.set.Program || p != nil && p.Kind == KindMix && slices.Contains(p.Parts, t.ID)
+	if o.flow.look(o.meter.Came(), seen, now) {
+		_, set := s.input(*t)
+		o.src.Update(set)
+	}
 }

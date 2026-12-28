@@ -4,6 +4,7 @@ package sim
 import (
 	"encoding/binary"
 	"errors"
+	"math/rand/v2"
 	"net"
 	"sync"
 	"time"
@@ -11,7 +12,7 @@ import (
 	"nodo/estudio/mixer"
 )
 
-// Mixer is the pretended mixer. Lose makes it miss one of every so many packets, in both ways.
+// Mixer is the pretended mixer. Lose makes it miss one of every so many packets, by chance and in both ways.
 type Mixer struct {
 	Lose int
 
@@ -19,12 +20,12 @@ type Mixer struct {
 	mu      sync.Mutex
 	who     *net.UDPAddr
 	next    uint16
+	out     uint16 // the last one written at least once
 	got     uint16
 	flying  map[uint16][]byte
 	program uint16
 	preview uint16
 	moving  time.Time
-	count   int
 	mute    bool
 	end     chan struct{}
 	sounds  []sound
@@ -82,8 +83,7 @@ func (m *Mixer) Now() (program, preview int) {
 }
 
 func (m *Mixer) lost() bool {
-	m.count++
-	return m.mute || m.Lose > 0 && m.count%m.Lose == 0
+	return m.mute || m.Lose > 0 && rand.IntN(m.Lose) == 0
 }
 
 func (m *Mixer) write(b []byte) {
@@ -97,7 +97,15 @@ const session = 0x8001
 func (m *Mixer) send(body []byte) {
 	m.next = (m.next + 1) % (1 << 15)
 	m.flying[m.next] = body
-	m.write(mixer.Packet(mixer.FlagAck, session, 0, m.next, body))
+	m.flow()
+}
+
+// flow writes what waits, with no more than some without an answer.
+func (m *Mixer) flow() {
+	for m.out != m.next && int(m.next-m.out) > len(m.flying)-64 {
+		m.out++
+		m.write(mixer.Packet(mixer.FlagAck, session, 0, m.out, m.flying[m.out]))
+	}
 }
 
 func two(v uint16) []byte { return binary.BigEndian.AppendUint16([]byte{0, 0}, v) }
@@ -181,7 +189,7 @@ func (m *Mixer) listen() {
 func (m *Mixer) take(p []byte, from *net.UDPAddr) {
 	flags, id := p[0]>>3, binary.BigEndian.Uint16(p[10:])
 	if flags&mixer.FlagNew != 0 {
-		m.who, m.next, m.got, m.flying = from, 0, 0, nil
+		m.who, m.next, m.out, m.got, m.flying = from, 0, 0, 0, nil
 		m.write(mixer.Packet(mixer.FlagNew, binary.BigEndian.Uint16(p[2:]), 0, 0, []byte{2, 0, 0, 1, 0, 0, 0, 0}))
 		return
 	}
@@ -200,6 +208,7 @@ func (m *Mixer) take(p []byte, from *net.UDPAddr) {
 				delete(m.flying, k)
 			}
 		}
+		m.flow()
 	}
 	if flags&mixer.FlagAck == 0 {
 		return
@@ -252,7 +261,7 @@ func (m *Mixer) beat() {
 		time.Sleep(50 * time.Millisecond)
 		m.mu.Lock()
 		if m.flying != nil {
-			for k := m.next - uint16(len(m.flying)) - 8; k != m.next+1; k++ {
+			for k := m.next - uint16(len(m.flying)) - 8; k != m.out+1; k++ {
 				if b, ok := m.flying[k]; ok && i%3 == 0 {
 					m.write(mixer.Packet(mixer.FlagAck|mixer.FlagOld, session, 0, k, b))
 				}

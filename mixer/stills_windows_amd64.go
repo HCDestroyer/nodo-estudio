@@ -1,6 +1,7 @@
 package mixer
 
 import (
+	"image"
 	"strings"
 	"time"
 	"unsafe"
@@ -64,6 +65,8 @@ type store struct {
 type going struct {
 	o     Order
 	n     int
+	made  chan *image.RGBA // when it is ready; nothing if it is no picture
+	p     *image.RGBA
 	frame *object
 	at    time.Time
 	done  float64
@@ -99,7 +102,9 @@ func (s *store) close() {
 
 // end leaves the store for others.
 func (s *store) end() {
-	s.stills.call(stillUnlock, uintptr(unsafe.Pointer(s.lock)))
+	if s.up.p != nil { // it was asked for
+		s.stills.call(stillUnlock, uintptr(unsafe.Pointer(s.lock)))
+	}
 	if s.up.frame != nil {
 		s.up.frame.call(release)
 	}
@@ -151,6 +156,19 @@ func (s *store) look(st *State) {
 func (s *store) follow(st *State) {
 	x, u := &st.Stills, s.up
 	fail := func() { s.end(); x.Sending, x.Failed = -1, true }
+	if u.p == nil {
+		select {
+		case u.p = <-u.made:
+			if u.p == nil {
+				fail()
+				return
+			}
+			u.at = time.Now()
+			s.stills.call(stillLock, uintptr(unsafe.Pointer(s.lock)))
+		default:
+		}
+		return
+	}
 	if u.frame == nil {
 		switch {
 		case s.lock.gone.Load() != 0:
@@ -187,8 +205,7 @@ func (s *store) follow(st *State) {
 
 func (s *store) upload() bool {
 	u := s.up
-	p, err := Picture(u.o.File, u.o.Where, u.o.Size)
-	if err != nil || s.pool.call(poolFrame, pixelARGB, wide, tall, uintptr(unsafe.Pointer(&u.frame))) != 0 || u.frame == nil {
+	if s.pool.call(poolFrame, pixelARGB, wide, tall, uintptr(unsafe.Pointer(&u.frame))) != 0 || u.frame == nil {
 		return false
 	}
 	row := int(u.frame.call(frameRow))
@@ -198,7 +215,7 @@ func (s *store) upload() bool {
 	}
 	to := unsafe.Slice(at, row*tall)
 	for y := range tall {
-		from, line := p.Pix[y*p.Stride:], to[y*row:]
+		from, line := u.p.Pix[y*u.p.Stride:], to[y*row:]
 		for i := 0; i < wide*4; i += 4 {
 			line[i], line[i+1], line[i+2], line[i+3] = from[i+2], from[i+1], from[i], from[i+3]
 		}
@@ -233,9 +250,12 @@ func (s *store) order(o Order, st *State) {
 			x.Failed = true
 			return
 		}
-		s.up = &going{o: o, n: n, at: time.Now()}
+		s.up = &going{o: o, n: n, made: make(chan *image.RGBA, 1)}
 		x.Sending, x.Failed = 0, false
-		s.stills.call(stillLock, uintptr(unsafe.Pointer(s.lock)))
+		go func(made chan *image.RGBA) { // a large one takes seconds, and the cameras cannot wait for it
+			p, _ := Picture(o.File, o.Where, o.Size)
+			made <- p
+		}(s.up.made)
 	case Choose:
 		s.choose(o.Input)
 	case Drop:

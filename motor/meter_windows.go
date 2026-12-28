@@ -13,6 +13,7 @@ type meters struct {
 	mu   sync.Mutex
 	next uintptr
 	peak map[uintptr]float32 // dB
+	came map[uintptr]int     // times that sound came
 	cb   uintptr
 }
 
@@ -30,7 +31,7 @@ func (e *Engine) NewMeter(s Source) *Meter {
 	m := &e.meters
 	m.mu.Lock()
 	if m.cb == 0 {
-		m.peak = map[uintptr]float32{}
+		m.peak, m.came = map[uintptr]float32{}, map[uintptr]int{}
 		m.cb = windows.NewCallback(func(id, _, peak, _ uintptr) uintptr {
 			p := *(**[2]float32)(unsafe.Pointer(&peak))
 			v := max(p[0], p[1])
@@ -41,6 +42,7 @@ func (e *Engine) NewMeter(s Source) *Meter {
 			if v > m.peak[id] {
 				m.peak[id] = v
 			}
+			m.came[id]++
 			m.mu.Unlock()
 			return 0
 		})
@@ -64,10 +66,18 @@ func (m *Meter) Peak() float32 {
 	return v
 }
 
+// Came is how many times sound came, silence included: a source that gives nothing at all stays in the same number. Any thread.
+func (m *Meter) Came() int {
+	m.e.meters.mu.Lock()
+	defer m.e.meters.mu.Unlock()
+	return m.e.meters.came[m.id]
+}
+
 func (m *Meter) Close() {
 	call("obs_volmeter_remove_callback", m.vm, m.e.meters.cb, m.id)
 	call("obs_volmeter_destroy", m.vm)
 	m.e.meters.mu.Lock()
 	delete(m.e.meters.peak, m.id)
+	delete(m.e.meters.came, m.id)
 	m.e.meters.mu.Unlock()
 }

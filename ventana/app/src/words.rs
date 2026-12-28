@@ -206,6 +206,7 @@ pub fn check_words(c: &Check, s: &State) -> (&'static str, String, Option<Fix>) 
         "sound" => match why {
             "none" => ("Sonido", "No hay ningún sonido encendido.".into(), Some(Fix::Sound)),
             "silent" => ("Sonido", "No se ha oído nada en los últimos segundos. Habla al micrófono y revisa otra vez.".into(), Some(Fix::Live)),
+            "gone" => ("Sonido", format!("No llega el sonido de {names}. Apágalo y enciéndelo, o revisa su cable."), Some(Fix::Sound)),
             "loud" => ("Sonido", format!("Demasiado fuerte, se oirá distorsionado: {names}."), Some(Fix::Live)),
             _ => ("Sonido", "Se oye bien.".into(), None),
         },

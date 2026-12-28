@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"os/exec"
+	"time"
 )
 
 // line is what the process of the mixer writes: how it is, or why it ends.
@@ -14,6 +15,9 @@ type line struct {
 	State *State `json:"state,omitempty"`
 	End   string `json:"end,omitempty"`
 }
+
+// goodBye is how long the process may take to end by itself.
+const goodBye = 1500 * time.Millisecond
 
 type runner func(ctx context.Context, orders <-chan Order, tell func(State)) error
 
@@ -55,6 +59,8 @@ func Child(cmd func(ctx context.Context) *exec.Cmd) func(ctx context.Context, or
 		if err != nil {
 			return err
 		}
+		// It ends with what it reads, and says good bye to the mixer: ended at once, the mixer refuses the next one for some seconds.
+		c.Cancel, c.WaitDelay = in.Close, goodBye
 		if err := c.Start(); err != nil {
 			return ErrDriver
 		}
@@ -80,6 +86,9 @@ func Child(cmd func(ctx context.Context) *exec.Cmd) func(ctx context.Context, or
 			case l.State != nil:
 				tell(*l.State)
 			case l.End != "":
+				if ctx.Err() != nil { // it was asked to
+					return ctx.Err()
+				}
 				for _, e := range []error{ErrNone, ErrDriver, ErrOther, ErrLost} {
 					if e.Error() == l.End {
 						return e

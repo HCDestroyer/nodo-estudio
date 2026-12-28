@@ -26,6 +26,7 @@ const (
 )
 
 const (
+	window = 64              // packets without an answer: with more, sending them all again is what fills the network
 	quiet  = 3 * time.Second // without a word it is lost
 	repeat = 100 * time.Millisecond
 )
@@ -72,6 +73,7 @@ type netMixer struct {
 	last    uint16 // of the mixer's packets, in order
 	next    uint16
 	flying  []sent
+	waiting [][]byte // orders with too many before them still without an answer
 	st      State
 	whole   bool // it has told everything of itself
 	heard   time.Time
@@ -80,6 +82,8 @@ type netMixer struct {
 	up      *upload
 	uploads uint16
 	fading  bool // what goes over the cameras comes or goes
+	making  bool // a picture is being made ready
+	made    chan readyPicture
 }
 
 // Net talks with the mixer at an address until ctx ends or it stops answering. Each time something changes, tell is called.
@@ -92,7 +96,7 @@ func Net(ctx context.Context, address string, orders <-chan Order, tell func(Sta
 		return ErrNone
 	}
 	defer c.Close()
-	m := &netMixer{c: c, session: 0x53ab, heard: time.Now(), st: State{Stills: noStills()}}
+	m := &netMixer{c: c, session: 0x53ab, heard: time.Now(), st: State{Stills: noStills()}, made: make(chan readyPicture, 1)}
 	in := make(chan []byte, 64)
 	done := make(chan struct{})
 	defer close(done)
@@ -136,9 +140,11 @@ func Net(ctx context.Context, address string, orders <-chan Order, tell func(Sta
 			}
 			m.take(b, time.Now())
 		case o := <-orders:
-			if m.whole {
+			if m.whole && o.fits(&m.st) {
 				m.order(o)
 			}
+		case p := <-m.made:
+			m.load(p)
 		case now := <-t.C:
 			switch {
 			case now.Sub(m.heard) > quiet && m.whole:
@@ -186,6 +192,10 @@ func (m *netMixer) take(b []byte, now time.Time) {
 	if flags&FlagSeen != 0 {
 		upTo := binary.BigEndian.Uint16(b[4:])
 		m.flying = slices.DeleteFunc(m.flying, func(s sent) bool { return (upTo-s.id)%most < most/2 })
+		for len(m.waiting) > 0 && len(m.flying) < window {
+			m.fly(m.waiting[0])
+			m.waiting = m.waiting[1:]
+		}
 	}
 	if flags&FlagAck == 0 {
 		return
@@ -274,6 +284,14 @@ func (m *netMixer) order(o Order) {
 }
 
 func (m *netMixer) send(b []byte) {
+	if len(m.flying) >= window || len(m.waiting) > 0 {
+		m.waiting = append(m.waiting, b)
+		return
+	}
+	m.fly(b)
+}
+
+func (m *netMixer) fly(b []byte) {
 	m.next = (m.next + 1) % most
 	m.flying = append(m.flying, sent{id: m.next, body: b, at: time.Now()})
 	_, _ = m.c.Write(Packet(FlagAck, m.session, 0, m.next, b))

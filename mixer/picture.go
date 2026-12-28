@@ -6,6 +6,7 @@ import (
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
+	"io"
 	"os"
 
 	"golang.org/x/image/draw"
@@ -32,8 +33,8 @@ var ErrPicture = errors.New("picture")
 
 const (
 	mostFile   = 64 << 20
-	mostPixels = 100 << 20
-	margin     = 60 // from the borders, so that no television cuts it
+	mostPixels = 64 << 20 // more would take too much memory from a small computer
+	margin     = 60       // from the borders, so that no television cuts it
 )
 
 // CheckPicture says whether a file is a picture, without opening it whole.
@@ -54,7 +55,12 @@ func CheckPicture(file string) error {
 
 // Picture opens a file as the mixer takes it: with the size of its video, nothing where the picture does not reach, and each
 // colour already multiplied by how much it covers. Size is its width, in hundredths of the screen.
-func Picture(file, where string, size int) (*image.RGBA, error) {
+func Picture(file, where string, size int) (out *image.RGBA, err error) {
+	defer func() { // a file made to break its reader cannot end the program that is on air
+		if recover() != nil {
+			out, err = nil, ErrPicture
+		}
+	}()
 	if err := CheckPicture(file); err != nil {
 		return nil, err
 	}
@@ -63,11 +69,16 @@ func Picture(file, where string, size int) (*image.RGBA, error) {
 		return nil, ErrPicture
 	}
 	defer f.Close()
+	turn := turned(f)
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return nil, ErrPicture
+	}
 	p, _, err := image.Decode(f)
 	if err != nil {
 		return nil, ErrPicture
 	}
-	out := image.NewRGBA(image.Rect(0, 0, wide, tall))
+	p = upright(p, turn)
+	out = image.NewRGBA(image.Rect(0, 0, wide, tall))
 	at := place(p.Bounds().Dx(), p.Bounds().Dy(), where, size)
 	if at.Size() == p.Bounds().Size() {
 		draw.Draw(out, at, p, p.Bounds().Min, draw.Src)
