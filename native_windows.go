@@ -213,6 +213,7 @@ type native struct {
 	g    *guardian
 	page string
 	end  func()
+	calm chan struct{} // closed when what was closed for the air is open again
 }
 
 func (n *native) start(dir string, again bool) {
@@ -243,6 +244,7 @@ func (n *native) start(dir string, again bool) {
 		_ = os.WriteFile(filepath.Join(dir, tellPage), []byte(n.page), 0o600)
 	}
 	go keepAwake(n.ctx, s.Live)
+	n.calm = calmDrive(n.ctx, s, dir)
 }
 
 func (n *native) close() {
@@ -255,6 +257,9 @@ func (n *native) close() {
 	if n.s != nil {
 		n.s.Close()
 		n.s.End()
+	}
+	if n.calm != nil {
+		<-n.calm
 	}
 	n.g.leave()
 }

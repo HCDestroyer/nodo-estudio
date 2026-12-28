@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"nodo/estudio/estudio"
+	"nodo/estudio/machine"
 	"nodo/estudio/mixer"
 	"nodo/estudio/web"
 )
@@ -80,7 +81,7 @@ func open(dir string) (*estudio.Studio, error) {
 	if err != nil {
 		return nil, err
 	}
-	return estudio.Open(estudio.Options{Root: r, Data: filepath.Join(dir, "motor"), Settings: filepath.Join(dir, "estudio.json"), USB: mixer.Child(usb), Startup: startup, Version: version, UI: web.UI(), Log: func(s string) { log.Print(s) }})
+	return estudio.Open(estudio.Options{Root: r, Data: filepath.Join(dir, "motor"), Settings: filepath.Join(dir, "estudio.json"), USB: mixer.Child(usb), Startup: startup, Host: machine.LookHost, Version: version, UI: web.UI(), Log: func(s string) { log.Print(s) }})
 }
 
 func usb(ctx context.Context) *exec.Cmd {

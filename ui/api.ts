@@ -20,7 +20,7 @@ export interface Mic { id: string; name: string; device: string; system?: boolea
 /** Where the person who makes the program listens; nothing of it goes on air. */
 export interface Ears { device: string; name: string; program: boolean }
 export interface Output {
-  address: string; kbps: number; height: number; fps: number; recordOnAir: boolean; folder: string; off: string[]; more: string[]; startup: boolean; autoQuality: boolean; light: boolean; emergencyCut: boolean;
+  address: string; kbps: number; height: number; fps: number; recordOnAir: boolean; folder: string; off: string[]; more: string[]; startup: boolean; autoQuality: boolean; light: boolean; emergencyCut: boolean; keepSync: boolean;
 }
 export interface Network { id: string; extra: boolean; name: string; kind: string; on: boolean; state: string; mbps: number; gives: number; rttMs: number; loss: number; share: number; mb: number }
 export interface Check { id: string; state: "busy" | "ok" | "warn" | "bad"; why?: string; about?: string[]; value?: number }

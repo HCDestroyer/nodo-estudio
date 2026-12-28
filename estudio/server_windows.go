@@ -426,6 +426,15 @@ func (v *Server) do(d deed) (any, error) {
 			w.Open(s.State().Folder)
 		}
 		return nil, nil
+	case "openWindows": // the page of the settings of Windows where something is put right
+		page, ok := map[string]string{"power": "powersleep", "updates": "windowsupdate", "data": "network-status"}[d.ID]
+		if !ok {
+			return nil, errUnknown
+		}
+		if w := v.window(); w != nil {
+			w.Open("ms-settings:" + page)
+		}
+		return nil, nil
 	case "openNodo":
 		n := s.nodo.state()
 		if n == nil {

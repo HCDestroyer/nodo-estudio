@@ -3,8 +3,10 @@ package estudio
 import (
 	"context"
 	"math"
+	"slices"
 	"time"
 
+	"nodo/estudio/machine"
 	"nodo/estudio/uplink"
 )
 
@@ -31,6 +33,7 @@ type Review struct {
 	At      int64   `json:"at"`
 	Running bool    `json:"running"`
 	gives   map[string]float64
+	turn    int
 }
 
 const measureFor = 6 * time.Second
@@ -50,6 +53,10 @@ func (s *Studio) Check() {
 		s.review.Checks = append(s.review.Checks, c)
 	}
 	s.review.At, s.review.Running = time.Now().Unix(), true
+	s.review.turn++
+	if s.opt.Host != nil {
+		go s.checkHost(s.review.turn)
+	}
 	t, err := parseAddress(s.set.Output.Address)
 	if err != nil {
 		why := "address"
@@ -154,6 +161,43 @@ func (s *Studio) checkRoad(t target, r *road) {
 	s.setCheck(server)
 	s.setCheck(nets)
 	s.review.Running = false
+}
+
+// checkHost looks at what Windows may do in the middle of the program. It tells only what is worth doing something about.
+func (s *Studio) checkHost(turn int) {
+	h := s.opt.Host()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.review.turn == turn && s.air == nil {
+		s.review.Checks = append(append([]Check(nil), s.review.Checks...), hostChecks(h, s.nets)...)
+	}
+}
+
+// hostChecks: a connection that is paid by what it carries is only told about with a phone or with several, as on the
+// street. With the cable of an office it does not matter.
+func hostChecks(h machine.Host, nets []uplink.Path) (out []Check) {
+	if h.Battery {
+		out = append(out, Check{ID: "power", State: CheckWarn, Value: float64(h.Percent)})
+	}
+	if h.Restart {
+		out = append(out, Check{ID: "updates", State: CheckWarn})
+	}
+	var free []string
+	used, phone := 0, false
+	for _, n := range nets {
+		if n.Use == uplink.UseOff {
+			continue
+		}
+		used++
+		phone = phone || n.Kind == uplink.KindMobile
+		if slices.Contains(h.Free, n.ID) {
+			free = append(free, n.ID)
+		}
+	}
+	if len(free) > 0 && (used > 1 || phone) {
+		out = append(out, Check{ID: "data", State: CheckWarn, About: free})
+	}
+	return out
 }
 
 func (s *Studio) setCheck(c Check) {

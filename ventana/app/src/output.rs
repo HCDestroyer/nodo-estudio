@@ -158,6 +158,14 @@ impl OutputView {
                 o.startup,
                 |o, v| o.startup = v,
             );
+            turn(
+                ui,
+                cx,
+                "Pausar OneDrive mientras estás al aire",
+                "Así no usa tu internet durante el programa. Se vuelve a abrir solo al terminar.",
+                !o.keep_sync,
+                |o, v| o.keep_sync = !v,
+            );
         });
         part(ui, "Nombre del programa", "", |ui| {
             let name = self.name.get_or_insert_with(|| s.name.clone());

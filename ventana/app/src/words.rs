@@ -189,6 +189,7 @@ pub enum Fix {
     Output,
     Sound,
     Add,
+    Windows,
 }
 
 /// What each check found, in words, and where to put it right.
@@ -238,6 +239,12 @@ pub fn check_words(c: &Check, s: &State) -> (&'static str, String, Option<Fix>) 
             }
         },
         "mixer" => ("Sonido del ATEM", "Todas sus entradas están apagadas: no manda ningún sonido. Enciéndelas en «Sonido», dentro de sus cámaras.".into(), Some(Fix::Live)),
+        "power" => ("Batería", format!("Está sin cargador, al {} %. Conéctalo antes de salir.", num(v, 0)), Some(Fix::Windows)),
+        "updates" => ("Windows", "Tiene una actualización esperando reiniciar. Reinicia antes del programa, o pausa las actualizaciones.".into(), Some(Fix::Windows)),
+        "data" => {
+            let names: Vec<&str> = c.about.iter().map(|id| s.networks.iter().find(|n| n.id == *id).map_or(id.as_str(), |n| n.name.as_str())).collect();
+            ("Datos", format!("Windows puede usar {} para descargar actualizaciones. Enciende «Conexión de uso medido» en sus propiedades.", list(&names)), Some(Fix::Windows))
+        }
         "card" => match why {
             "processor" => ("Tarjeta de video", "No hay una que comprima video: lo hará el procesador.".into(), None),
             "busy" => ("Tarjeta de video", "Está muy ocupada. Cierra otros programas o usa 720p.".into(), None),

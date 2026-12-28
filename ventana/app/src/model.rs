@@ -165,6 +165,7 @@ pub struct Output {
     pub auto_quality: bool,
     pub emergency_cut: bool,
     pub light: bool,
+    pub keep_sync: bool,
     #[serde(flatten)]
     pub rest: Rest,
 }

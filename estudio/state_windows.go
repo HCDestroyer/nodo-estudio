@@ -183,6 +183,13 @@ func (s *Studio) Live() bool {
 	return s.air != nil || s.rec != nil
 }
 
+// WantsCalm says whether what may take the internet from the program has to be closed now.
+func (s *Studio) WantsCalm() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.air != nil && !s.set.Output.KeepSync
+}
+
 // SetOutput changes where the program goes and how. The size of the picture changes at the next start.
 func (s *Studio) SetOutput(o Output) error {
 	s.mu.Lock()

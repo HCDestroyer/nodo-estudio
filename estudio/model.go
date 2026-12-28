@@ -89,7 +89,8 @@ type Output struct {
 	Startup      bool     `json:"startup"` // when Windows starts, it opens and goes on with what was cut
 	AutoQuality  bool     `json:"autoQuality"`
 	EmergencyCut bool     `json:"emergencyCut"`
-	Light        bool     `json:"light"` // for a computer of ten years ago: 720p at 30 and nothing that is not needed
+	KeepSync     bool     `json:"keepSync"` // OneDrive goes on while on air
+	Light        bool     `json:"light"`    // for a computer of ten years ago: 720p at 30 and nothing that is not needed
 }
 
 // Settings is what is kept between runs.

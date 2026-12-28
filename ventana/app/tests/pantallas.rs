@@ -581,3 +581,26 @@ fn a_dialog_does_not_move_once_it_is_seen() {
     s.turn(8);
     assert_eq!(first, place(&s));
 }
+
+#[test]
+fn tells_what_windows_may_do_in_the_middle_of_the_program() {
+    let mut s = Studio::open(1100.0, 1000.0, |v| {
+        v["air"] = Value::Null;
+        v["review"] = json!({ "at": 1, "running": false, "checks": [
+            { "id": "server", "state": "ok" },
+            { "id": "connections", "state": "ok", "value": 22.7 },
+            { "id": "power", "state": "warn", "value": 64 },
+            { "id": "updates", "state": "warn" },
+            { "id": "data", "state": "warn", "about": [v["networks"][0]["id"], "Ethernet 3"] },
+        ] });
+    });
+    s.click("Salir al aire");
+    s.turn(6);
+    assert!(s.asked().iter().any(|v| v["do"] == "check"));
+    s.picture("revision-windows");
+    for (i, id) in ["power", "updates", "data"].into_iter().enumerate() {
+        s.h.get_all_by_label("Abrir en Windows").nth(i).unwrap().click();
+        s.turn(3);
+        assert_eq!(s.deed("openWindows")["id"], id);
+    }
+}

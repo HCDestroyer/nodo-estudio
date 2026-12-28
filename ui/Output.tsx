@@ -63,6 +63,7 @@ export function OutputView({ s }: { s: State }) {
             <Card title="Si algo falla">
               <Toggle label="Pasar a la espera si una cámara se cae" help="Si la escena al aire se queda sin imagen, sale la pantalla de espera en vez de cortarse." on={o.emergencyCut} onChange={(emergencyCut) => set({ emergencyCut })} />
               <Toggle label="Seguir al aire si la computadora se reinicia" help="Al entrar a Windows se abre solo y sigue donde iba. Si lo terminas tú, no vuelve." on={o.startup} onChange={(startup) => set({ startup })} testId="startup" />
+              <Toggle label="Pausar OneDrive mientras estás al aire" help="Así no usa tu internet durante el programa. Se vuelve a abrir solo al terminar." on={!o.keepSync} onChange={(on) => set({ keepSync: !on })} />
             </Card>
             <Card title="Nombre del programa">
               <Field label="Nombre" value={name} onChange={setName} onDone={() => { if (name.trim() && name !== s.name) act("over", { name: name.trim() }).catch(say); }} help="También es el nombre de las grabaciones." testId="program-name" />

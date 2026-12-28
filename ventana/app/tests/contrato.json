@@ -337,6 +337,7 @@
   "startup": true,
   "autoQuality": true,
   "emergencyCut": true,
+  "keepSync": true,
   "light": true
  },
  "ears": {

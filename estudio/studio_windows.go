@@ -16,6 +16,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"nodo/estudio/machine"
 	"nodo/estudio/mixer"
 	"nodo/estudio/motor"
 	"nodo/estudio/uplink"
@@ -33,7 +34,9 @@ type Options struct {
 	// USB talks with an ATEM plugged to this computer; nil when there is no way.
 	// Startup makes Windows open the program when it starts, or not.
 	Startup func(on bool) error
-	USB     func(ctx context.Context, orders <-chan mixer.Order, tell func(mixer.State)) error
+	// Host tells what Windows may do in the middle of a program; nil when it is not looked at.
+	Host func() machine.Host
+	USB  func(ctx context.Context, orders <-chan mixer.Order, tell func(mixer.State)) error
 }
 
 // one is a take that is open.

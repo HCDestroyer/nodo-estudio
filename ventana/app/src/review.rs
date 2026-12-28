@@ -41,8 +41,13 @@ pub fn show(ui: &mut Ui, cx: &mut Cx, sound: &mut Sound) {
                             Fix::Sound => "Elegir sonido",
                             Fix::Output => "Abrir ajustes",
                             Fix::Add => "Agregar escena",
+                            Fix::Windows => "Abrir en Windows",
                         };
                         if Button::secondary(says).clicked(ui) {
+                            if fix == Fix::Windows {
+                                cx.act(json!({ "do": "openWindows", "id": c.id }));
+                                return;
+                            }
                             *cx.view = match fix {
                                 Fix::Output => View::Output,
                                 Fix::Add => View::Add,
