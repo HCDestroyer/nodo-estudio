@@ -1,7 +1,9 @@
 //! What is written or chosen from a list.
 use crate::icons::{self, Icon};
 use crate::look::{fit, font, look, semibold, small};
-use egui::{pos2, vec2, CornerRadius, Frame, Margin, Popup, PopupCloseBehavior, Response, RichText, Role, Sense, Stroke, StrokeKind, TextEdit, Ui, WidgetInfo};
+use egui::{
+    pos2, vec2, CornerRadius, Frame, Margin, Popup, PopupCloseBehavior, Response, RichText, Role, Sense, Stroke, StrokeKind, TextEdit, Ui, ViewportCommand, WidgetInfo,
+};
 
 /// A text field with its words, its help and what is wrong with it.
 #[must_use = "call show()"]
@@ -107,6 +109,7 @@ impl<'a> Field<'a> {
                             edit = edit.char_limit(self.limit);
                         }
                         let r = ui.add(edit).accessible_name(self.label);
+                        edit_menu(ui, &r, self.secret && !shown);
                         if self.secret {
                             let (rect, see) = ui.allocate_exact_size(vec2(22.0, 21.0), Sense::click());
                             icons::paint(
@@ -143,6 +146,29 @@ impl<'a> Field<'a> {
         })
         .inner
     }
+}
+
+/// The menu of the right button. What is hidden is not copied.
+fn edit_menu(ui: &Ui, field: &Response, hidden: bool) {
+    let l = look();
+    Popup::context_menu(field)
+        .width(170.0)
+        .close_behavior(PopupCloseBehavior::CloseOnClick)
+        .frame(Frame::popup(ui.style()).fill(l.overlay).inner_margin(Margin::same(5)))
+        .show(|ui| {
+            ui.spacing_mut().item_spacing.y = 1.0;
+            let mut ask = |name: &str, command: ViewportCommand| {
+                if option(ui, name, false).clicked() {
+                    field.request_focus();
+                    ui.ctx().send_viewport_cmd(command);
+                }
+            };
+            ask("Pegar", ViewportCommand::RequestPaste);
+            if !hidden {
+                ask("Copiar", ViewportCommand::RequestCopy);
+                ask("Cortar", ViewportCommand::RequestCut);
+            }
+        });
 }
 
 /// A number that is written: only digits, kept between two values when the person leaves the field.
