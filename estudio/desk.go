@@ -112,6 +112,8 @@ type desk struct {
 	why    string
 	st     mixer.State
 	now    chosen
+	ours   int       // the last camera that the automation asked for
+	hand   time.Time // when a camera that it did not ask for came on air
 	orders chan mixer.Order
 	wake   chan struct{}
 	moved  func() // another camera is on air or comes next
@@ -197,6 +199,9 @@ func (d *desk) talk(ctx context.Context, want *Mixer) error {
 			go d.moved()
 		}
 		if !d.on || st.Program != d.st.Program {
+			if d.on && st.Program != d.ours {
+				d.hand = time.Now()
+			}
 			d.now = chosen{input: st.Program, at: time.Now()}
 		}
 		d.on, d.why, d.st = true, "", st
@@ -297,6 +302,28 @@ func (d *desk) chosen() chosen {
 	return d.now
 }
 
+// look is what is on air in the mixer, whether it is in the middle of a transition, and whether it answers.
+func (d *desk) look() (chosen, bool, bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.now, d.st.Moving, d.on
+}
+
+// byHand says whether somebody changed the camera at the mixer after some moment: also when the automation was changing it at
+// that same moment, and won.
+func (d *desk) byHand(after time.Time) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.on && d.hand.After(after)
+}
+
+// has says whether the mixer has an input.
+func (d *desk) has(input int) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.on && slices.ContainsFunc(d.st.Inputs, func(i mixer.Input) bool { return i.ID == input })
+}
+
 // next is the camera that comes after the one on air, if the mixer says so.
 func (d *desk) next() (int, bool) {
 	d.mu.Lock()
@@ -331,7 +358,7 @@ func (d *desk) state(t *Take) *MixerState {
 }
 
 // Mix tells the mixer to do something. "take" puts an input on air and leaves in the preview the one that was there, so a
-// cut goes back to it.
+// cut goes back to it; "fade" does the same with the transition of the mixer.
 func (s *Studio) Mix(do string, input int) error { return s.desk.mix(do, input) }
 
 // MixSound opens or closes the sound of an input of the mixer, or changes its volume, in dB.
@@ -343,7 +370,12 @@ func (s *Studio) MixSound(input int, how string, db *float64) error {
 }
 
 func (d *desk) mix(do string, input int) error {
-	if do != "take" {
+	how := mixer.Cut
+	switch do {
+	case "take":
+	case "fade":
+		how = mixer.Auto
+	default:
 		return d.order(mixer.Order{Do: do, Input: input})
 	}
 	if d.chosen().input == input {
@@ -352,5 +384,5 @@ func (d *desk) mix(do string, input int) error {
 	if err := d.order(mixer.Order{Do: mixer.Preview, Input: input}); err != nil {
 		return err
 	}
-	return d.order(mixer.Order{Do: mixer.Cut})
+	return d.order(mixer.Order{Do: how})
 }

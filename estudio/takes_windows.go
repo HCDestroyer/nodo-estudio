@@ -186,6 +186,7 @@ func (s *Studio) AddTake(t Take) (Take, error) {
 		at--
 	}
 	s.set.Takes = slices.Insert(s.set.Takes, at, t)
+	s.set.tidyGroups()
 	s.set.Preview = t.ID
 	s.useDesk()
 	s.e.Do(func() { s.openTake(t); s.cells() })
@@ -248,6 +249,7 @@ func (s *Studio) ChangeTake(n Take) error {
 		}
 	}
 	*t = next
+	s.set.tidyGroups()
 	s.sweep(old)
 	s.useDesk()
 	s.e.Do(func() {

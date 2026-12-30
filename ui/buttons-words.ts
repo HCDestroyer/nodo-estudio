@@ -28,7 +28,7 @@ export function waysOf(s: State, step: Step): Way[] {
     case "go": return [{ name: "Fundiendo", kind: "" }, { name: "Cortando", kind: "cut" }];
     case "graphic": return [{ name: "Alternar", kind: "" }, { name: "Mostrar", kind: "show" }, { name: "Ocultar", kind: "hide" }];
     case "mic": return [{ name: "Alternar", kind: "" }, { name: "Encender", kind: "on" }, { name: "Silenciar", kind: "off" }];
-    case "pilot": return [{ name: "Cambio de cámaras", kind: "cameras" }, { name: "Canal", kind: "channel" }];
+    case "pilot": return [{ name: "Cambio de escenas", kind: "cameras" }, { name: "Cámaras del ATEM", kind: "mixer" }, { name: "Escenas y ATEM", kind: "both" }, { name: "Canal", kind: "channel" }];
     case "play": {
       const g = s.graphics.find((x) => x.id === step.id);
       if (g?.kind === "words") return [{ name: "Página siguiente", kind: "turn", n: 1 }, { name: "Página anterior", kind: "turn", n: -1 }, { name: "Primera página", kind: "page", n: 0 }];

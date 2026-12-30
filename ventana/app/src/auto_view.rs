@@ -1,21 +1,19 @@
 //! What the studio does by itself: it changes cameras, is a channel all day and puts ads.
 use egui::{Context, Ui};
-use reelstore_ui::{ask, body, bold, card, flow, grid, muted, row, rows, semibold, slider, small, tabs, toggle_row, Button, Field, Icon, Kind};
+use reelstore_ui::{ask, body, bold, card, flow, grid, muted, row, rows, semibold, tabs, toggle_row, Button, Field, Icon, Kind};
 use serde_json::{json, Value};
 
 use crate::app::App;
 use crate::auto_bar;
+use crate::auto_plans::{self, entries, takes, Plan};
 use crate::cx::Cx;
 use crate::designs::new_id;
 use crate::graphic_editor::pick;
-use crate::model::{Auto, AutoCameras, Block, Entry, Playlist, State, Take, Voice};
+use crate::model::{Auto, Block, Entry, Playlist};
 use crate::pieces::{page, range, title};
 
-const WAYS: [(&str, &str); 3] = [("", "Con el tiempo de cada una"), ("beat", "Con la música"), ("voice", "Según quién habla")];
 const DAYS: [(i64, &str, &str); 7] =
     [(1, "Lunes", "L"), (2, "Martes", "M"), (3, "Miércoles", "X"), (4, "Jueves", "J"), (5, "Viernes", "V"), (6, "Sábado", "S"), (0, "Domingo", "D")];
-const TIMES: [i64; 31] = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 90, 120, 180, 300, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200, 10800, 14400];
-
 /// Where the files that are chosen go.
 #[derive(Clone)]
 enum To {
@@ -38,22 +36,6 @@ pub struct AutoView {
     tab: &'static str,
 }
 
-/// A time as it is said: 8 s, 2 min, 1 h 30 min.
-fn lasts(v: i64) -> String {
-    let (h, m, s) = (v / 3600, v / 60 % 60, v % 60);
-    let mut out = Vec::new();
-    if h > 0 {
-        out.push(format!("{h} h"));
-    }
-    if m > 0 {
-        out.push(format!("{m} min"));
-    }
-    if s > 0 || out.is_empty() {
-        out.push(format!("{s} s"));
-    }
-    out.join(" ")
-}
-
 /// An hour as it was typed, tidied: 8, 8:5, 0830 and 20:00 are all right.
 fn hour(text: &str) -> Option<String> {
     let text = text.trim();
@@ -68,11 +50,6 @@ fn hour(text: &str) -> Option<String> {
     let read = |t: &str| (matches!(t.len(), 1 | 2) && t.bytes().all(|b| b.is_ascii_digit())).then(|| t.parse::<u32>().ok()).flatten();
     let (h, m) = (read(h)?, read(m)?);
     (h < 24 && m < 60).then(|| format!("{h:02}:{m:02}"))
-}
-
-fn is_video(e: &Entry) -> bool {
-    let end = e.file.rsplit('.').next().unwrap_or_default().to_lowercase();
-    e.file.contains('.') && ["mp4", "webm", "mov", "mkv", "avi", "ts", "m4v"].contains(&end.as_str())
 }
 
 fn entry_of(file: &str) -> Entry {
@@ -100,83 +77,6 @@ fn files(cx: &mut Cx, to: To) {
     });
 }
 
-/// The buttons of the scenes, to be added with a touch.
-fn takes(ui: &mut Ui, label: &str, all: &[&Take]) -> Option<String> {
-    let mut picked = None;
-    ui.label(body(label).font(semibold(14.0)));
-    flow(ui, |ui| {
-        for t in all {
-            if Button::secondary(&t.name).name(&format!("Agregar {}", t.name)).clicked(ui) {
-                picked = Some(t.id.clone());
-            }
-        }
-    });
-    picked
-}
-
-/// What goes on air, in its order.
-fn entries(ui: &mut Ui, s: &State, list: &mut Vec<Entry>, most: i64, open: bool) {
-    let n = list.len();
-    let mut order = None;
-    rows(ui, list.iter_mut().enumerate(), |ui, (i, e)| {
-        let name = if e.take.is_empty() { e.name.clone() } else { s.take(&e.take).map(|t| t.name.clone()).unwrap_or_default() };
-        let icon = if !e.take.is_empty() {
-            Icon::Video
-        } else if is_video(e) {
-            Icon::Film
-        } else {
-            Icon::Image
-        };
-        row(
-            ui,
-            |ui| {
-                ui.spacing_mut().item_spacing.x = 0.0;
-                for (icon, says, by, on) in [(Icon::Trash2, "Quitar", 0, true), (Icon::ArrowDown, "Bajar", 1, i + 1 < n), (Icon::ArrowUp, "Subir", -1, i > 0)] {
-                    if Button::icon_only(icon, &format!("{says} {name}")).enabled(on).clicked(ui) {
-                        order = Some((i, by));
-                    }
-                }
-            },
-            |ui| {
-                ui.label(muted(format!("{}", i + 1)));
-                reelstore_ui::icons::show(ui, icon, 18.0, reelstore_ui::look().muted);
-                ui.add(egui::Label::new(body(&name)).wrap()).on_hover_text(if e.file.is_empty() { &name } else { &e.file });
-            },
-        );
-        if is_video(e) {
-            ui.label(small("Lo que dura el video"));
-            return;
-        }
-        if open && !e.take.is_empty() {
-            let mut until = e.seconds == 0;
-            if toggle_row(ui, "Hasta el próximo horario", None, &mut until).changed() {
-                e.seconds = if until { 0 } else { 600 };
-            }
-        }
-        if e.seconds > 0 {
-            // Near the beginning each step is a second.
-            let last = TIMES.iter().rposition(|t| *t <= most).unwrap_or(0);
-            let near = (0..=last).min_by_key(|t| (TIMES[*t] - e.seconds).abs()).unwrap_or(0);
-            let at = |v: f32| TIMES[(v.round() as usize).min(last)];
-            let id = ui.make_persistent_id("time");
-            let now = e.seconds;
-            let says = |v: f32| lasts(if v.round() as usize == near { now } else { at(v) });
-            if let Some((v, _)) = slider(id, &format!("Tiempo de {name}"), near as f32, 0.0, last as f32).step(1.0).labeled(ui, says) {
-                if v.round() as usize != near {
-                    e.seconds = at(v);
-                }
-            }
-        }
-    });
-    match order {
-        Some((i, 0)) => {
-            list.remove(i);
-        }
-        Some((i, by)) => list.swap(i, (i as i32 + by) as usize),
-        None => {}
-    }
-}
-
 impl AutoView {
     pub fn show(&mut self, ui: &mut Ui, cx: &mut Cx) {
         let now = ui.input(|i| i.time);
@@ -189,12 +89,15 @@ impl AutoView {
         page(ui, 1024.0, |ui| {
             ui.label(body("Automático").font(bold(20.0)));
             auto_bar::show(ui, cx, false);
-            let open = tabs(ui, &["Cámaras", "Canal", "Horarios", "Publicidad"], &mut self.tab);
+            reelstore_ui::flow(ui, |ui| auto_bar::others(ui, cx));
+            let open = tabs(ui, &["Escenas", "ATEM", "Combinado", "Canal", "Horarios", "Publicidad"], &mut self.tab);
             card(ui, |ui| match open {
+                "ATEM" => auto_plans::show(ui, cx, Plan::Mixer, &mut self.a.mixer),
+                "Combinado" => auto_plans::show(ui, cx, Plan::Both, &mut self.a.both),
                 "Canal" => self.channel(ui, cx),
                 "Horarios" => self.blocks(ui),
                 "Publicidad" => self.ads(ui, cx),
-                _ => self.cameras(ui, cx),
+                _ => auto_plans::show(ui, cx, Plan::Scenes, &mut self.a.cameras),
             });
         });
         if self.a != before {
@@ -223,37 +126,6 @@ impl AutoView {
             self.send(cx, 0.0);
         }
         *self = AutoView { tab: self.tab, ..AutoView::default() };
-    }
-
-    fn cameras(&mut self, ui: &mut Ui, cx: &mut Cx) {
-        ui.spacing_mut().item_spacing.y = 14.0;
-        let s = cx.s;
-        let c = &mut self.a.cameras;
-        title(
-            ui,
-            "Cambio de cámaras",
-            "Pasa de una escena a otra: con el tiempo de cada una, con la música o según quién habla. Se salta las que no tengan imagen. Si cambias a mano, se detiene hasta que le digas que siga.",
-            None,
-        );
-        if let Some(w) = pick(ui, "Cuándo cambia", &WAYS, &c.way) {
-            c.way = w.into();
-        }
-        if !c.way.is_empty() {
-            range(ui, "Cada cámara se queda al menos", &mut c.least_sec, 1, 30, 1, |v| format!("{v} s"));
-        }
-        if c.way == "voice" {
-            voices(ui, s, c);
-            return;
-        }
-        entries(ui, s, &mut c.steps, 600, false);
-        let all: Vec<&Take> = s.takes.iter().filter(|t| t.kind != "wait").collect();
-        if let Some(take) = takes(ui, if c.steps.is_empty() { "Toca las escenas en el orden en que van a salir" } else { "Agrega otra" }, &all) {
-            c.steps.push(Entry { take, seconds: 8, ..Entry::default() });
-        }
-        if !c.steps.is_empty() {
-            toggle_row(ui, "En orden al azar", None, &mut c.random);
-            toggle_row(ui, "Cortar en vez de fundir", None, &mut c.cut);
-        }
     }
 
     fn channel(&mut self, ui: &mut Ui, cx: &mut Cx) {
@@ -290,7 +162,7 @@ impl AutoView {
             if l.items.is_empty() {
                 ui.label(muted("Está vacía. Agrega videos, imágenes o escenas: pasan en orden y vuelven a empezar."));
             }
-            entries(ui, s, &mut l.items, 14400, true);
+            entries(ui, s, &mut l.items, 14400, true, true);
             flow(ui, |ui| {
                 if Button::secondary("Agregar videos e imágenes").icon(Icon::Film).clicked(ui) {
                     files(cx, To::List(l.id.clone()));
@@ -404,7 +276,7 @@ impl AutoView {
         ui.spacing_mut().item_spacing.y = 14.0;
         title(ui, "Publicidad", "Con el botón «Publicidad» interrumpe lo que esté al aire y al terminar vuelve a donde iba. En el canal también puede salir sola.", None);
         let ads = &mut self.a.ads;
-        entries(ui, cx.s, &mut ads.items, 120, false);
+        entries(ui, cx.s, &mut ads.items, 120, false, true);
         if Button::secondary("Agregar anuncios").icon(Icon::Film).clicked(ui) {
             files(cx, To::Ads);
         }
@@ -443,34 +315,10 @@ impl AutoView {
     }
 }
 
-/// Which camera shows who speaks in each microphone.
-fn voices(ui: &mut Ui, s: &State, c: &mut AutoCameras) {
-    let mut all: Vec<(&str, &str)> = s.takes.iter().filter(|t| t.kind != "wait").map(|t| (t.id.as_str(), t.name.as_str())).collect();
-    let mics: Vec<_> = s.mics.iter().filter(|m| !m.system).collect();
-    if mics.is_empty() || all.is_empty() {
-        ui.label(body("Agrega una cámara por persona, y en «Sonido» un micrófono para cada una."));
-        return;
-    }
-    all.push(("", "Ninguna"));
-    for m in mics {
-        let now = c.voices.iter().find(|v| v.mic == m.id).map_or("", |v| &v.take);
-        if let Some(t) = pick(ui, &format!("Cuando habla {}", m.name), &all, now) {
-            c.voices.retain(|v| v.mic != m.id);
-            if !t.is_empty() {
-                c.voices.push(Voice { mic: m.id.clone(), take: t.into() });
-            }
-        }
-    }
-    all.pop();
-    all.push(("", "La que esté"));
-    if let Some(t) = pick(ui, "Cuando hablan todos, o nadie", &all, &c.wide) {
-        c.wide = t.into();
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::auto_plans::is_video;
 
     #[test]
     fn reads_the_hour_as_it_is_written() {
@@ -479,13 +327,6 @@ mod tests {
         }
         for text in ["", "24:00", "8:60", "ocho", "8:", "12345", "ñ1:00", "+8"] {
             assert_eq!(hour(text), None, "{text}");
-        }
-    }
-
-    #[test]
-    fn says_how_long_it_lasts() {
-        for (v, want) in [(0, "0 s"), (8, "8 s"), (120, "2 min"), (5400, "1 h 30 min"), (3605, "1 h 5 s")] {
-            assert_eq!(lasts(v), want);
         }
     }
 

@@ -11,12 +11,13 @@ import (
 // Entry is something that goes on air by itself for a while: a file, or a take.
 type Entry struct {
 	Take    string `json:"take,omitempty"`
+	Input   int    `json:"input,omitempty"` // a camera of the ATEM
 	File    string `json:"file,omitempty"`
 	Name    string `json:"name,omitempty"` // of the file
 	Seconds int    `json:"seconds"`        // a video lasts what it lasts; a take of a list with 0 stays until the next block
 }
 
-// Cameras changes from one take to another.
+// Cameras is a plan to change from one take, or one camera of the ATEM, to another.
 type Cameras struct {
 	Steps    []Entry `json:"steps"`
 	Random   bool    `json:"random"`
@@ -25,6 +26,11 @@ type Cameras struct {
 	Voices   []Voice `json:"voices"`
 	Wide     string  `json:"wide"`     // where everyone is seen
 	LeastSec int     `json:"leastSec"` // with the music or the voices: how long each one stays, at least
+	// WideInput is the camera of the ATEM where everyone is seen, in the place of Wide.
+	WideInput int  `json:"wideInput,omitempty"`
+	RestSec   int  `json:"restSec"` // when the same one speaks for so long, everyone is shown for a moment; 0 is never
+	BackSec   int  `json:"backSec"` // after somebody changes by hand, it goes on by itself; 0 is when it is told to
+	Vary      bool `json:"vary"`    // the times are not always the same
 }
 
 // List is what a channel plays, in its order and again from the beginning.
@@ -60,7 +66,9 @@ type Ads struct {
 
 // Auto is what the studio can do by itself.
 type Auto struct {
-	Cameras Cameras `json:"cameras"`
+	Cameras Cameras `json:"cameras"` // among the scenes
+	Mixer   Cameras `json:"mixer"`   // among the cameras of the ATEM
+	Both    Cameras `json:"both"`    // among all of them
 	Channel Channel `json:"channel"`
 	Ads     Ads     `json:"ads"`
 	On      bool    `json:"on"` // the channel was on: it goes on when the program starts again
@@ -76,7 +84,12 @@ func (e Entry) video() bool {
 	return slices.Contains(rolls, strings.ToLower(filepath.Ext(e.File)))
 }
 
+const maxInput = 0xffff
+
 func (e Entry) check(open bool) (Entry, bool) {
+	if e.Input != 0 {
+		return Entry{Input: e.Input, Seconds: clamp(e.Seconds, 1, 24*3600)}, e.Input > 0 && e.Input <= maxInput && e.File == ""
+	}
 	if e.File != "" {
 		e.Take = ""
 		if !filepath.IsAbs(e.File) || !e.video() && !slices.Contains(stays, strings.ToLower(filepath.Ext(e.File))) {
@@ -112,7 +125,7 @@ func (a *Auto) check(has, mic func(id string) bool) error {
 			if !ok {
 				return nil, ErrFile
 			}
-			if e.Take != "" && (!takes || !has(e.Take)) {
+			if e.Input != 0 && !takes || e.Take != "" && (!takes || !has(e.Take)) {
 				continue
 			}
 			out = append(out, e)
@@ -120,11 +133,17 @@ func (a *Auto) check(has, mic func(id string) bool) error {
 		return out, nil
 	}
 	var err error
-	if a.Cameras.Steps, err = tidy(a.Cameras.Steps, false, true, 100); err != nil {
-		return err
+	for _, p := range []struct {
+		c             *Cameras
+		scenes, mixer bool
+	}{{&a.Cameras, true, false}, {&a.Mixer, false, true}, {&a.Both, true, true}} {
+		if p.c.Steps, err = tidy(p.c.Steps, false, true, 100); err != nil {
+			return err
+		}
+		p.c.Steps = slices.DeleteFunc(p.c.Steps, func(e Entry) bool { return e.File != "" })
+		p.c.checkWay(has, mic)
+		p.c.only(p.scenes, p.mixer)
 	}
-	a.Cameras.Steps = slices.DeleteFunc(a.Cameras.Steps, func(e Entry) bool { return e.Take == "" })
-	a.Cameras.checkWay(has, mic)
 	if a.Ads.Items, err = tidy(a.Ads.Items, false, false, 200); err != nil {
 		return err
 	}
@@ -149,6 +168,7 @@ func (a *Auto) check(has, mic func(id string) bool) error {
 		if l.Items, err = tidy(l.Items, true, true, 1000); err != nil {
 			return err
 		}
+		l.Items = slices.DeleteFunc(l.Items, func(e Entry) bool { return e.Input != 0 })
 	}
 	if !known[c.List] {
 		c.List = ""

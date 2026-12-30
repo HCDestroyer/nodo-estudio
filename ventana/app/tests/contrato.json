@@ -95,6 +95,12 @@
    }
   }
  ],
+ "groups": [
+  {
+   "name": "x",
+   "color": "x"
+  }
+ ],
  "mics": [
   {
    "id": "x",
@@ -365,6 +371,7 @@
    "steps": [
     {
      "take": "x",
+     "input": 7,
      "file": "x",
      "name": "x",
      "seconds": 7
@@ -376,11 +383,70 @@
    "voices": [
     {
      "mic": "x",
-     "take": "x"
+     "take": "x",
+     "input": 7
     }
    ],
    "wide": "x",
-   "leastSec": 7
+   "leastSec": 7,
+   "wideInput": 7,
+   "restSec": 7,
+   "backSec": 7,
+   "vary": true
+  },
+  "mixer": {
+   "steps": [
+    {
+     "take": "x",
+     "input": 7,
+     "file": "x",
+     "name": "x",
+     "seconds": 7
+    }
+   ],
+   "random": true,
+   "cut": true,
+   "way": "x",
+   "voices": [
+    {
+     "mic": "x",
+     "take": "x",
+     "input": 7
+    }
+   ],
+   "wide": "x",
+   "leastSec": 7,
+   "wideInput": 7,
+   "restSec": 7,
+   "backSec": 7,
+   "vary": true
+  },
+  "both": {
+   "steps": [
+    {
+     "take": "x",
+     "input": 7,
+     "file": "x",
+     "name": "x",
+     "seconds": 7
+    }
+   ],
+   "random": true,
+   "cut": true,
+   "way": "x",
+   "voices": [
+    {
+     "mic": "x",
+     "take": "x",
+     "input": 7
+    }
+   ],
+   "wide": "x",
+   "leastSec": 7,
+   "wideInput": 7,
+   "restSec": 7,
+   "backSec": 7,
+   "vary": true
   },
   "channel": {
    "lists": [
@@ -391,6 +457,7 @@
      "items": [
       {
        "take": "x",
+       "input": 7,
        "file": "x",
        "name": "x",
        "seconds": 7
@@ -415,6 +482,7 @@
    "items": [
     {
      "take": "x",
+     "input": 7,
      "file": "x",
      "name": "x",
      "seconds": 7
@@ -483,7 +551,8 @@
  "doing": {
   "air": true,
   "record": true,
-  "cameras": true
+  "pilot": "x",
+  "mixer": true
  },
  "has": {
   "x": true
@@ -530,13 +599,72 @@
     "watch": "x",
     "own": true,
     "url": "x",
-    "hasKey": true
+    "hasKey": true,
+    "quality": {
+     "mode": "x",
+     "height": 7,
+     "kbps": 7,
+     "fps": 7,
+     "vertical": true
+    }
    }
   ],
   "links": true,
   "takes": true,
   "opening": true,
-  "closing": true
+  "closing": true,
+  "edit": true,
+  "id": "x",
+  "quality": {
+   "mode": "x",
+   "height": 7,
+   "kbps": 7,
+   "fps": 7,
+   "vertical": true
+  },
+  "privacy": "x",
+  "clip": "x",
+  "text": "x",
+  "whole": true,
+  "broadcasts": [
+   {
+    "id": "x",
+    "name": "x",
+    "state": "x"
+   }
+  ],
+  "saved": [
+   {
+    "id": "x",
+    "name": "x",
+    "platform": "x",
+    "off": true,
+    "words": true,
+    "title": "x",
+    "state": "x",
+    "error": "x",
+    "viewers": 7,
+    "counted": true,
+    "watch": "x",
+    "own": true,
+    "url": "x",
+    "hasKey": true,
+    "quality": {
+     "mode": "x",
+     "height": 7,
+     "kbps": 7,
+     "fps": 7,
+     "vertical": true
+    }
+   }
+  ],
+  "channels": [
+   {
+    "id": "x",
+    "name": "x",
+    "state": "x"
+   }
+  ]
  },
  "panels": [
   {
@@ -556,13 +684,22 @@
   "held": true,
   "ads": true,
   "take": "x",
+  "input": 7,
   "name": "x",
   "next": "x",
   "nextTake": "x",
+  "nextInput": 7,
   "ends": 7,
   "list": "x",
   "block": 7,
   "skipped": "x"
+ },
+ "deskPilot": {
+  "held": true,
+  "wait": true,
+  "input": 7,
+  "next": 7,
+  "ends": 7
  },
  "lit": [
   "x"

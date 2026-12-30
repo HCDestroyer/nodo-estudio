@@ -7,7 +7,6 @@ use crate::cues;
 use crate::cx::Cx;
 use crate::fitting;
 use crate::frame_editor::{movable, FrameEditor};
-use crate::live::groups_of;
 use crate::mixer;
 use crate::model::{Devices, State, Take};
 use crate::page_view::PageView;
@@ -186,7 +185,7 @@ impl TakeEditor {
                 }
                 _ => {
                     Field::new("Nombre de la escena").show(ui, &mut t.name);
-                    group_field(ui, &s.takes, &mut t.group);
+                    group_field(ui, s, &mut t.group);
                     let mut by = 0;
                     row(
                         ui,
@@ -249,18 +248,17 @@ fn camera_sound(ui: &mut egui::Ui, found: Option<&Devices>, t: &mut Take) {
 }
 
 /// In which group a take is kept: one of those there are, or a new one.
-pub fn group_field(ui: &mut egui::Ui, takes: &[Take], value: &mut String) {
+pub fn group_field(ui: &mut egui::Ui, s: &State, value: &mut String) {
     Field::new("Grupo").hint("Cámaras").show(ui, value);
-    let groups = groups_of(takes);
-    if groups.is_empty() {
+    if s.groups.is_empty() {
         ui.label(small("Para encontrarla rápido cuando hay muchas. Puede ir vacío."));
         return;
     }
     flow(ui, |ui| {
-        for g in groups {
+        for g in s.groups.iter().map(|g| &g.name) {
             let on = g == value;
             if Button::new(g).kind(if on { Kind::Lit } else { Kind::Secondary }).small().selected(on).clicked(ui) {
-                *value = if on { String::new() } else { g.to_owned() };
+                *value = if on { String::new() } else { g.clone() };
             }
         }
     });

@@ -12,10 +12,11 @@ const (
 	WayVoice = "voice" // the one who speaks
 )
 
-// Voice says which take shows who speaks in a microphone.
+// Voice says which take, or which camera of the mixer, shows who speaks in a microphone.
 type Voice struct {
-	Mic  string `json:"mic"`
-	Take string `json:"take"`
+	Mic   string `json:"mic"`
+	Take  string `json:"take"`
+	Input int    `json:"input,omitempty"`
 }
 
 const (
@@ -114,33 +115,61 @@ func keysOf[V any](m map[string]V) func(func(string) bool) {
 	}
 }
 
-// voice finds the take of who speaks; everyone is seen in the wide one, if there is.
-func (c *Cameras) voice(who string) string {
+// voice finds where who speaks is seen; everyone, in the wide one, if there is.
+func (c *Cameras) voice(who string) Entry {
 	if who == "*" {
-		return c.Wide
+		return c.wide()
 	}
 	for _, v := range c.Voices {
 		if v.Mic == who {
-			return v.Take
+			return Entry{Take: v.Take, Input: v.Input}
 		}
+	}
+	return Entry{}
+}
+
+// loud leaves only the microphones of the plan.
+func (c *Cameras) loud(db map[string]float32) map[string]float64 {
+	who := map[string]float64{}
+	for _, v := range c.Voices {
+		if d, ok := db[v.Mic]; ok {
+			who[v.Mic] = float64(d)
+		}
+	}
+	return who
+}
+
+// listen is told how loud everything is, and says what it means for a plan: who speaks, a beat, or nothing.
+func (e *ear) listen(c *Cameras, db map[string]float32, now time.Time) string {
+	switch c.Way {
+	case WayBeat:
+		top := float32(-200)
+		for _, v := range db {
+			top = max(top, v)
+		}
+		if e.hits(float64(top), now) {
+			return WayBeat
+		}
+	case WayVoice:
+		return e.speaker(c.loud(db), now)
 	}
 	return ""
 }
 
 func (c *Cameras) checkWay(hasTake, hasMic func(string) bool) {
-	if c.Way != WayBeat && c.Way != WayVoice {
-		c.Way = WayTime
+	c.tidy()
+	if c.WideInput < 0 || c.WideInput > maxInput {
+		c.WideInput = 0
 	}
-	if c.LeastSec == 0 {
-		c.LeastSec = 3
-	}
-	c.LeastSec = clamp(c.LeastSec, 1, 30)
-	if c.Wide != "" && !hasTake(c.Wide) {
+	if c.WideInput != 0 || c.Wide != "" && !hasTake(c.Wide) {
 		c.Wide = ""
 	}
 	out, seen := []Voice{}, map[string]bool{}
 	for _, v := range c.Voices {
-		if hasTake(v.Take) && hasMic(v.Mic) && !seen[v.Mic] {
+		if v.Input != 0 {
+			v.Take = ""
+		}
+		if (v.Input > 0 && v.Input <= maxInput || v.Input == 0 && hasTake(v.Take)) && hasMic(v.Mic) && !seen[v.Mic] {
 			out = append(out, v)
 		}
 		seen[v.Mic] = true
@@ -151,7 +180,7 @@ func (c *Cameras) checkWay(hasTake, hasMic func(string) bool) {
 // ready says whether there is something to change between.
 func (c *Cameras) ready() bool {
 	if c.Way == WayVoice {
-		return len(c.Voices) > 1 || len(c.Voices) == 1 && c.Wide != ""
+		return len(c.faces()) > 1
 	}
 	return len(c.Steps) > 1
 }

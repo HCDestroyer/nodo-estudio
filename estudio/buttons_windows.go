@@ -124,6 +124,14 @@ func (s *Studio) step(t Step) error {
 	case StepPilot:
 		s.mu.Lock()
 		mode := t.Kind
+		if mode == PilotMixer {
+			do := DeskOn
+			if s.deskPilot.on {
+				do = DeskOff
+			}
+			s.mu.Unlock()
+			return s.DeskPilot(do)
+		}
 		if s.pilot.mode == mode {
 			mode = ""
 		}
@@ -189,7 +197,7 @@ func (s *Studio) lit() []string {
 		case StepRecord:
 			on = s.rec != nil
 		case StepPilot:
-			on = s.pilot.mode == t.Kind
+			on = s.pilot.mode == t.Kind || t.Kind == PilotMixer && s.deskPilot.on
 		case StepPlay:
 			g := s.set.graphic(t.ID)
 			on = t.Kind == "clock" && g != nil && g.Watch != nil && g.Watch.On

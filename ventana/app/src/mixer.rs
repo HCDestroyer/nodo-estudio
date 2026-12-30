@@ -36,7 +36,7 @@ fn why(m: &MixerState) -> &'static str {
 }
 
 /// Its own names, and in Spanish those that have a button on every ATEM.
-fn name(i: &MixerInput, all: &[MixerInput]) -> String {
+pub fn name(i: &MixerInput, all: &[MixerInput]) -> String {
     match i.kind.as_str() {
         "black" => "Negro".into(),
         "still" => {

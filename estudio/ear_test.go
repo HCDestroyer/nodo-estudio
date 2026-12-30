@@ -67,9 +67,9 @@ func TestEarKnowsWhoSpeaks(t *testing.T) {
 	if x := say(7, -70, -70); x != "*" {
 		t.Error("nobody speaks:", x)
 	}
-	c := Cameras{Way: "x", Voices: []Voice{{"a", "1"}, {"a", "2"}, {"gone", "1"}, {"b", "2"}}, Wide: "9"}
+	c := Cameras{Way: "x", Voices: []Voice{{Mic: "a", Take: "1"}, {Mic: "a", Take: "2"}, {Mic: "gone", Take: "1"}, {Mic: "b", Take: "2"}}, Wide: "9"}
 	c.checkWay(func(s string) bool { return s == "1" || s == "2" }, func(s string) bool { return s != "gone" })
-	if c.Way != WayTime || len(c.Voices) != 2 || c.Wide != "" || c.LeastSec != 3 || c.voice("b") != "2" || c.voice("*") != "" {
+	if c.Way != WayTime || len(c.Voices) != 2 || c.Wide != "" || c.LeastSec != 3 || c.voice("b").Take != "2" || c.voice("*").some() {
 		t.Errorf("%+v", c)
 	}
 }
@@ -91,7 +91,7 @@ func TestCamerasByEar(t *testing.T) {
 	s.set.Mics = []Mic{{ID: "ana", Name: "Ana"}, {ID: "beto", Name: "Beto"}} // only their levels are used
 	s.mu.Unlock()
 	a := s.State().Auto
-	a.Cameras = Cameras{Way: WayVoice, Cut: true, LeastSec: 1, Wide: ids[2], Voices: []Voice{{"ana", ids[0]}, {"beto", ids[1]}}}
+	a.Cameras = Cameras{Way: WayVoice, Cut: true, LeastSec: 1, Wide: ids[2], Voices: []Voice{{Mic: "ana", Take: ids[0]}, {Mic: "beto", Take: ids[1]}}}
 	if err := s.SetAuto(a); err != nil {
 		t.Fatal(err)
 	}

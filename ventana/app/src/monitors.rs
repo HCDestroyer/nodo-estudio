@@ -13,6 +13,10 @@ const BETWEEN: f32 = 136.0;
 const GAP: f32 = 16.0;
 const TITLE: f32 = 36.0;
 const NARROWEST: f32 = 200.0;
+/// What is always left for the panels under them, which move while the monitors stay. Until the person chooses how tall
+/// the monitors are, there is place for a whole row of scenes.
+const CONTROLS: f32 = 230.0;
+const SCENES: f32 = 340.0;
 
 /// Where the monitors are in this frame, in points; those that do not fit whole are left out.
 #[derive(Default)]
@@ -32,14 +36,25 @@ impl Places {
     }
 
     /// Tells the studio where they go, if it is not where they were. `over` are the things in front of them.
+    /// What is under them is left out of the picture, which goes on moving around it.
     pub fn send(&mut self, cx: &mut crate::link::Link, over: &[Rect], scale: f32, hidden: bool) {
         let mut m = Map::new();
         for (name, r) in &self.now {
-            if hidden || self.moving || r.width() < 8.0 || over.iter().any(|o| o.intersects(*r)) {
+            if hidden || self.moving || r.width() < 8.0 || over.iter().any(|o| o.contains_rect(*r)) {
                 continue;
             }
             let px = |v: f32| (v * scale).round() as i64;
-            m.insert((*name).into(), json!({ "X": px(r.left()), "Y": px(r.top()), "W": px(r.width()), "H": px(r.height()) }));
+            let mut v = json!({ "X": px(r.left()), "Y": px(r.top()), "W": px(r.width()), "H": px(r.height()) });
+            let holes: Vec<Value> = over
+                .iter()
+                .filter(|o| o.intersects(*r))
+                .map(|o| o.intersect(*r).translate(-r.min.to_vec2()))
+                .map(|o| json!({ "X": px(o.left()), "Y": px(o.top()), "W": px(o.width()), "H": px(o.height()) }))
+                .collect();
+            if !holes.is_empty() {
+                v["Holes"] = json!(holes);
+            }
+            m.insert((*name).into(), v);
         }
         let m = Value::Object(m);
         if m != self.last {
@@ -106,18 +121,20 @@ fn screen(ui: &mut Ui, cx: &mut Cx, places: &mut Places, wide: f32, air: bool) {
     places.tall = tall;
 }
 
-/// How wide each monitor is with this much room. `top` is the height that the person chose, in % of the window; 0 is as much as fits.
-fn width(room: f32, window: f32, top: i64) -> f32 {
-    let most = ((room - BETWEEN - 2.0 * GAP) / 2.0).max(NARROWEST);
+/// How wide each monitor is with this much room, `free` of it down. `top` is the height that the person chose, in % of the
+/// window; 0 is as much as fits.
+fn width(room: f32, free: f32, window: f32, top: i64) -> f32 {
+    let under = if top > 0 { CONTROLS } else { SCENES };
+    let most = ((room - BETWEEN - 2.0 * GAP) / 2.0).min((free - under - TITLE - 4.0) * 16.0 / 9.0 + 4.0).max(NARROWEST);
     let want = if top > 0 { (window * top as f32 / 100.0) * 16.0 / 9.0 } else { ((window - 400.0) * 16.0 / 9.0).max(256.0) };
     want.clamp(NARROWEST, most)
 }
 
 pub fn show(ui: &mut Ui, cx: &mut Cx, places: &mut Places, top: i64) {
-    let room = ui.available_width();
+    let (room, free) = (ui.available_width(), ui.available_height());
     let window = ui.ctx().content_rect().height();
-    let wide = width(room, window, top);
-    places.widest = width(room, window, 100);
+    let wide = width(room, free, window, top);
+    places.widest = width(room, free, window, 100);
     let tall = TITLE + (wide - 4.0) * 9.0 / 16.0 + 4.0;
     let all = 2.0 * wide + BETWEEN + 2.0 * GAP;
     let (rect, _) = ui.allocate_exact_size(vec2(room, tall), Sense::hover());
@@ -167,9 +184,20 @@ mod tests {
 
     #[test]
     fn as_wide_as_there_is_room_for() {
-        assert_eq!(width(1400.0, 900.0, 0), (1400.0 - 168.0) / 2.0);
-        assert_eq!(width(1900.0, 700.0, 0), 300.0 * 16.0 / 9.0);
-        assert!((width(1900.0, 900.0, 30) - 480.0).abs() < 0.01);
-        assert_eq!(width(500.0, 700.0, 0), NARROWEST);
+        let free = 2000.0;
+        assert_eq!(width(1400.0, free, 900.0, 0), (1400.0 - 168.0) / 2.0);
+        assert_eq!(width(1900.0, free, 700.0, 0), 300.0 * 16.0 / 9.0);
+        assert!((width(1900.0, free, 900.0, 30) - 480.0).abs() < 0.01);
+        assert_eq!(width(500.0, free, 700.0, 0), NARROWEST);
+    }
+
+    #[test]
+    fn the_panels_always_have_their_place() {
+        for free in [560.0, 700.0, 900.0, 1300.0] {
+            for top in [0, 20, 75, 100] {
+                let tall = TITLE + (width(2400.0, free, free + 100.0, top) - 4.0) * 9.0 / 16.0 + 4.0;
+                assert!(free - tall >= CONTROLS - 0.1, "{free} {top}: {tall}");
+            }
+        }
     }
 }

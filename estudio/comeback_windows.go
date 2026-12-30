@@ -8,9 +8,10 @@ import (
 // Doing is what the studio was doing: it stays in the settings while it does it, so that the next start knows whether the
 // one before was cut.
 type Doing struct {
-	Air     bool `json:"air,omitempty"`
-	Record  bool `json:"record,omitempty"`
-	Cameras bool `json:"cameras,omitempty"` // changing cameras by itself
+	Air     bool   `json:"air,omitempty"`
+	Record  bool   `json:"record,omitempty"`
+	Cameras string `json:"pilot,omitempty"` // changing cameras by itself, and how
+	Mixer   bool   `json:"mixer,omitempty"` // the ones of the ATEM too
 }
 
 func (d Doing) any() bool { return d.Air || d.Record }
@@ -52,8 +53,11 @@ func (s *Studio) ComeBack() error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if d.Cameras && s.pilot.mode == "" {
-		_ = s.startPilot(PilotCameras)
+	if d.Mixer && !s.deskPilot.on {
+		_ = s.startDeskPilot()
+	}
+	if d.Cameras != "" && s.pilot.mode == "" {
+		_ = s.startPilot(d.Cameras)
 	}
 	var err error
 	if d.Air && s.air == nil {

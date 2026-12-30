@@ -1,14 +1,20 @@
 /** Something that goes on air by itself: a file, or a take. */
-export interface Entry { take?: string; file?: string; name?: string; seconds: number }
+export interface Entry { take?: string; input?: number; file?: string; name?: string; seconds: number }
 export interface List { id: string; name: string; random: boolean; items: Entry[] }
 export interface Block { days: number[]; at: string; list: string }
+export interface Cameras { steps: Entry[]; random: boolean; cut: boolean; way: "" | "beat" | "voice"; voices: { mic: string; take?: string; input?: number }[]; wide: string; wideInput?: number; leastSec: number }
 export interface Auto {
-  cameras: { steps: Entry[]; random: boolean; cut: boolean; way: "" | "beat" | "voice"; voices: { mic: string; take: string }[]; wide: string; leastSec: number };
+  cameras: Cameras;
+  /** Among the cameras of the ATEM. */
+  mixer: Cameras;
+  /** Among the scenes and those cameras. */
+  both: Cameras;
   channel: { lists: List[]; list: string; blocks: Block[]; exact: boolean; fade: boolean };
   ads: { items: Entry[]; everyMin: number; count: number };
   on: boolean;
 }
-export interface Pilot { mode: "" | "cameras" | "channel"; held: boolean; ads: boolean; take: string; name: string; next: string; nextTake: string; ends: number; list: string; block: number; skipped: string }
+export interface DeskPilot { held: boolean; wait: boolean; input: number; next: number; ends: number }
+export interface Pilot { mode: "" | "cameras" | "both" | "channel"; held: boolean; ads: boolean; take: string; input: number; name: string; next: string; nextTake: string; nextInput: number; ends: number; list: string; block: number; skipped: string }
 
 const VIDEO = /\.(mp4|webm|mov|mkv|avi|ts|m4v)$/i;
 export const isVideo = (e: Entry) => VIDEO.test(e.file ?? "");

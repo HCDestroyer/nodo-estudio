@@ -85,11 +85,20 @@ pub fn ask(ctx: &Context, title: &str, text: &str, yes: &str, danger: bool) -> O
 
 /// A menu under a button: the position of what was chosen. An empty text is a line between groups.
 pub fn menu(button: &Response, options: &[&str]) -> Option<usize> {
+    choices(Popup::menu(button), button, options)
+}
+
+/// The same, with the other button of the mouse over something.
+pub fn context_menu(over: &Response, options: &[&str]) -> Option<usize> {
+    choices(Popup::context_menu(over), over, options)
+}
+
+fn choices(popup: Popup, button: &Response, options: &[&str]) -> Option<usize> {
     let l = look();
     let mut picked = None;
     let width =
         options.iter().map(|o| button.ctx.fonts_mut(|f| f.layout_no_wrap((*o).to_owned(), crate::look::font(14.0), Color32::WHITE).size().x)).fold(150.0f32, f32::max) + 54.0;
-    Popup::menu(button)
+    popup
         .width(width)
         .gap(4.0)
         .frame(Frame::new().fill(l.overlay).stroke(Stroke::new(1.0, l.border)).corner_radius(CornerRadius::same(l.radius)).inner_margin(Margin::same(5)))

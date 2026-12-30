@@ -2,10 +2,7 @@ package estudio
 
 import (
 	"log"
-	"math/rand/v2"
-	"os"
 	"slices"
-	"sync"
 	"time"
 
 	"nodo/estudio/motor"
@@ -14,6 +11,7 @@ import (
 // What the pilot can be doing.
 const (
 	PilotCameras = "cameras"
+	PilotBoth    = "both" // the scenes and the cameras of the ATEM in the same list
 	PilotChannel = "channel"
 )
 
@@ -33,18 +31,19 @@ type playing struct {
 	asked time.Time // since when it is being opened
 	still time.Time // since when it is stopped in its first picture
 	ready bool      // that picture is there
+	there bool      // the mixer gave its camera
 }
 
 // pilot changes the takes by itself. s.mu guards it.
 type pilot struct {
 	mode    string
 	held    bool // someone took the control: it waits to be told to go on
+	heldAt  time.Time
 	now     *playing
 	next    *playing
 	back    *playing  // what was on air when it was interrupted, to go back to it
 	backAt  time.Time // when that was
-	at      int       // of the list or the cameras
-	order   []int     // when the order is by chance
+	turns   turns     // of the list or the cameras
 	list    string    // of the channel, now
 	since   time.Time // when its block began
 	ads     int       // how many are left of this pause
@@ -67,9 +66,11 @@ type PilotState struct {
 	Held    bool   `json:"held"`
 	Ads     bool   `json:"ads"`
 	Take    string `json:"take"`
+	Input   int    `json:"input"` // the camera of the ATEM
 	Name    string `json:"name"`
 	Next    string `json:"next"`
 	NextID  string `json:"nextTake"`
+	NextIn  int    `json:"nextInput"`
 	Ends    int64  `json:"ends"` // in milliseconds; 0 when it has no end
 	List    string `json:"list"`
 	Block   int64  `json:"block"`   // when the next block begins
@@ -83,13 +84,13 @@ func (p *pilot) state(a *Auto) *PilotState {
 	}
 	st := &PilotState{Mode: p.mode, Held: p.held, Skipped: p.skipped}
 	if n := p.now; n != nil && !p.held {
-		st.Take, st.Name, st.Ads = n.Take, n.Name, n.ad
-		if !n.ends.IsZero() && (n.ad || p.mode != PilotCameras || a.Cameras.Way == WayTime) {
+		st.Take, st.Input, st.Name, st.Ads = n.Take, n.Input, n.Name, n.ad
+		if !n.ends.IsZero() && (n.ad || p.mode == PilotCameras && a.Cameras.Way == WayTime || p.mode == PilotBoth && a.Both.Way == WayTime || p.mode == PilotChannel) {
 			st.Ends = n.ends.UnixMilli()
 		}
 	}
 	if p.next != nil {
-		st.NextID, st.Next = p.next.Take, p.next.Name
+		st.NextID, st.NextIn, st.Next = p.next.Take, p.next.Input, p.next.Name
 	}
 	if p.mode == PilotChannel {
 		if l := c.list(p.list); l != nil {
@@ -113,8 +114,15 @@ func (s *Studio) SetAuto(a Auto) error {
 	}
 	next.Auto.On = s.set.Auto.On
 	s.set.Auto = next.Auto
-	s.pilot.order = nil
+	s.pilot.turns.order, s.deskPilot.turns.order, s.deskPilot.next = nil, nil, 0
 	s.dropNext()
+	if p := &s.deskPilot; p.on {
+		if m := s.plan(); m != nil && m.usesMixer() || !s.set.Auto.Mixer.ready() {
+			s.stopDeskPilot()
+		} else if s.set.Auto.Mixer.Way != WayVoice && p.input != 0 {
+			p.next = s.deskChoose(p.input)
+		}
+	}
 	s.keep()
 	return nil
 }
@@ -134,6 +142,13 @@ func (s *Studio) startPilot(mode string) error {
 		if !a.Cameras.ready() {
 			return ErrEmpty
 		}
+	case PilotBoth:
+		if !a.Both.ready() {
+			return ErrEmpty
+		}
+		if a.Both.usesMixer() {
+			s.stopDeskPilot() // two hands on the same thing
+		}
 	case PilotChannel:
 		if s.set.Auto.Channel.empty() {
 			return ErrEmpty
@@ -143,12 +158,14 @@ func (s *Studio) startPilot(mode string) error {
 	}
 	s.stopPilot()
 	p.ear, p.cue = ear{}, ""
-	p.mode, p.at, p.adsDone, p.skipped = mode, -1, time.Now(), ""
+	p.mode, p.turns, p.adsDone, p.skipped = mode, turns{at: -1}, time.Now(), ""
 	if mode == PilotChannel {
 		p.list, p.since = a.Channel.now(time.Now())
 	}
 	a.On = mode == PilotChannel
-	s.set.Doing.Cameras = mode == PilotCameras
+	if s.set.Doing.Cameras = ""; mode == PilotCameras || mode == PilotBoth {
+		s.set.Doing.Cameras = mode
+	}
 	s.keep()
 	return nil
 }
@@ -167,7 +184,7 @@ func (s *Studio) stopPilot() {
 	for _, x := range []*playing{p.now, p.back} {
 		s.drop(x)
 	}
-	p.mode, p.held, p.now, p.back, p.ads, p.failed, p.rest, p.order = "", false, nil, nil, 0, 0, time.Time{}, nil
+	p.mode, p.held, p.now, p.back, p.ads, p.failed, p.rest, p.turns = "", false, nil, nil, 0, 0, time.Time{}, turns{at: -1}
 }
 
 // PilotNext goes to what comes next without waiting; PilotOn goes on after someone took the control.
@@ -253,6 +270,10 @@ func (s *Studio) comeBack(now time.Time) {
 	if err := s.goTo(b.id, s.pilotCuts()); err != nil {
 		return
 	}
+	if b.Input != 0 {
+		b.began, b.there, b.still = now, false, time.Time{}
+		_ = s.turnDesk(b.Input, true)
+	}
 	s.drop(was)
 	s.dropNext()
 	if b.File != "" {
@@ -270,6 +291,9 @@ func (s *Studio) comeBack(now time.Time) {
 // byHand is called before a person changes what is on air.
 func (s *Studio) byHand(id string) {
 	p := &s.pilot
+	if p.held {
+		p.heldAt = time.Now()
+	}
 	if p.now == nil || p.held || id == p.now.id {
 		return
 	}
@@ -283,14 +307,14 @@ func (s *Studio) byHand(id string) {
 		p.now = nil
 	}
 	s.dropNext()
-	if p.held = p.mode != ""; !p.held {
+	if p.held, p.heldAt = p.mode != "", time.Now(); !p.held {
 		p.back = nil
 	}
 }
 
 func (s *Studio) pilotCuts() bool {
-	if s.pilot.mode == PilotCameras {
-		return s.set.Auto.Cameras.Cut
+	if c := s.plan(); c != nil {
+		return c.Cut
 	}
 	return !s.set.Auto.Channel.Fade
 }
@@ -312,8 +336,8 @@ func (s *Studio) dropNext() {
 	if n := p.next; n != nil && n.ad {
 		p.adAt--
 		p.ads++
-	} else if n != nil && p.at >= 0 {
-		p.at--
+	} else if n != nil && p.turns.at >= 0 {
+		p.turns.at--
 	}
 	s.drop(p.next)
 	p.next, p.due = nil, false
@@ -331,6 +355,7 @@ func (s *Studio) fly() {
 		case now := <-t.C:
 			s.mu.Lock()
 			s.steer(now)
+			s.steerDesk(now)
 			s.followReplay(now)
 			s.mu.Unlock()
 		}
@@ -345,7 +370,11 @@ func (s *Studio) steer(now time.Time) {
 			s.e.Do(func() { s.closeTake(id) })
 		}
 	}
-	if p.held || p.mode == "" && p.now == nil && p.ads == 0 || s.waitsReplay(now) {
+	if p.held {
+		s.goAgain(now)
+		return
+	}
+	if p.mode == "" && p.now == nil && p.ads == 0 || s.waitsReplay(now) {
 		return
 	}
 	if s.hears(now) {
@@ -354,7 +383,7 @@ func (s *Studio) steer(now time.Time) {
 	if p.mode == PilotChannel {
 		c := &s.set.Auto.Channel
 		if list, since := c.now(now); list != p.list || !since.Equal(p.since) {
-			p.list, p.since, p.at, p.order = list, since, -1, nil
+			p.list, p.since, p.turns = list, since, turns{at: -1}
 			s.dropNext()
 			live := p.now != nil && p.now.Take != "" && p.now.Seconds == 0 // it has no end of its own
 			if (c.Exact || live || p.now == nil) && (p.now == nil || !p.now.ad) {
@@ -385,6 +414,10 @@ func (s *Studio) steer(now time.Time) {
 		}
 		return
 	}
+	if s.followDesk(n, now) {
+		s.hold(now)
+		return
+	}
 	if p.due {
 		s.advance(now)
 		return
@@ -401,7 +434,7 @@ func (s *Studio) steer(now time.Time) {
 		p.looked = now
 		p.next = s.choose(now.Add(left))
 	}
-	if left < openAhead {
+	if early := p.next != nil && p.next.Input != 0; left < openAhead && (!early || left < deskEarly) {
 		s.openNext(now)
 		s.getReady(now)
 	}
@@ -415,7 +448,7 @@ func (s *Studio) left(n *playing, now time.Time) (time.Duration, bool) {
 		if n.ends.IsZero() {
 			return 0, false
 		}
-		if o := s.open[n.id]; n.Take != "" && o != nil && !o.good() && now.Sub(o.lostAt) > 2*time.Second && s.pilot.mode == PilotCameras {
+		if o := s.open[n.id]; n.Take != "" && o != nil && !o.good() && now.Sub(o.lostAt) > 2*time.Second && s.plan() != nil {
 			return 0, true // without a picture it does not wait for its time
 		}
 		return n.ends.Sub(now), true
@@ -465,249 +498,9 @@ func (n *playing) stuck(long int64) time.Duration {
 }
 
 func (s *Studio) cannot(n *playing) {
+	if s.pilot.failed++; n.File == "" { // a camera that the mixer did not give
+		return
+	}
 	log.Printf("the file %q cannot be played", n.Name)
 	s.pilot.skipped = n.Name
-	s.pilot.failed++
-}
-
-// entries is where the pilot takes from.
-func (s *Studio) entries() ([]Entry, bool) {
-	p, a := &s.pilot, &s.set.Auto
-	if p.mode == PilotCameras {
-		return a.Cameras.Steps, a.Cameras.Random
-	}
-	if l := a.Channel.list(p.list); p.mode == PilotChannel && l != nil {
-		return l.Items, l.Random
-	}
-	return nil, false
-}
-
-// choose says what goes at a moment; nil when there is nothing that can.
-func (s *Studio) choose(when time.Time) *playing {
-	p, ads := &s.pilot, &s.set.Auto.Ads
-	if p.mode == PilotChannel && p.ads == 0 && ads.EveryMin > 0 && len(ads.Items) > 0 && p.list != "" && when.Sub(p.adsDone) >= time.Duration(ads.EveryMin)*time.Minute {
-		p.ads = ads.Count
-	}
-	for p.ads > 0 && len(ads.Items) > 0 {
-		e := ads.Items[p.adAt%len(ads.Items)]
-		p.adAt++
-		p.ads--
-		p.adsDone = when
-		if s.there(e) {
-			return &playing{Entry: e, ad: true}
-		}
-		if p.slow {
-			break
-		}
-	}
-	p.ads = 0
-	if p.back != nil {
-		return nil
-	}
-	if c := &s.set.Auto.Cameras; p.mode == PilotCameras && c.Way == WayVoice { // only at the beginning
-		first := []string{c.Wide}
-		for _, v := range c.Voices {
-			first = append(first, v.Take)
-		}
-		for _, id := range first {
-			if e := (Entry{Take: id}); id != "" && s.there(e) {
-				return &playing{Entry: e}
-			}
-		}
-		return nil
-	}
-	items, chance := s.entries()
-	n := len(items)
-	for range n {
-		p.at = (p.at + 1) % n
-		i := p.at
-		if chance {
-			if len(p.order) != n || p.at == 0 {
-				last := -1
-				if len(p.order) == n {
-					last = p.order[n-1]
-				}
-				if p.order = rand.Perm(n); n > 1 && p.order[0] == last { // not twice the same
-					p.order[0], p.order[n-1] = p.order[n-1], p.order[0]
-				}
-			}
-			i = p.order[p.at]
-		}
-		e := items[i]
-		if e.Take != "" && n > 1 && p.now != nil && e.Take == p.now.id && p.mode == PilotCameras {
-			continue
-		}
-		if s.there(e) {
-			return &playing{Entry: e}
-		}
-		if e.File != "" && p.slow { // the others are surely there too
-			break
-		}
-	}
-	return nil
-}
-
-// there says whether something can be put on air now.
-func (s *Studio) there(e Entry) bool {
-	if e.Take != "" {
-		o := s.open[e.Take]
-		return o != nil && o.good()
-	}
-	ok, slow := reach(e.File)
-	if s.pilot.slow = slow; !ok {
-		s.pilot.skipped = e.Name
-	}
-	return ok
-}
-
-var reaching sync.Map
-
-// reach says whether a file is there. A disk of the network that went away may take long to answer: the studio does not
-// wait for it.
-func reach(path string) (ok, slow bool) {
-	if _, busy := reaching.LoadOrStore(path, true); busy {
-		return false, true
-	}
-	got := make(chan bool, 1)
-	go func() {
-		st, err := os.Stat(path)
-		reaching.Delete(path)
-		got <- err == nil && !st.IsDir()
-	}()
-	select {
-	case ok = <-got:
-		return ok, false
-	case <-time.After(300 * time.Millisecond):
-		return false, true
-	}
-}
-
-// openNext opens the file that comes, to have it ready.
-func (s *Studio) openNext(now time.Time) {
-	n := s.pilot.next
-	if n == nil || n.id != "" {
-		return
-	}
-	if n.File != "" && !n.video() && !s.photos.soon(n.File) {
-		if n.asked.IsZero() {
-			n.asked = now
-		}
-		return
-	}
-	n.asked = now
-	if n.File == "" {
-		n.id = n.Take
-		return
-	}
-	n.id = "roll-" + random(8)
-	t := Take{ID: n.id, Name: n.Name, Kind: KindVideo, File: n.File, Sound: true, Volume: 100}
-	if !n.video() {
-		t.Kind, t.Sound = KindImage, false
-	}
-	s.e.Do(func() {
-		s.openTake(t)
-		if n.video() {
-			s.open[n.id].src.Active(true) // or it would not open until it is on air
-		}
-	})
-}
-
-// settle is what going back to the first picture takes at least: meanwhile there is none, and on air it would be seen.
-const settle = 200 * time.Millisecond
-
-// getReady stops the file that comes in its first picture. It says whether it is there.
-func (s *Studio) getReady(now time.Time) bool {
-	n := s.pilot.next
-	if n == nil || n.id == "" {
-		return false
-	}
-	if n.ready || n.File == "" {
-		return true
-	}
-	if o := s.open[n.id]; o != nil {
-		s.e.Do(func() {
-			w, _ := o.src.Size()
-			switch {
-			case !n.still.IsZero():
-				n.ready = w > 0 && now.Sub(n.still) > settle || now.Sub(n.still) > 2*time.Second
-			case w == 0:
-			case n.video():
-				o.src.Pause(true)
-				o.src.Seek(0) // now, that nobody sees it
-				n.still = now
-			default:
-				n.ready = true
-			}
-		})
-	}
-	return n.ready
-}
-
-// advance puts on air what comes next. A file that is still opening is waited for, with the last picture of the one before.
-func (s *Studio) advance(now time.Time) {
-	p := &s.pilot
-	if p.next == nil {
-		p.next = s.choose(now)
-	}
-	n := p.next
-	if n == nil {
-		if p.back != nil || p.mode == "" { // the pause is over
-			s.comeBack(now)
-			return
-		}
-		if p.mode == PilotCameras && p.now != nil && s.set.Program == p.now.id { // the others have no picture: this one stays
-			p.now.ends = now.Add(time.Duration(max(p.now.Seconds, 1)) * time.Second)
-			return
-		}
-		was := p.now
-		p.now, p.rest = nil, now.Add(tryAgain)
-		if p.mode == PilotChannel && p.list == "" {
-			p.rest = now.Add(time.Second)
-		}
-		_ = s.goTo("wait", s.pilotCuts())
-		s.drop(was)
-		return
-	}
-	s.openNext(now)
-	if n.File != "" {
-		if !s.getReady(now) {
-			if now.Sub(n.asked) < openMost {
-				p.due = true
-				if p.now == nil {
-					p.now = &playing{Entry: Entry{Take: s.set.Program}, id: s.set.Program, ends: now}
-				}
-				return
-			}
-			s.cannot(n)
-			s.drop(n)
-			p.next, p.due = nil, false // its turn is over
-			if p.failed > 20 {
-				p.failed, p.rest = 0, now.Add(tryAgain)
-			}
-			return
-		}
-	}
-	was := p.now
-	if err := s.goTo(n.id, s.pilotCuts()); err != nil {
-		p.next, p.due = nil, false
-		return
-	}
-	if n.video() {
-		s.e.Do(func() { o := s.open[n.id]; o.src.Pause(false); o.src.Active(false) })
-	}
-	p.now, p.next, p.due, p.looked = n, nil, false, time.Time{}
-	n.began = now
-	if way := s.set.Auto.Cameras.Way; p.mode == PilotCameras && way != WayTime && !n.ad {
-		if way == WayBeat {
-			n.ends = now.Add(beatMost)
-		}
-	} else if n.Seconds > 0 {
-		n.ends = now.Add(time.Duration(n.Seconds) * time.Second)
-	}
-	if !n.video() || was == nil || was.ends.IsZero() || now.Sub(was.began) > 2*time.Second {
-		p.failed = 0
-	}
-	if was != nil && was.id != n.id {
-		s.drop(was)
-	}
 }

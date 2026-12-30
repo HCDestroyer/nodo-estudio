@@ -33,7 +33,7 @@ pub fn words_for(code: &str) -> &'static str {
         "on air" => "Está al aire: pasa antes a otra escena.",
         "not found" => "Ya no está. Puede que lo hayan quitado o movido.",
         "full" => "Ya no caben más. Quita uno para agregar otro.",
-        "too big" => "Esa imagen es demasiado grande: el máximo es de 16 384 píxeles por lado. Redúcela y agrégala otra vez.",
+        "too big" => "Esa imagen es demasiado grande. Redúcela y agrégala otra vez.",
         "file" => "Ese tipo de archivo no sirve. Usa imágenes PNG, JPG, GIF o WebP y videos MP4. Las listas del canal también admiten MOV, MKV, AVI y TS.",
         "invalid" => "Falta algún dato o no es válido.",
         "cannot open" => "No se pudo abrir. Mira si otro programa lo está usando.",
@@ -52,6 +52,11 @@ pub fn words_for(code: &str) -> &'static str {
         "nodo code" => "El enlace venció o ya se usó. Pide otro en el panel.",
         "nodo silent" => "El servidor no contesta. Revisa el enlace y el internet.",
         "nodo wait" => "Demasiados intentos. Espera un minuto.",
+        "nodo user" => "El usuario o la contraseña no son esos.",
+        "nodo wrong" => "Ese código no es, o ya pasó su tiempo. Escribe el que se ve ahora.",
+        "nodo role" => "Tu usuario no puede manejar transmisiones. Pídelo a quien administra el panel.",
+        "nodo old" => "Ese servidor es de una versión anterior: conéctalo con un enlace del panel.",
+        "nodo target" => "No se pudo encender: revisa que haya algún destino activo.",
         "nodo on" => "Está en vivo: apágalo antes de quitarlo.",
         "lost" => "Nodo Estudio no responde.",
         _ => "No se pudo hacer. Inténtalo otra vez.",
@@ -109,9 +114,20 @@ pub enum Tone {
     Bad,
 }
 
+/// How many minutes are left before Facebook ends the video, in the last half hour of the 8 hours it lets one be.
+fn facebook_left(s: &State, since: i64, now: i64) -> Option<i64> {
+    let there = match &s.nodo {
+        Some(n) => n.targets.iter().any(|t| !t.off && t.platform == "facebook"),
+        None => s.output.address.contains("facebook.com"),
+    };
+    let left = 8 * 60 - (now - since) / 60;
+    (there && since > 0 && (-60..=30).contains(&left)).then_some(left)
+}
+
 /// One line that says whether something needs care, and what.
 pub fn health(s: &State) -> (Tone, String) {
     let warn = |t: &str| (Tone::Warn, t.to_owned());
+    let warn_of = |t: String| (Tone::Warn, t);
     if let Some(a) = &s.air {
         if a.ending {
             return (Tone::Good, "Terminando de enviar".into());
@@ -145,6 +161,13 @@ pub fn health(s: &State) -> (Tone, String) {
                 return (Tone::Warn, format!("{}: {}", t.name, target_words(t).short.to_lowercase()));
             }
         }
+        if let Some(left) = facebook_left(s, a.since, crate::clock::now() / 1000) {
+            return warn_of(if left > 0 {
+                format!("Facebook corta los videos a las 8 horas: le quedan {left} min")
+            } else {
+                "Facebook corta los videos a las 8 horas: puede cortar en cualquier momento".into()
+            });
+        }
         let live = s.networks.iter().filter(|n| n.on && n.state == "live").count();
         let by = match live {
             _ if !a.many => String::new(),
@@ -155,6 +178,10 @@ pub fn health(s: &State) -> (Tone, String) {
     }
     if s.nodo.as_ref().is_some_and(|n| n.closing) {
         return warn("Los destinos siguen abiertos: el servidor no contesta");
+    }
+    // The people already see something, and it is not this program: easy to believe that one is on air.
+    if s.nodo.as_ref().is_some_and(|n| n.trouble.is_empty() && !matches!(n.state.as_str(), "" | "off")) {
+        return warn("Los destinos están encendidos, pero tú aún no sales al aire");
     }
     if s.save_error {
         return warn("No se pueden guardar los cambios en este disco");
@@ -305,6 +332,19 @@ mod tests {
         assert_eq!(list(&["Ana", "Luis", "Eva"]), "Ana, Luis y Eva");
         assert_eq!(list(&["Ana"]), "Ana");
         assert_eq!(plain("Cámara ÑÚ"), "camara nu");
+    }
+
+    #[test]
+    fn tells_before_facebook_ends_the_video() {
+        let mut s = State::default();
+        s.output.address = "rtmps://live-api-s.facebook.com:443/rtmp/x".into();
+        assert_eq!(facebook_left(&s, 1000, 1000 + 7 * 3600), None);
+        assert_eq!(facebook_left(&s, 1000, 1000 + 7 * 3600 + 45 * 60), Some(15));
+        assert_eq!(facebook_left(&s, 1000, 1000 + 8 * 3600 + 60), Some(-1));
+        s.nodo = Some(crate::model::Nodo { targets: vec![Target { platform: "facebook".into(), off: true, ..Default::default() }], ..Default::default() });
+        assert_eq!(facebook_left(&s, 1000, 1000 + 8 * 3600), None);
+        s.nodo.as_mut().unwrap().state = "live".into();
+        assert_eq!(health(&s).1, "Los destinos están encendidos, pero tú aún no sales al aire");
     }
 
     #[test]

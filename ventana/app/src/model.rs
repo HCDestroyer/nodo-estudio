@@ -2,6 +2,8 @@
 //! in `rest` and goes back as it came.
 use std::collections::HashMap;
 
+pub use crate::model_nodo::{Nodo, Other, Quality, Target};
+
 pub use crate::mixer_model::{Kept, MixerInput, MixerSound, MixerState, Stills};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
@@ -308,46 +310,6 @@ pub struct Review {
     pub running: bool,
 }
 
-/// A destination of the server this studio is connected to.
-#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct Target {
-    pub id: String,
-    pub name: String,
-    pub platform: String,
-    pub off: bool,
-    pub words: bool,
-    pub title: String,
-    pub state: String,
-    pub error: String,
-    pub viewers: i64,
-    pub counted: bool,
-    pub watch: String,
-    pub own: bool,
-    pub url: String,
-    pub has_key: bool,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
-#[serde(default)]
-pub struct Nodo {
-    pub server: String,
-    pub alone: bool,
-    pub trouble: String,
-    pub known: bool,
-    pub name: String,
-    pub title: String,
-    pub description: String,
-    pub state: String,
-    pub error: String,
-    #[serde(deserialize_with = "list")]
-    pub targets: Vec<Target>,
-    pub links: bool,
-    pub takes: bool,
-    pub opening: bool,
-    pub closing: bool,
-}
-
 /// Something that goes on air by itself: a file, or a take.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -358,6 +320,9 @@ pub struct Entry {
     pub file: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub name: String,
+    /// A camera of the ATEM.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub input: i64,
     pub seconds: i64,
 }
 
@@ -385,6 +350,8 @@ pub struct Block {
 pub struct Voice {
     pub mic: String,
     pub take: String,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub input: i64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -399,6 +366,15 @@ pub struct AutoCameras {
     pub voices: Vec<Voice>,
     pub wide: String,
     pub least_sec: i64,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub wide_input: i64,
+    /// When the same one speaks for so long, everyone is seen for a moment.
+    pub rest_sec: i64,
+    /// After a change by hand, it goes on by itself.
+    pub back_sec: i64,
+    pub vary: bool,
+    #[serde(flatten)]
+    pub rest: Rest,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -427,6 +403,10 @@ pub struct AutoAds {
 #[serde(default)]
 pub struct Auto {
     pub cameras: AutoCameras,
+    /// The cameras of the ATEM, on their own.
+    pub mixer: AutoCameras,
+    /// Scenes and cameras of the ATEM in one list.
+    pub both: AutoCameras,
     pub channel: AutoChannel,
     pub ads: AutoAds,
     pub on: bool,
@@ -444,10 +424,31 @@ pub struct Pilot {
     pub name: String,
     pub next: String,
     pub next_take: String,
+    pub input: i64,
+    pub next_input: i64,
     pub ends: i64,
     pub list: String,
     pub block: i64,
     pub skipped: String,
+}
+
+/// The cameras of the ATEM, that change by themselves.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct DeskPilot {
+    pub held: bool,
+    pub wait: bool,
+    pub input: i64,
+    pub next: i64,
+    pub ends: i64,
+}
+
+/// A place for scenes that go together.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Group {
+    pub name: String,
+    pub color: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -599,6 +600,8 @@ pub struct State {
     pub panel: String,
     pub name: String,
     pub takes: Vec<Take>,
+    #[serde(deserialize_with = "list")]
+    pub groups: Vec<Group>,
     pub mics: Vec<Mic>,
     pub preview: String,
     pub program: String,
@@ -631,6 +634,7 @@ pub struct State {
     #[serde(deserialize_with = "list")]
     pub lost_nets: Vec<String>,
     pub pilot: Option<Pilot>,
+    pub desk_pilot: Option<DeskPilot>,
     #[serde(deserialize_with = "list")]
     pub lit: Vec<String>,
     pub mixer: Option<MixerState>,

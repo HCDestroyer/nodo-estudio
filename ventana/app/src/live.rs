@@ -1,26 +1,26 @@
 //! «En vivo»: the monitors, the scenes and the panels around them, as the person arranged them.
-use egui::{pos2, vec2, Context, CornerRadius, Frame, Key, Margin, Rect, Role, ScrollArea, Sense, Stroke, StrokeKind, Ui, WidgetInfo};
-use reelstore_ui::{body, fit, flow, font, grid_fixed, icons, look, muted, semibold, Button, Field, Icon, Kind};
+use egui::{vec2, Context, Frame, Key, Margin, ScrollArea, Sense, Ui};
+use reelstore_ui::{body, flow, icons, look, muted, semibold, Button, Icon, Kind};
 use serde_json::json;
 
 use crate::arrange::Arrange;
 use crate::auto_bar;
 use crate::columns::Grab;
-use crate::cx::{Cx, Twice, View, AIR, AIR_TEXT, TILE_BACK};
+use crate::cx::{Cx, View, AIR_TEXT};
 use crate::mixer::MixerPanel;
 use crate::mixer_stills::MixerStills;
-use crate::model::{Space, State, Take};
+use crate::model::{Space, State};
 use crate::monitors::{self, Places};
 use crate::pads::Pads;
 use crate::prompter::PrompterPanel;
 use crate::replay::{main_replay, replay_now, ReplayPanel};
+use crate::scenes::Scenes;
 use crate::score::Games;
 use crate::songs::Songs;
 use crate::sound::Sound;
 use crate::space;
 use crate::start;
 use crate::take_editor::TakeEditor;
-use crate::words::plain;
 
 #[derive(Default)]
 pub struct Live {
@@ -31,9 +31,7 @@ pub struct Live {
     /// The panel that was opened last goes first: which one of each stack is seen.
     pub recent: Vec<String>,
     arrange: Option<Arrange>,
-    group: String,
-    words: String,
-    twice: Twice,
+    scenes: Scenes,
     pub editor: Option<TakeEditor>,
     pub sound: Sound,
     pub pads: Pads,
@@ -42,17 +40,6 @@ pub struct Live {
     songs: Songs,
     pub prompter: PrompterPanel,
     mixer: MixerPanel,
-}
-
-/// The groups in use, in the order in which their takes are.
-pub fn groups_of(takes: &[Take]) -> Vec<&str> {
-    let mut out: Vec<&str> = Vec::new();
-    for t in takes {
-        if !t.group.is_empty() && !out.contains(&t.group.as_str()) {
-            out.push(&t.group);
-        }
-    }
-    out
 }
 
 impl Live {
@@ -67,12 +54,16 @@ impl Live {
         }
         let space = self.draft.clone().unwrap_or_else(|| cx.s.space.clone());
         self.keys(ui.ctx(), cx);
-        ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-            Frame::new().inner_margin(Margin { left: 20, right: 20, top: 14, bottom: 20 }).show(ui, |ui| {
-                ui.spacing_mut().item_spacing.y = 6.0;
-                monitors::show(ui, cx, places, space.top);
-                self.height_line(ui, cx, places, &space);
-                ui.spacing_mut().item_spacing.y = 16.0;
+        ui.spacing_mut().item_spacing.y = 0.0;
+        // The monitors stay where they are: only what is under them moves.
+        Frame::new().inner_margin(Margin { left: 20, right: 20, top: 14, bottom: 2 }).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 6.0;
+            monitors::show(ui, cx, places, space.top);
+            self.height_line(ui, cx, places, &space);
+        });
+        ScrollArea::vertical().id_salt("panels").auto_shrink(false).show(ui, |ui| {
+            Frame::new().inner_margin(Margin { left: 20, right: 20, top: 8, bottom: 20 }).show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 12.0;
                 if let Some(mut a) = self.arrange.take() {
                     let shown = |id: &str| self.has(cx.s, id);
                     let r = a.show(ui, &space, &shown);
@@ -114,7 +105,10 @@ impl Live {
                 }
             },
             |ui| {
-                let tall = vec2(ui.available_width() - 8.0, 20.0);
+                // What can be started goes here, and the scenes begin as high as they can.
+                ui.spacing_mut().item_spacing.x = 8.0;
+                auto_bar::others(ui, cx);
+                let tall = vec2((ui.available_size_before_wrap().x - 8.0).max(80.0), 20.0);
                 let (r, _) = ui.allocate_exact_size(tall, Sense::hover());
                 let id = ui.make_persistent_id("tall");
                 let by = self.divider(ui, id, r, true, "Alto de los monitores", now);
@@ -149,17 +143,6 @@ impl Live {
         });
     }
 
-    /// The scenes that are seen, with their place among all.
-    fn seen<'a>(&self, s: &'a State) -> Vec<(usize, &'a Take)> {
-        let group = if groups_of(&s.takes).contains(&self.group.as_str()) { self.group.as_str() } else { "" };
-        let words = plain(self.words.trim());
-        s.takes
-            .iter()
-            .enumerate()
-            .filter(|(_, t)| (group.is_empty() || t.group == group) && (words.is_empty() || plain(&format!("{} {}", t.name, t.group)).contains(&words)))
-            .collect()
-    }
-
     /// The keys that work from anywhere of this screen, while nobody writes.
     fn keys(&mut self, ctx: &Context, cx: &mut Cx) {
         if ctx.text_edit_focused() || ctx.memory(|m| m.top_modal_layer().is_some()) || egui::Popup::is_any_open(ctx) {
@@ -178,7 +161,7 @@ impl Live {
         for k in pressed {
             const DIGITS: [Key; 9] = [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::Num6, Key::Num7, Key::Num8, Key::Num9];
             if let Some(n) = DIGITS.iter().position(|d| *d == k) {
-                if let Some((_, t)) = self.seen(s).get(n) {
+                if let Some(t) = self.scenes.nth(s, n) {
                     cx.act(json!({ "do": "prepare", "id": t.id }));
                 }
             } else if k == Key::F {
@@ -219,7 +202,7 @@ impl Live {
                             *cx.view = View::Add;
                         }
                     },
-                    |ui| ui.add(egui::Label::new(muted("Un clic prepara, doble clic pasa al aire")).truncate()),
+                    |ui| ui.add(egui::Label::new(muted("Un clic prepara, doble clic pasa al aire, arrastra para ordenar")).truncate()),
                 );
             }
             "replay" if cx.s.replay.on => {
@@ -231,7 +214,11 @@ impl Live {
 
     pub fn dock(&mut self, ui: &mut Ui, cx: &mut Cx, id: &str, space: &Space) {
         match id {
-            "scenes" => self.scenes(ui, cx, if space.tile > 0 { space.tile } else { space::TILE } as f32),
+            "scenes" => {
+                if let Some(e) = self.scenes.show(ui, cx, if space.tile > 0 { space.tile } else { space::TILE } as f32) {
+                    self.editor = Some(e);
+                }
+            }
             "buttons" => self.pads.show(ui, cx, if space.pad > 0 { space.pad } else { space::PAD } as f32),
             "replay" => self.replay.show(ui, cx),
             "sound" => self.sound.show(ui, cx),
@@ -251,6 +238,7 @@ impl Live {
                 self.editor = Some(e);
             }
         }
+        self.scenes.dialogs(ctx, cx);
         self.sound.dialogs(ctx, cx);
         self.mixer.stills.dialogs(ctx, cx);
         self.pads.dialogs(ctx, cx);
@@ -259,142 +247,6 @@ impl Live {
         self.prompter.dialogs(ctx, cx);
     }
 
-    fn scenes(&mut self, ui: &mut Ui, cx: &mut Cx, tile: f32) {
-        let s = cx.s;
-        let groups = groups_of(&s.takes);
-        if !groups.iter().any(|g| *g == self.group) {
-            self.group.clear();
-        }
-        if !groups.is_empty() {
-            flow(ui, |ui| {
-                for g in std::iter::once("").chain(groups.iter().copied()) {
-                    let n = if g.is_empty() { s.takes.len() } else { s.takes.iter().filter(|t| t.group == g).count() };
-                    let on = g == self.group;
-                    let text = format!("{}  {n}", if g.is_empty() { "Todas" } else { g });
-                    if Button::new(&text).kind(if on { Kind::Primary } else { Kind::Secondary }).small().rows(1).selected(on).clicked(ui) {
-                        self.group = g.to_owned();
-                    }
-                }
-            });
-        }
-        if s.takes.len() > 8 {
-            ui.scope(|ui| {
-                ui.set_max_width(ui.available_width().min(360.0));
-                Field::new("Buscar una escena").hint("Buscar una escena").bare().show(ui, &mut self.words);
-            });
-        } else {
-            self.words.clear();
-        }
-        let seen = self.seen(s);
-        if seen.is_empty() {
-            ui.label(muted("Ninguna escena se llama así."));
-        }
-        let mut edit = None;
-        grid_fixed(ui, seen.len(), tile, 12.0, |ui, n| {
-            let (i, t) = seen[n];
-            if self.tile(ui, cx, t, i, n) {
-                edit = Some(TakeEditor::new(t));
-            }
-        });
-        if edit.is_some() {
-            self.editor = edit;
-        }
-    }
-
-    /// One scene. Says whether its settings were asked for.
-    fn tile(&mut self, ui: &mut Ui, cx: &mut Cx, t: &Take, i: usize, n: usize) -> bool {
-        const FOOT: f32 = 40.0;
-        let l = look();
-        let s = cx.s;
-        let air = t.id == s.program;
-        let ready = t.id == s.preview && !air;
-        let wide = ui.available_width();
-        let tall = (wide * 9.0 / 16.0).round();
-        let (rect, _) = ui.allocate_exact_size(vec2(wide, tall + FOOT), Sense::hover());
-        if !ui.is_rect_visible(rect) {
-            return false;
-        }
-        let round = CornerRadius::same(10);
-        let picture = Rect::from_min_size(rect.min, vec2(wide, tall));
-        let press = ui.interact(picture, ui.make_persistent_id(("take", &t.id)), Sense::click());
-        let enabled = ui.is_enabled();
-        press.widget_info(|| {
-            WidgetInfo::selected(
-                Role::Button,
-                enabled,
-                ready,
-                format!(
-                    "{}{}",
-                    t.name,
-                    if air {
-                        ", al aire"
-                    } else if ready {
-                        ", en previa"
-                    } else {
-                        ""
-                    }
-                ),
-            )
-        });
-        if press.clicked() {
-            if self.twice.press(&t.id, ui.input(|i| i.time)) {
-                cx.act(json!({ "do": "go", "id": t.id }));
-            } else if !air {
-                cx.act(json!({ "do": "prepare", "id": t.id }));
-            }
-        }
-        let p = ui.painter();
-        p.rect_filled(rect, round, TILE_BACK);
-        cx.pics.paint(ui, picture, CornerRadius { nw: 10, ne: 10, sw: 0, se: 0 }, Some(i));
-        if press.hovered() {
-            p.rect_filled(picture, CornerRadius { nw: 10, ne: 10, sw: 0, se: 0 }, egui::Color32::from_white_alpha(10));
-        }
-        if !s.has.get(&t.id).copied().unwrap_or(false) {
-            let (icon, why) = match t.kind.as_str() {
-                "phone" => (Icon::Smartphone, "Esperando al teléfono"),
-                "stream" => (Icon::VideoOff, "Esperando la señal"),
-                _ => (Icon::VideoOff, "Sin imagen"),
-            };
-            p.rect_filled(picture, CornerRadius { nw: 10, ne: 10, sw: 0, se: 0 }, egui::Color32::from_black_alpha(150));
-            let g = fit(ui, why, font(13.0), wide - 12.0, 2);
-            let at = picture.center();
-            icons::paint(p, Rect::from_center_size(at - vec2(0.0, 12.0), vec2(20.0, 20.0)), icon, egui::Color32::WHITE);
-            p.galley(pos2(at.x - g.size().x / 2.0, at.y + 4.0), g, egui::Color32::WHITE);
-        }
-        if air || ready {
-            let (text, ink) = if !ready { (if s.air.is_some() { "Al aire" } else { "Programa" }, AIR_TEXT) } else { ("Previa", l.accent) };
-            let g = p.layout_no_wrap(text.to_owned(), semibold(12.0), ink);
-            let b = Rect::from_min_size(picture.min + vec2(6.0, 6.0), g.size() + vec2(12.0, 5.0));
-            p.rect_filled(b, CornerRadius::same(6), egui::Color32::from_black_alpha(190));
-            p.galley(b.min + vec2(6.0, 2.5), g, ink);
-        }
-        let ring = if air {
-            Stroke::new(3.0, AIR)
-        } else if ready {
-            Stroke::new(3.0, l.accent)
-        } else {
-            Stroke::new(1.0, l.border)
-        };
-        p.rect_stroke(rect, round, ring, StrokeKind::Outside);
-        if press.has_focus() {
-            p.rect_stroke(rect.expand(4.0), CornerRadius::same(13), Stroke::new(2.0, l.foreground), StrokeKind::Outside);
-        }
-        let foot = Rect::from_min_max(pos2(rect.left() + 10.0, picture.bottom()), rect.max);
-        let mut edit = false;
-        let mut ui = ui.new_child(egui::UiBuilder::new().id_salt(("foot", &t.id)).max_rect(foot).layout(egui::Layout::right_to_left(egui::Align::Center)));
-        ui.spacing_mut().item_spacing.x = 6.0;
-        let says = format!("Ajustar {}", t.name);
-        if Button::icon_only(Icon::Ellipsis, &says).height(36.0).clicked(&mut ui) {
-            edit = true;
-        }
-        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-            if n < 9 {
-                monitors::key(ui, &(n + 1).to_string());
-            }
-            ui.add(egui::Label::new(body(&t.name)).truncate());
-        });
-        edit
-    }
 }
 
 /// What goes over the picture, turned on and off.
@@ -407,6 +259,10 @@ fn graphics(ui: &mut Ui, cx: &mut Cx) {
             |ui| {
                 if Button::secondary("Cambiar").clicked(ui) {
                     *cx.view = View::Graphics;
+                }
+                let busy = cx.link.busy("pick") || cx.link.busy("media") || crate::graphics::saving(cx);
+                if Button::ghost("Imagen").name("Agregar una imagen encima").icon(Icon::Plus).enabled(!busy && !s.no_web).clicked(ui) {
+                    crate::graphics::add_picture(cx.link);
                 }
             },
             |ui| ui.label(reelstore_ui::heading("Gráficos en pantalla")),
@@ -441,12 +297,11 @@ pub fn switches(ui: &mut Ui, cx: &mut Cx) {
 fn destinations(ui: &mut Ui, cx: &mut Cx) {
     let Some(n) = cx.s.nodo.as_ref().filter(|n| n.known) else { return };
     let l = look();
-    Frame::new().fill(l.surface).corner_radius(CornerRadius::same(l.radius_card)).inner_margin(Margin::symmetric(16, 8)).show(ui, |ui| {
-        ui.set_width(ui.available_width());
+    ui.scope(|ui| {
         reelstore_ui::row(
             ui,
             |ui| {
-                if Button::ghost("Cambiar").icon(Icon::ExternalLink).small().clicked(ui) {
+                if Button::ghost("Cambiar").name("Cambiar los destinos").icon(Icon::Pencil).small().clicked(ui) {
                     *cx.view = View::Output;
                 }
             },

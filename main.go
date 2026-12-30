@@ -104,13 +104,29 @@ func (q quiet) Write(b []byte) (int, error) {
 	return len(b), err
 }
 
-// logTo keeps this run's log and the one before.
+// logsKept is how many logs of before stay: what explains a cut is looked for days later, with the program opened again.
+const logsKept = 6
+
+// oldLog is the name of a log of before; 1 is the last one.
+func oldLog(dir string, n int) string {
+	if n == 1 {
+		return filepath.Join(dir, "registro-anterior.txt")
+	}
+	return filepath.Join(dir, fmt.Sprintf("registro-anterior-%d.txt", n))
+}
+
+// logTo keeps this run's log and some of the ones before.
 func logTo(dir string) {
 	if os.MkdirAll(dir, 0o700) != nil {
 		return
 	}
 	file := filepath.Join(dir, "registro.txt")
-	_ = os.Rename(file, filepath.Join(dir, "registro-anterior.txt"))
+	if _, err := os.Stat(file); err == nil {
+		for n := logsKept; n > 1; n-- {
+			_ = os.Rename(oldLog(dir, n-1), oldLog(dir, n))
+		}
+		_ = os.Rename(file, oldLog(dir, 1))
+	}
 	if f, err := os.OpenFile(file, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); err == nil {
 		log.SetOutput(quiet{f})
 	}

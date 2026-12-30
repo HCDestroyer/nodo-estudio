@@ -17,7 +17,7 @@ pub use button::{Button, Kind};
 pub use controls::{checkbox, choice, meter, progress, slider, spinner, toggle, toggle_row, Slider};
 pub use field::{number_text, select, Field, Select};
 pub use icons::Icon;
-pub use layers::{ask, menu, toasts, Dialog, Toasts, Tone};
+pub use layers::{ask, context_menu, menu, toasts, Dialog, Toasts, Tone};
 pub use layout::{card, flow, grid, grid_fixed, row, row_of, rows, separator};
 pub use look::{body, bold, fit, font, heading, install, look, muted, semibold, set_look, small, text_width, Look};
 pub use tabs::tabs;

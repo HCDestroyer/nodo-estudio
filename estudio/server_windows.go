@@ -33,7 +33,10 @@ type Desk interface {
 }
 
 // Spot is where a monitor goes, in pixels of the window.
-type Spot struct{ X, Y, W, H int }
+type Spot struct {
+	X, Y, W, H int
+	Holes      []Spot // what is over it, from its corner: there it is not drawn
+}
 
 // Server is the page and its API. The one of this computer can do everything; the phone's, only run the program.
 type Server struct {
@@ -205,6 +208,7 @@ type deed struct {
 	On       bool            `json:"on"`
 	Kind     string          `json:"kind"`
 	IDs      []string        `json:"ids"`
+	Groups   []GroupChange   `json:"groups"`
 	Files    []string        `json:"files"`
 	Take     Take            `json:"take"`
 	Replay   Replay          `json:"replay"`
@@ -236,6 +240,14 @@ type deed struct {
 	Style    Style           `json:"style"`
 	Draft    Draft           `json:"draft"`
 	Monitors map[string]Spot `json:"monitors"`
+	Nodo     NodoChange      `json:"nodo"`
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 var errUnknown = errors.New("unknown")
@@ -263,6 +275,8 @@ func (v *Server) do(d deed) (any, error) {
 	case "pilotOn":
 		s.PilotOn()
 		return nil, nil
+	case "deskPilot":
+		return nil, s.DeskPilot(d.Kind)
 	case "playAds":
 		return nil, s.PlayAds(d.On)
 	case "play":
@@ -313,6 +327,10 @@ func (v *Server) do(d deed) (any, error) {
 		return nil, s.SetAuto(d.Auto)
 	case "order":
 		return nil, s.Order(d.IDs)
+	case "groups":
+		return nil, s.SetGroups(d.Groups)
+	case "gather":
+		return nil, s.Gather(d.IDs, d.Text)
 	case "addMic":
 		return s.AddMic(d.Mic)
 	case "changeMic":
@@ -387,8 +405,23 @@ func (v *Server) do(d deed) (any, error) {
 		return nil, s.NodoWords(d.Text, d.More)
 	case "nodoTarget":
 		return nil, s.NodoTarget(d.ID, d.On)
+	case "nodoSign":
+		return nil, s.SignNodo(d.Text, d.More, deref(d.Key), deref(d.Name))
+	case "nodoUse":
+		return nil, s.NodoUse(d.ID)
+	case "nodoNew":
+		return nil, s.NodoNew(d.Text, d.ID)
+	case "nodoRun":
+		return nil, s.NodoRun(d.On)
+	case "nodoSet":
+		return nil, s.NodoSet(d.Nodo)
+	case "nodoClip":
+		if len(d.Files) != 1 {
+			return nil, ErrInvalid
+		}
+		return nil, s.NodoClip(d.Files[0])
 	case "nodoServer":
-		return nil, s.NodoServer(d.ID, d.Text, d.More, d.Key)
+		return nil, s.NodoServer(d.ID, d.Kind, d.Text, d.More, d.Key)
 	case "nodoServerOut":
 		return nil, s.NodoServerOut(d.ID)
 	case "check":

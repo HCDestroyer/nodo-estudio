@@ -34,6 +34,22 @@ pub fn save(cx: &mut Cx, mut g: Graphic, name: &str, show: bool) {
     });
 }
 
+/// Asks for a picture and leaves it among the graphics, ready to be shown with a touch. It does not go on air by itself.
+pub fn add_picture(link: &mut crate::link::Link) {
+    crate::media::bring(link, "logo", |app, items| {
+        for x in items {
+            let mut g = fresh("logo", None);
+            let name = x.name.rsplit_once('.').map_or(x.name.as_str(), |n| n.0);
+            g.name = name.chars().take(60).collect();
+            if g.name.trim().is_empty() {
+                g.name = kind_name("logo").into();
+            }
+            g.items = vec![x];
+            app.link.then(json!({ "do": "addGraphic", "graphic": g }), |app, _| app.toasts.later("La imagen está en «Gráficos en pantalla». Tócala para mostrarla.", reelstore_ui::Tone::Good));
+        }
+    });
+}
+
 pub fn saving(cx: &Cx) -> bool {
     cx.link.busy("addGraphic") || cx.link.busy("changeGraphic") || cx.link.busy("removeGraphic")
 }

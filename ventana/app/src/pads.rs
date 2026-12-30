@@ -236,7 +236,7 @@ fn ways(s: &State, x: &Step) -> Vec<Way> {
         "take" | "go" => vec![w("Fundiendo", "", 0), w("Cortando", "cut", 0)],
         "graphic" => vec![w("Alternar", "", 0), w("Mostrar", "show", 0), w("Ocultar", "hide", 0)],
         "mic" => vec![w("Alternar", "", 0), w("Encender", "on", 0), w("Silenciar", "off", 0)],
-        "pilot" => vec![w("Cambio de cámaras", "cameras", 0), w("Canal", "channel", 0)],
+        "pilot" => vec![w("Escenas", "cameras", 0), w("ATEM", "mixer", 0), w("Escenas y ATEM", "both", 0), w("Canal", "channel", 0)],
         "play" => {
             let Some(g) = s.graphics.iter().find(|g| g.id == x.id) else { return Vec::new() };
             match (g.kind.as_str(), &g.score) {

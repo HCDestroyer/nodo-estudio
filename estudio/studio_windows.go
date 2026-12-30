@@ -96,6 +96,7 @@ type Studio struct {
 	cut       Doing    // what the last run left without ending
 	beats     atomic.Uint64
 	pilot     pilot
+	deskPilot deskPilot
 	replays   replays
 	panels    map[string]*Panel // those that are not open
 	lostPanel bool              // one could not be read
@@ -122,6 +123,7 @@ type Studio struct {
 	warm      *road // to the server, before the air
 	roadAt    time.Time
 	nets      []uplink.Path
+	diary     diary
 	review    Review
 	fixedNets []uplink.Path // the connections of a test
 	level     levels
@@ -444,6 +446,27 @@ func (s *Studio) Order(ids []string) error {
 	return nil
 }
 
+// SetGroups and Gather change the groups of the scenes, and which ones have each scene.
+func (s *Studio) SetGroups(in []GroupChange) error {
+	return s.grouped(func(n *Settings) error { return n.changeGroups(in) })
+}
+
+func (s *Studio) Gather(ids []string, name string) error {
+	return s.grouped(func(n *Settings) error { return n.gather(ids, name) })
+}
+
+func (s *Studio) grouped(f func(*Settings) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := s.set
+	if err := f(&next); err != nil {
+		return err
+	}
+	s.set.Takes, s.set.Groups = next.Takes, next.Groups
+	s.keep()
+	return nil
+}
+
 // Monitor opens the monitor «preview» or «program» in a window of this program. Not from that window's thread.
 func (s *Studio) Monitor(name string, hwnd uintptr, w, h int) {
 	s.mu.Lock()
@@ -515,6 +538,7 @@ func (s *Studio) watch() {
 			nets, lost = networks(o)
 		}
 		s.mu.Lock()
+		s.diary.awake(now)
 		s.endUse(false)
 		h := s.e.Health()
 		s.pace.look(now, h.Frames, h.Lagged)

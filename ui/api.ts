@@ -1,7 +1,7 @@
 import type { Space } from "./space";
 import { useSyncExternalStore } from "react";
 import type { Graphic } from "./graphics/Graphic";
-import type { Auto, Pilot } from "./auto/types";
+import type { Auto, DeskPilot, Pilot } from "./auto/types";
 import type { Pad } from "./buttons-words";
 import type { PrompterText } from "./Prompter";
 import type { Saver } from "./SaverView";
@@ -40,7 +40,7 @@ export interface Again {
 export interface Panel { id: string; name: string; takes: number; used: number; open: boolean }
 export interface State {
   prompter: PrompterText; buttons: Pad[]; reel: string; lit: string[]; replay: ReplaySettings; again: Again; cut: boolean; lostNets: string[] | null;
-  panel: string; panels: Panel[]; auto: Auto; pilot: Pilot | null;
+  panel: string; panels: Panel[]; auto: Auto; pilot: Pilot | null; deskPilot: DeskPilot | null;
   name: string; takes: Take[]; mics: Mic[]; preview: string; program: string; fadeMs: number; graphics: Graphic[]; designs: Graphic[]; output: Output; ears: Ears; space: Space; earsHeld: boolean;
   has: Record<string, boolean>; air: Air | null; nodo: NodoState | null; mixer: MixerState | null; recording: { since: number; file: string; ending: boolean } | null; networks: Network[];
   review: { checks: Check[] | null; at: number; running: boolean };

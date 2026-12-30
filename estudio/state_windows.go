@@ -23,8 +23,9 @@ type State struct {
 	Cut       bool              `json:"cut"`      // the last run was cut while on air or recording
 	LostNets  []string          `json:"lostNets"` // addresses that another router gave, of no use
 	Pilot     *PilotState       `json:"pilot"`
-	Lit       []string          `json:"lit"`   // the buttons whose thing is on
-	Mixer     *MixerState       `json:"mixer"` // the ATEM
+	DeskPilot *DeskPilotState   `json:"deskPilot"` // the cameras of the ATEM, that change by themselves
+	Lit       []string          `json:"lit"`       // the buttons whose thing is on
+	Mixer     *MixerState       `json:"mixer"`     // the ATEM
 	Recording *RecState         `json:"recording"`
 	Networks  []Network         `json:"networks"`
 	Review    Review            `json:"review"`
@@ -93,6 +94,7 @@ func (s *Studio) State() State {
 	st.Panels = s.panelList()
 	st.Cut, st.LostNets = s.cut.any() && s.air == nil && s.rec == nil, s.lostNets
 	st.Pilot = s.pilot.state(&s.set.Auto)
+	st.DeskPilot = s.deskPilotState()
 	st.Lit, st.Buttons = s.lit(), append([]Button{}, s.set.Buttons...)
 	st.Warming = !s.noWeb && !s.layer.drawn
 	st.Again, st.Replay.Sources = s.replayState(time.Now()), slices.Clone(s.set.Replay.Sources)

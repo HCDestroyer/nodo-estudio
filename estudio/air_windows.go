@@ -117,6 +117,7 @@ func (s *Studio) useNetworks(n []uplink.Path) {
 		n = s.fixedNets
 	}
 	s.nets = n
+	s.diary.networks(n)
 	if s.warm != nil {
 		if time.Since(s.roadAt) > 5*time.Minute { // the check was left halfway
 			go s.warm.close()
@@ -235,6 +236,7 @@ func (s *Studio) startAir() error {
 	}
 	a.out.SetReconnect(0, 1) // this program tries again by itself, for as long as it takes
 	a.open(a.since)
+	log.Printf("on air by %s, at %d kbit/s", t.kind, a.kbps) // not to where: people send this file
 	s.nodo.onAir()
 	s.doing(func(d *Doing) { d.Air = true })
 	if s.set.Output.RecordOnAir && s.rec == nil {
@@ -294,6 +296,8 @@ func (s *Studio) wait(done func() bool) {
 func (s *Studio) finishAir() {
 	a := s.air
 	s.air = nil
+	s.diary.air(nil)
+	log.Printf("the air ended after %v", time.Since(a.since).Round(time.Second))
 	s.doing(func(d *Doing) { d.Air = false })
 	s.leaving.Add(1)
 	go func() {
@@ -361,6 +365,9 @@ func (s *Studio) follow(now time.Time) {
 	a.began = true
 	if now.Sub(a.lastAt) >= time.Second {
 		a.measure(now)
+		if a.road != nil {
+			s.diary.air(a.road.s.Status().Links)
+		}
 	}
 	if a.road != nil && s.set.Output.AutoQuality {
 		s.tune(a, now)
@@ -399,6 +406,9 @@ func (a *air) measure(now time.Time) {
 	}
 	switch {
 	case b > a.lastB:
+		if !a.broken.IsZero() {
+			log.Printf("the air is back after %v", now.Sub(a.broken).Round(time.Second))
+		}
 		a.broken, a.why = time.Time{}, ""
 		a.mbps = float64(b-a.lastB) * 8 / now.Sub(a.lastAt).Seconds() / 1e6
 	case now.Sub(a.since) > slowStart:

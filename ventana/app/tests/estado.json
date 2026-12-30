@@ -6,6 +6,7 @@
 {"id":"video","name":"Presentación","kind":"video","file":"C:/a.mp4","loop":true,"sound":true,"volume":60,"muted":false},
 {"id":"web","name":"Página","kind":"web","url":"https://tv.example","sound":false,"volume":100,"muted":false},
 {"id":"mix","name":"Entrevista","kind":"mix","layout":"side","parts":["cam1","cam2"],"sound":false,"volume":100,"muted":false}],
+"groups":[{"name":"Cámaras","color":"#1f6feb"},{"name":"Videos","color":""}],
 "mics":[{"id":"mic1","name":"Micrófono de la conductora","device":"a","volume":75,"muted":false,"delayMs":40,"listen":true},{"id":"mic2","name":"Esta computadora","device":"b","system":true,"volume":40,"muted":true,"delayMs":0}],
 "preview":"cam2","program":"cam1","fadeMs":600,"fit":"","sizes":{},
 "graphics":[{"id":"names","name":"Nombre de la escena","kind":"lower","on":true,"style":"barra","follow":true,"color":"#b8ff3d","font":"modern","x":5,"y":90,"size":100,"motion":"slide-left","items":[]},

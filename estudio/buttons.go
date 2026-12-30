@@ -51,7 +51,7 @@ const (
 var (
 	stepKinds = map[string][]string{
 		StepTake: {"", "cut"}, StepGo: {"", "cut"}, StepGraphic: {"", "show", "hide"}, StepAgain: {""}, StepAds: {""}, StepMic: {"", "on", "off"},
-		StepRecord: {""}, StepPilot: {PilotCameras, PilotChannel}, StepLink: {"", linkReel}, StepWait: {""},
+		StepRecord: {""}, StepPilot: {PilotCameras, PilotChannel, PilotBoth, PilotMixer}, StepLink: {"", linkReel}, StepWait: {""},
 		StepPlay: {"home", "away", "homeExtra", "awayExtra", "period", "added", "clock", "zero", "turn", "page"},
 	}
 	taken = []string{"F", "C", "R"} // the page uses them

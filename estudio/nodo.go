@@ -45,6 +45,24 @@ type NodoTarget struct {
 	Own      bool   `json:"own"` // a server by its address, that may be changed from here
 	URL      string `json:"url"`
 	HasKey   bool   `json:"hasKey"`
+	// Quality is its own, when it is not the one of the broadcast.
+	Quality *NodoQuality `json:"quality,omitempty"`
+}
+
+// NodoQuality is how the server sends the picture. What is zero is as it comes.
+type NodoQuality struct {
+	Mode     string `json:"mode"` // auto, encode or copy
+	Height   int    `json:"height,omitempty"`
+	Kbps     int    `json:"kbps,omitempty"`
+	FPS      int    `json:"fps,omitempty"`
+	Vertical bool   `json:"vertical,omitempty"`
+}
+
+// NodoOther is a broadcast or a channel of the server, to choose one.
+type NodoOther struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	State string `json:"state"`
 }
 
 // NodoState is the broadcast as the server last told.
@@ -64,6 +82,18 @@ type NodoState struct {
 	Takes       bool         `json:"takes"`   // it waits for a signal like the studio's
 	Opening     bool         `json:"opening"` // the destinations are still to be opened
 	Closing     bool         `json:"closing"` // or to be closed
+	// Edit says that the server lets what follows be changed from here: the ones before 0.19 do not.
+	Edit    bool        `json:"edit"`
+	ID      string      `json:"id"` // "" while no broadcast is chosen
+	Quality NodoQuality `json:"quality"`
+	Privacy string      `json:"privacy"` // public, unlisted, private or "" for the usual one
+	Clip    string      `json:"clip"`    // what plays without a signal: card, a picture of the server, or ""
+	Text    string      `json:"text"`    // of the card
+	// Whole is that the person signed in: they choose among their broadcasts, their destinations and the channels.
+	Whole      bool         `json:"whole"`
+	Broadcasts []NodoOther  `json:"broadcasts"`
+	Saved      []NodoTarget `json:"saved"`
+	Channels   []NodoOther  `json:"channels"`
 }
 
 type nodoAnswer struct {
@@ -78,6 +108,11 @@ var (
 	ErrNodoTarget = errors.New("nodo target")
 	ErrNodoOn     = errors.New("nodo on")
 	ErrNodoWait   = errors.New("nodo wait")
+	ErrNodoUser   = errors.New("nodo user")  // the name or the password is another
+	ErrNodoTwo    = errors.New("nodo two")   // it asks for the code of the phone
+	ErrNodoWrong  = errors.New("nodo wrong") // and that one is not
+	ErrNodoRole   = errors.New("nodo role")
+	ErrNodoOld    = errors.New("nodo old")
 )
 
 const (
@@ -126,50 +161,64 @@ func parseNodo(s string) (server, code string, err error) {
 	return u.Scheme + "://" + u.Host + path, code, nil
 }
 
-func (n *nodo) ask(ctx context.Context, link NodoLink, method, path string, body, out any) error {
+// send makes a request to the server and gives what it answered.
+func (n *nodo) send(ctx context.Context, method, address, key string, body any) (int, []byte, error) {
 	var in io.Reader
-	if body != nil {
+	kind := "application/json"
+	switch x := body.(type) {
+	case nil:
+	case []byte: // a picture
+		in, kind = bytes.NewReader(x), "application/octet-stream"
+	default:
 		b, err := json.Marshal(body)
 		if err != nil {
-			return err
+			return 0, nil, err
 		}
 		in = bytes.NewReader(b)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, link.Server+"/api/v1/studio"+path, in)
+	req, err := http.NewRequestWithContext(ctx, method, address, in)
 	if err != nil {
-		return ErrAddress
+		return 0, nil, ErrAddress
 	}
-	if link.Key != "" {
-		req.Header.Set("Authorization", "Bearer "+link.Key)
+	if key != "" {
+		req.Header.Set("Authorization", "Bearer "+key)
 	}
 	if in != nil {
-		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Content-Type", kind)
 	}
 	r, err := n.c.Do(req)
 	if err != nil {
-		return ErrNodoSilent
+		return 0, nil, ErrNodoSilent
 	}
 	defer r.Body.Close()
 	b, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err != nil {
+		return 0, nil, ErrNodoSilent
+	}
+	return r.StatusCode, b, nil
+}
+
+func (n *nodo) ask(ctx context.Context, link NodoLink, method, path string, body, out any) error {
+	code, b, err := n.send(ctx, method, link.Server+"/api/v1/studio"+path, link.Key, body)
 	switch {
 	case err != nil:
-		return ErrNodoSilent
-	case r.StatusCode == http.StatusUnauthorized:
+		return err
+	case code == http.StatusUnauthorized:
 		return ErrNodoGone
-	case r.StatusCode == http.StatusForbidden:
+	case code == http.StatusForbidden:
 		return ErrNodoCode
-	case r.StatusCode == http.StatusTooManyRequests:
+	case code == http.StatusTooManyRequests:
 		return ErrNodoWait
-	case r.StatusCode == http.StatusConflict:
+	case code == http.StatusConflict:
 		return ErrNodoOn
-	case r.StatusCode == http.StatusNotFound:
+	case code == http.StatusNotFound:
 		return ErrNotFound
-	case r.StatusCode >= 400 && r.StatusCode < 500:
+	case code >= 400 && code < 500:
 		if strings.HasSuffix(path, "/start") {
 			return ErrNodoTarget
 		}
 		return ErrInvalid
-	case r.StatusCode >= 300:
+	case code >= 300:
 		return ErrNodoSilent
 	}
 	if out != nil && json.Unmarshal(b, out) != nil { // something else answers at that address
@@ -195,13 +244,17 @@ func (n *nodo) pair(ctx context.Context, text string) error {
 	if got.Key == "" {
 		return ErrNodoSilent
 	}
+	n.join(NodoLink{Server: server, Key: got.Key}, got.Studio)
+	return nil
+}
+
+func (n *nodo) join(link NodoLink, a nodoAnswer) {
 	n.mu.Lock()
-	n.link, n.st, n.open, n.shut = NodoLink{Server: server, Key: got.Key}, NodoState{}, false, false
+	n.link, n.st, n.open, n.shut = link, NodoState{}, false, false
 	n.turn++
 	turn := n.turn
 	n.mu.Unlock()
-	n.take(turn, got.Studio, nil)
-	return nil
+	n.take(turn, a, nil)
 }
 
 // drop forgets the server, and tells it so.
@@ -449,39 +502,4 @@ func (s *Studio) NodoAlone(alone bool) {
 	s.nodo.open = s.nodo.open && !alone
 	s.nodo.mu.Unlock()
 	s.keepNodo()
-}
-
-// NodoWords changes the title and the description everywhere the server sends to.
-func (s *Studio) NodoWords(title, description string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	return s.nodo.do(ctx, http.MethodPut, "", map[string]any{"title": title, "description": description})
-}
-
-// NodoTarget turns a destination on or off.
-func (s *Studio) NodoTarget(id string, on bool) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	return s.nodo.do(ctx, http.MethodPut, "", map[string]any{"targets": []map[string]any{{"id": id, "off": !on}}})
-}
-
-// NodoServer adds to the broadcast a server given by its address, or changes one. Without a key, the one the server has stays.
-func (s *Studio) NodoServer(id, name, address string, key *string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	body := map[string]any{"name": name, "url": address}
-	if key != nil {
-		body["key"] = *key
-	}
-	if id == "" {
-		return s.nodo.do(ctx, http.MethodPost, "/targets", body)
-	}
-	return s.nodo.do(ctx, http.MethodPut, "/targets/"+url.PathEscape(id), body)
-}
-
-// NodoServerOut removes a server from the broadcast.
-func (s *Studio) NodoServerOut(id string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	return s.nodo.do(ctx, http.MethodDelete, "/targets/"+url.PathEscape(id), nil)
 }

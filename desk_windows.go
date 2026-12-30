@@ -21,6 +21,11 @@ var (
 	procOleInitialize   = ole32.NewProc("OleInitialize")
 	procOleUninitialize = ole32.NewProc("OleUninitialize")
 	procTaskMemFree     = ole32.NewProc("CoTaskMemFree")
+	procSetWindowRgn    = user32.NewProc("SetWindowRgn")
+	gdi32               = windows.NewLazySystemDLL("gdi32.dll")
+	procCreateRectRgn   = gdi32.NewProc("CreateRectRgn")
+	procCombineRgn      = gdi32.NewProc("CombineRgn")
+	procDeleteObject    = gdi32.NewProc("DeleteObject")
 )
 
 const (
@@ -33,6 +38,7 @@ const (
 	swpHide        = 0x0080
 	swpNoMove      = 0x0002
 	swpNoSize      = 0x0001
+	rgnDiff        = 4
 )
 
 // desk is what the window does for the page. The monitors are windows of their own inside this one, over the page: the
@@ -126,6 +132,7 @@ func (d *desk) Place(spots map[string]estudio.Spot) {
 	d.run(func() { // windows are moved from their own thread
 		for name, h := range d.mons {
 			if p, ok := spots[name]; ok && p.W > 0 && p.H > 0 {
+				cutOut(h, p, d.last[name])
 				procSetWindowPos.Call(h, 0, uintptr(p.X), uintptr(p.Y), uintptr(p.W), uintptr(p.H), swpNoActivate|swpShow)
 			} else {
 				procSetWindowPos.Call(h, 0, 0, 0, 0, 0, swpNoActivate|swpHide|swpNoMove|swpNoSize)
@@ -143,6 +150,25 @@ func (d *desk) Place(spots map[string]estudio.Spot) {
 				d.s.SizeMonitor(name, p.W, p.H, on)
 			}
 		}
+	}
+}
+
+// cutOut leaves in a monitor the holes of what is over it: a menu is seen and the picture around it goes on.
+func cutOut(h uintptr, p, was estudio.Spot) {
+	if len(p.Holes) == 0 {
+		if len(was.Holes) > 0 {
+			procSetWindowRgn.Call(h, 0, 1)
+		}
+		return
+	}
+	all, _, _ := procCreateRectRgn.Call(0, 0, uintptr(p.W), uintptr(p.H))
+	for _, o := range p.Holes {
+		x, _, _ := procCreateRectRgn.Call(uintptr(o.X), uintptr(o.Y), uintptr(o.X+o.W), uintptr(o.Y+o.H))
+		procCombineRgn.Call(all, all, x, rgnDiff)
+		procDeleteObject.Call(x)
+	}
+	if ok, _, _ := procSetWindowRgn.Call(h, all, 1); ok == 0 { // it is Windows' now, unless it did not want it
+		procDeleteObject.Call(all)
 	}
 }
 

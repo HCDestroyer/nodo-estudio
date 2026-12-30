@@ -98,6 +98,7 @@ type Settings struct {
 	Panel    string    `json:"panel"` // which of the panels is open
 	Name     string    `json:"name"`
 	Takes    []Take    `json:"takes"`
+	Groups   []Group   `json:"groups"` // of the scenes, in their order
 	Mics     []Mic     `json:"mics"`
 	Preview  string    `json:"preview"`
 	Program  string    `json:"program"`
@@ -142,6 +143,7 @@ func defaults() Settings {
 	s.Auto.Channel.Exact, s.Auto.Ads.Count = true, 1
 	s.Prompter, s.Buttons, s.Styles = firstPrompter(), []Button{}, []Style{}
 	_ = s.checkAuto()
+	s.tidyGroups()
 	return s
 }
 
@@ -161,6 +163,7 @@ func (s *Settings) repair() {
 		}
 	}
 	s.Takes = slices.DeleteFunc(s.Takes, func(t Take) bool { return t.Kind == KindMix && s.checkInputs(&t) != nil })
+	s.tidyGroups()
 	for _, p := range []*string{&s.Preview, &s.Program} {
 		if s.take(*p) == nil {
 			*p = "wait"

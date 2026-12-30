@@ -8,26 +8,29 @@ use crate::nodo::NodoPanel;
 use crate::pieces::wrong;
 use crate::words::words_for;
 
-struct Platform {
-    name: &'static str,
-    url: &'static str,
+pub struct Platform {
+    pub name: &'static str,
+    /// As a server of Nodo calls it.
+    pub id: &'static str,
+    pub url: &'static str,
     host: &'static str,
-    help: &'static str,
+    pub help: &'static str,
 }
 
 /// The platforms a program can go to with a key. The others give their own address: the last one.
-const PLATFORMS: [Platform; 4] = [
-    Platform { name: "YouTube", url: "rtmps://a.rtmps.youtube.com:443/live2", host: "youtube.com", help: "En YouTube Studio: Crear, Emitir en directo, «Clave de emisión»." },
+pub const PLATFORMS: [Platform; 4] = [
+    Platform { name: "YouTube", id: "youtube", url: "rtmps://a.rtmps.youtube.com:443/live2", host: "youtube.com", help: "En YouTube Studio: Crear, Emitir en directo, «Clave de emisión»." },
     Platform {
         name: "Facebook",
+        id: "facebook",
         url: "rtmps://live-api-s.facebook.com:443/rtmp",
         host: "facebook.com",
         help: "En Facebook: Video en vivo, Software de streaming, «Clave de transmisión».",
     },
-    Platform { name: "Twitch", url: "rtmp://live.twitch.tv/app", host: "twitch.tv", help: "En Twitch: Panel de control, Configuración, Stream, «Clave principal»." },
-    Platform { name: "Otro servidor", url: "", host: "-", help: "" },
+    Platform { name: "Twitch", id: "twitch", url: "rtmp://live.twitch.tv/app", host: "twitch.tv", help: "En Twitch: Panel de control, Configuración, Stream, «Clave principal»." },
+    Platform { name: "Otro servidor", id: "custom", url: "", host: "-", help: "" },
 ];
-const OTHER: usize = 3;
+pub const OTHER: usize = 3;
 
 struct Place<'a> {
     platform: usize,
@@ -186,6 +189,9 @@ impl Destination {
 
     pub fn dialogs(&mut self, ctx: &Context, cx: &mut Cx) {
         self.nodo.dialogs(ctx, cx);
+        if let Some(url) = self.nodo.instead.take() {
+            self.one = Some(One { platform: OTHER, url, key: String::new(), wrong: String::new() });
+        }
         let s = cx.s;
         if self.out {
             if let Some(yes) = ask(ctx, &format!("¿Quitar {}?", shown(&s.output.address).0), "Se borra también su clave. Podrás elegir otro destino.", "Quitar", true) {
