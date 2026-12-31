@@ -3,7 +3,7 @@
 Programa libre para producir en vivo desde la computadora: cámaras, capturadoras, mezcladores, sonido y teléfonos como
 cámaras, con vista previa y programa.
 
-> **Estado:** 0.9.2, para Windows 10 y 11 de 64 bits. Está en
+> **Estado:** 0.10.0, para Windows 10 y 11 de 64 bits. Está en
 > [Releases](https://github.com/HCDestroyer/nodo-estudio/releases). Haz un ensayo con tus equipos antes de usarla en un
 > programa importante: las notas de la versión dicen qué falta por probar.
 
@@ -20,9 +20,10 @@ cámaras, con vista previa y programa.
   inclinada o estrella, con línea y luz de uno a seis colores, quieta, que late, que da vueltas o con los colores girando, alrededor
   o solo a los lados. Hay estilos listos y se pueden crear, guardar y modificar los propios. La escena puede tener color de fondo.
 - **Gráficos que salen solos** con una escena o con cada cámara del ATEM, mientras está al aire o mientras es la siguiente.
-- **Hasta 32 escenas en orden:** grupos con nombre y un buscador. Las teclas `1` a `9` siguen a las que se ven.
-- **Cambio automático:** pasa de una cámara a otra con el tiempo de cada una y se salta las que no tengan imagen. Si alguien
-  cambia a mano, espera hasta que le digan que siga.
+- **Hasta 32 escenas en orden:** se arrastran para ordenarlas y para juntarlas en grupos con nombre, y hay un buscador. Las
+  teclas `1` a `9` siguen a las que se ven.
+- **Cambio automático:** pasa de una cámara a otra con el tiempo de cada una y se salta las que no tengan imagen: entre las
+  escenas, entre las cámaras del ATEM o entre todas. Si alguien cambia a mano, espera hasta que le digan que siga.
 - **Canal automático:** listas de videos, imágenes y escenas, cada una a su hora y en sus días, con publicidad cada cierto tiempo
   o con un botón. Un video interrumpido sigue donde iba.
 - **Cámaras por música o por voz:** cambian con los golpes de la música, o muestran a quien habla.
@@ -41,6 +42,7 @@ cámaras, con vista previa y programa.
 - **Gráficos encima de la imagen**, con su biblioteca: tercios inferiores en diez estilos, logo, publicidad (imágenes y
   videos con su orden, tiempo y transición), texto que corre, reloj y páginas web con fondo transparente. Cada uno se
   arrastra a donde haga falta y se enciende con un botón. El nombre de la escena al aire puede salir solo.
+- **Animaciones sin fondo** de los programas de edición (MOV con canal alfa, WebM, GIF, PNG animado) encima de la imagen.
 - **Sonido** de consolas, micrófonos, escenas y de la propia computadora, con medidor, volumen, silencio y retraso por canal.
 - **Audífonos para quien dirige:** escucha una entrada, aunque esté silenciada o fuera del aire, o todo lo que sale. Nada de
   eso pasa al programa.
@@ -54,8 +56,8 @@ cámaras, con vista previa y programa.
 - **Transmite** por SRT, RTMP, HLS, UDP o RTP a cualquier servidor. Si se corta, vuelve a conectar solo y las escenas siguen cambiando.
 - **Varias conexiones a la vez** (cable, Wi‑Fi, datos móviles o varias direcciones de una misma tarjeta) hacia un servidor que lo admita, bajando la calidad cuando
   no alcanza y subiéndola cuando hay lugar.
-- **Un servidor Nodo, desde aquí:** se conecta con un enlace del panel. Título, descripción y destinos se manejan desde el
-  estudio, también los servidores RTMP propios, y «Salir al aire» los abre todos.
+- **Un servidor Nodo, desde aquí:** con tu usuario del panel se manejan todas tus transmisiones, sus destinos, la calidad y la
+  pantalla de espera; con un enlace, solo esa. También los servidores RTMP propios, y «Salir al aire» los abre todos.
 - **Control de un ATEM**, por USB o por red: elegir cámara, cortar y fundir, ver cuál está al aire y poner en pantalla el
   nombre de quien está en ella. Su imagen entra como una cámara más, con su sonido, sin él o solo el sonido. También se
   manejan el sonido de cada una de sus entradas y sus imágenes: cargarlas, ponerlas como Still o sobreponerlas.
@@ -80,7 +82,7 @@ varias conexiones, seguir al aire si la computadora se apaga y repartir la seña
 Hacen falta Go, Node, Rust, Docker (para el instalador) y una copia de OBS Studio 32.2.2 para Windows, descomprimida.
 
 ```bash
-OBS=/ruta/a/obs bash build.sh 0.9.2
+OBS=/ruta/a/obs bash build.sh 0.10.0
 ```
 
 Deja el programa en `build/Nodo Estudio` y el instalador al lado. Se instala para la persona que lo usa, sin permisos de
