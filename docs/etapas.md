@@ -29,10 +29,13 @@
    micrófono o cámara con sonido en el ATEM, quitar y poner su cable al aire, capturadoras, teléfonos y sesiones de horas, y
    corregir lo que aparezca.
    Hecho después de 0.8.0, sin publicar: ajuste de cada entrada al lienzo (completa, llenar, estirar o a mano), que se recuerda.
-10. **Lo aprendido en un programa de horas, hecha, sin publicar:** las escenas se arrastran, se ordenan y se agrupan; la previa y el
+10. **Lo aprendido en un programa de horas, hecha (0.10.0):** las escenas se arrastran, se ordenan y se agrupan; la previa y el
     programa quedan fijos mientras se desplazan los controles; cambio automático de escenas, del ATEM o de los dos en una lista;
     todo lo de una transmisión de un servidor Nodo se maneja desde el estudio; y el registro dice qué pasó con cada corte.
     Las animaciones sin fondo (MOV, MKV, AVI, PNG animado) se ven sobre la imagen, también desde una escena que ya estaba.
-11. **Grabación:** cada cámara en su archivo y clips.
-12. **Más formatos y fuentes:** vertical, radio con imagen, importar escenas de otros programas, tarjetas profesionales y
+11. **Uniones y pantalla verde, hecha, sin publicar:** cámaras unidas por un corte, un degradado o una franja donde se funden;
+    bordes difuminados; y una tela verde, azul o de otro color que desaparece. Probada con imágenes dibujadas; falta una tela y una
+    cámara de verdad.
+12. **Grabación:** cada cámara en su archivo y clips.
+13. **Más formatos y fuentes:** vertical, radio con imagen, importar escenas de otros programas, tarjetas profesionales y
    video de la red local sin configurar (NDI).

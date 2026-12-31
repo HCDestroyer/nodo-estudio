@@ -59,10 +59,21 @@ func inside(b box, w, h float64) box {
 	return box{b[0] + (b[2]-w*k)/2, b[1] + (b[3]-h*k)/2, w * k, h * k}
 }
 
+// spot is its place in a program of wide by high, and to is as far as it reaches when it goes into its neighbours.
+func (p Place) spot(wide, high int) (b, to box) {
+	x, y := float64(wide)/100, float64(high)/100
+	b, g := box{p.X * x, p.Y * y, p.W() * x, p.H() * y}, p.join.grow
+	return b, box{b[0] - g[0]*x, b[1] - g[1]*y, b[2] + (g[0]+g[2])*x, b[3] + (g[1]+g[3])*y}
+}
+
 // sit says where a picture of w by h goes in a program of wide by high.
 func (p Place) sit(w, h, wide, high int) seat {
+	b, to := p.spot(wide, high)
+	return p.within(b, w, h, wide, high).further(b, to, w, h, p.Fit == FitStretch)
+}
+
+func (p Place) within(b box, w, h, wide, high int) seat {
 	x, y := float64(wide)/100, float64(high)/100
-	b := box{p.X * x, p.Y * y, p.W() * x, p.H() * y}
 	pw, ph := float64(w), float64(h)
 	if w <= 0 || h <= 0 {
 		return seat{none: true}
@@ -104,7 +115,7 @@ func share(over, focus float64) (first, last int32) {
 
 // onlyFits is an input as big as the picture, that is not cut nor has anything around it.
 func (p Place) onlyFits() bool {
-	return p.X == 0 && p.Y == 0 && p.Size == 100 && p.Crop == [4]float64{} && p.Look == nil && !p.Hidden
+	return p.X == 0 && p.Y == 0 && p.Size == 100 && p.Crop == [4]float64{} && p.Look == nil && p.Key == nil && !p.Hidden
 }
 
 // fitOf is the way for a new take to be in the picture: the last one that was chosen for those that come.

@@ -21,6 +21,9 @@ pub struct Spot {
     pub locked: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub look: Option<Border>,
+    /// The colour that goes away from it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub key: Option<crate::key::Key>,
     /// How it is in that (see fitting.rs). Then the cut is only of its place, and not of its picture.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub fit: String,
@@ -39,7 +42,7 @@ pub const MOST: f64 = 1000.0;
 
 impl Default for Spot {
     fn default() -> Self {
-        Spot { x: 0.0, y: 0.0, size: 100.0, crop: [0.0; 4], hidden: false, locked: false, look: None, fit: String::new(), focus: [0.0; 2] }
+        Spot { x: 0.0, y: 0.0, size: 100.0, crop: [0.0; 4], hidden: false, locked: false, look: None, key: None, fit: String::new(), focus: [0.0; 2] }
     }
 }
 

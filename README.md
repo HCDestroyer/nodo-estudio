@@ -19,6 +19,10 @@ cámaras, con vista previa y programa.
 - **Formas, bordes y neón:** cada entrada puede ser un recuadro con esquinas redondeadas, círculo, triángulo, rombo, hexágono,
   inclinada o estrella, con línea y luz de uno a seis colores, quieta, que late, que da vueltas o con los colores girando, alrededor
   o solo a los lados. Hay estilos listos y se pueden crear, guardar y modificar los propios. La escena puede tener color de fondo.
+- **Cámaras unidas sin corte (en el código, sin publicar):** las que se tocan de lado terminan en corte, en un degradado corto o fundidas en una franja ancha,
+  del ancho que se elija. Cada entrada puede llevar también los bordes difuminados.
+- **Pantalla verde (en el código, sin publicar):** quita una tela verde, azul o de otro color, tomado con un toque de la propia imagen. Lo que ya viene sin
+  fondo se respeta sin hacer nada.
 - **Gráficos que salen solos** con una escena o con cada cámara del ATEM, mientras está al aire o mientras es la siguiente.
 - **Hasta 32 escenas en orden:** se arrastran para ordenarlas y para juntarlas en grupos con nombre, y hay un buscador. Las
   teclas `1` a `9` siguen a las que se ven.

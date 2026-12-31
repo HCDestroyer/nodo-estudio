@@ -23,8 +23,10 @@ type Look struct {
 	Half       [2]float32
 	Motion     int
 	Sides      int
-	Band       float32 // of a box: how far from its sides the line is still theirs
-	Wide, High float32 // the whole picture
+	Band       float32    // of a box: how far from its sides the line is still theirs
+	Soft       float32    // how far from its edge it is all there
+	Fade       [4]float32 // how wide each side of the box goes from nothing to all: left, top, right and bottom
+	Wide, High float32    // the whole picture
 }
 
 // How the light moves, and where it is.
@@ -174,6 +176,8 @@ func drawShape(n uintptr) {
 	// Every movement comes to its beginning once a minute, so the numbers stay small and nothing jumps.
 	at := float32(uint64(call("obs_get_video_frame_time"))%60_000_000_000) / 1e9
 	set("way", [4]float32{at, float32(l.Motion), float32(l.Sides), l.Band})
+	set("fade", l.Fade)
+	set("soft", [4]float32{l.Soft})
 	call("gs_blend_state_push")
 	call("gs_blend_function", 1, 5) // what comes out is multiplied by its own transparency already
 	call("obs_source_process_filter_end", x.source, g.effect, uintptr(l.Wide), uintptr(l.High))
@@ -196,7 +200,7 @@ func loadShapes() bool {
 		return false
 	}
 	g.param = map[string]uintptr{}
-	for _, n := range []string{"size", "p01", "p23", "p45", "p67", "p89", "c0", "c1", "c2", "c3", "c4", "c5", "light", "box", "way"} {
+	for _, n := range []string{"size", "p01", "p23", "p45", "p67", "p89", "c0", "c1", "c2", "c3", "c4", "c5", "light", "box", "way", "fade", "soft"} {
 		g.param[n] = call("gs_effect_get_param_by_name", g.effect, uintptr(unsafe.Pointer(str(n))))
 	}
 	return true
@@ -222,6 +226,8 @@ uniform float4 c5;
 uniform float4 light;
 uniform float4 box;
 uniform float4 way;
+uniform float4 fade;
+uniform float4 soft;
 
 sampler_state smooth_one {
 	Filter   = Linear;
@@ -297,6 +303,11 @@ float4 Paint(VertData v) : TARGET
 		return float4(0.0, 0.0, 0.0, 0.0); // no light comes here
 	float d = Distance(p);
 	float inside = saturate(0.5 - d);
+	if (soft.x > 0.0)
+		inside *= smoothstep(0.0, soft.x, -d);
+	float4 from = float4(p - box.xy + box.zw, box.xy + box.zw - p); // each side: left, top, right and bottom
+	float4 come = smoothstep(0.0, 1.0, saturate(from / max(fade, 0.0001)));
+	inside *= come.x * come.y * come.z * come.w;
 	float4 o = image.SampleLevel(smooth_one, v.uv, 0.0);
 	o = float4(Linear(o.rgb), o.a) * inside;
 

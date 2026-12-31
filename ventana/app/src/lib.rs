@@ -23,6 +23,7 @@ mod graphic_editor;
 mod graphics;
 mod groups;
 mod header;
+mod key;
 pub mod link;
 mod live;
 mod media;

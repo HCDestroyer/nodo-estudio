@@ -20,7 +20,7 @@ func (s *Studio) openTake(t Take) {
 	full := motor.Rect{W: float32(v.Width), H: float32(v.Height)}
 	switch t.Kind {
 	case KindMix:
-		s.arrange(o.scene, &o.parts, t.Parts, t.Places, t.Back, s.part)
+		s.arrange(o.scene, &o.parts, t.Parts, t.Places, t.Back, t.Blend, s.part)
 		return
 	case KindWait:
 		o.src = motor.NewSource("color_source_v3", t.ID, motor.Settings{"color": 0xff0f0c0b, "width": v.Width, "height": v.Height})
@@ -60,7 +60,7 @@ func (s *Studio) input(t Take) (string, motor.Settings) {
 		if movesIn(t.File) == movingPNG {
 			return "ffmpeg_source", motor.Settings{"is_local_file": true, "local_file": filepath.ToSlash(t.File), "looping": true, "hw_decode": false, "restart_on_activate": false, "clear_on_media_end": false}
 		}
-		return "image_source", motor.Settings{"file": filepath.ToSlash(s.photos.open(t.File))}
+		return "image_source", motor.Settings{"file": filepath.ToSlash(s.photos.open(t.File)), "linear_alpha": true} // or what is half seen gets a dark edge
 	case KindWeb:
 		return s.webTake(t)
 	case KindSaver:

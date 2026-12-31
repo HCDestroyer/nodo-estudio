@@ -7,6 +7,7 @@ use crate::add_camera::AddCamera;
 use crate::cx::{Cx, View};
 use crate::fitting;
 use crate::frame_editor::{spots_of, FrameEditor};
+use crate::key::joint;
 use crate::model::{Device, Devices};
 use crate::pieces::{note, page, title, wrong};
 use crate::saver::SaverForm;
@@ -52,6 +53,7 @@ pub struct AddView {
     sound: bool,
     wrong: String,
     layout: usize,
+    blend: f64,
     parts: Vec<String>,
     camera: AddCamera,
     pub saver: SaverForm,
@@ -335,15 +337,19 @@ impl AddView {
                 }
             }
         });
+        if id != "corner" {
+            joint(ui, &mut self.blend, &spots_of(self.layout));
+        }
+        let blend = if id == "corner" { 0.0 } else { self.blend };
         flow(ui, |ui| {
             let left = boxes.len() - self.parts.len();
             if Button::new("Agregar escena").enabled(!busy && left == 0).clicked(ui) {
                 let names: Vec<&str> = self.parts.iter().filter_map(|p| s.take(p)).map(|t| t.name.as_str()).collect();
                 let name: String = names.join(" y ").chars().take(60).collect();
-                add(cx, json!({ "kind": "mix", "layout": id, "parts": self.parts, "name": name }));
+                add(cx, json!({ "kind": "mix", "layout": id, "parts": self.parts, "blend": blend, "name": name }));
             }
             if Button::secondary("Mover y recortar antes").icon(Icon::Crop).enabled(!busy && left == 0).clicked(ui) {
-                cx.arrange(FrameEditor::of(self.parts.clone(), spots_of(self.layout)));
+                cx.arrange(FrameEditor::of(self.parts.clone(), spots_of(self.layout), blend));
             }
             if usable.len() < boxes.len() {
                 ui.label(muted(format!("Primero agrega {} escenas.", boxes.len())));

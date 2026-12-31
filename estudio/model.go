@@ -48,6 +48,7 @@ type Take struct {
 	Parts  []string `json:"parts,omitempty"`
 	Places []Place  `json:"places,omitempty"` // of each part of a mix; of the others, only if they were moved or cut
 	Back   string   `json:"back,omitempty"`   // the colour behind them
+	Blend  float64  `json:"blend,omitempty"`  // how wide the place is where those that touch go one into the other, in parts of a hundred
 	Loop   bool     `json:"loop,omitempty"`
 	// Title and Subtitle are what the lower third that follows the takes says while this one is on air.
 	Title    string `json:"title,omitempty"`

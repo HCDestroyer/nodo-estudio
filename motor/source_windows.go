@@ -38,6 +38,20 @@ func (s Source) Release() {
 	}
 }
 
+// Filter puts a filter of the library over the source, after those it has. It is taken away with Unfilter.
+func (s Source) Filter(kind string, set Settings) Source {
+	f := NewSource(kind, "filter", set)
+	if f != 0 {
+		call("obs_source_filter_add", uintptr(s), uintptr(f))
+	}
+	return f
+}
+
+func (s Source) Unfilter(f Source) {
+	call("obs_source_filter_remove", uintptr(s), uintptr(f))
+	f.Release()
+}
+
 // Size of the picture; zero while there is none.
 func (s Source) Size() (int, int) {
 	return int(uint32(call("obs_source_get_width", uintptr(s)))), int(uint32(call("obs_source_get_height", uintptr(s))))

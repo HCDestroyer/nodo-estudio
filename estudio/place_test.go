@@ -112,15 +112,15 @@ func TestInputsMove(t *testing.T) {
 	whole, half := Place{Size: 100}, Place{X: 50, Y: 50, Size: 50}
 	yellow := Place{X: 10, Y: 10, Size: 80, Crop: [4]float64{50, 50, 0, 0}} // only its last quarter: 40 by 40
 	first := step(func() error { return nil })
-	moved := step(func() error { return s.SetPlaces(mix.ID, []string{white.ID, four.ID}, []Place{whole, half}, "") })
-	cut := step(func() error { return s.SetPlaces(mix.ID, []string{white.ID, four.ID}, []Place{whole, yellow}, "") })
+	moved := step(func() error { return s.SetPlaces(mix.ID, []string{white.ID, four.ID}, []Place{whole, half}, "", 0) })
+	cut := step(func() error { return s.SetPlaces(mix.ID, []string{white.ID, four.ID}, []Place{whole, yellow}, "", 0) })
 	twice := step(func() error {
-		return s.SetPlaces(mix.ID, []string{white.ID, four.ID, four.ID}, []Place{whole, yellow, half}, "")
+		return s.SetPlaces(mix.ID, []string{white.ID, four.ID, four.ID}, []Place{whole, yellow, half}, "", 0)
 	})
 	hidden := half
 	hidden.Hidden = true
 	gone := step(func() error {
-		return s.SetPlaces(mix.ID, []string{white.ID, four.ID, four.ID}, []Place{whole, yellow, hidden}, "")
+		return s.SetPlaces(mix.ID, []string{white.ID, four.ID, four.ID}, []Place{whole, yellow, hidden}, "", 0)
 	})
 	ready := step(func() error {
 		m := mix
@@ -129,11 +129,11 @@ func TestInputsMove(t *testing.T) {
 	})
 	// A scene of one input too: it is seen inside the mix as it was cut.
 	alone := step(func() error {
-		return s.SetPlaces(four.ID, nil, []Place{{Size: 200, Crop: [4]float64{0, 0, 50, 50}}}, "")
+		return s.SetPlaces(four.ID, nil, []Place{{Size: 200, Crop: [4]float64{0, 0, 50, 50}}}, "", 0)
 	})
-	again := step(func() error { return s.SetPlaces(four.ID, nil, nil, "") })
+	again := step(func() error { return s.SetPlaces(four.ID, nil, nil, "", 0) })
 	time.Sleep(500 * time.Millisecond)
-	if err := s.SetPlaces(mix.ID, nil, nil, ""); err == nil {
+	if err := s.SetPlaces(mix.ID, nil, nil, "", 0); err == nil {
 		t.Error("a mix without inputs")
 	}
 	if st := s.State().Takes[2]; st.Layout != "corner" || len(st.Places) != 2 {
@@ -215,15 +215,15 @@ func TestInputsMoveInAHurry(t *testing.T) {
 		var err error
 		switch r.IntN(6) {
 		case 0:
-			err = s.SetPlaces(one, nil, at[:1], back())
+			err = s.SetPlaces(one, nil, at[:1], back(), 0)
 		case 1:
-			err = s.SetPlaces(one, nil, nil, "")
+			err = s.SetPlaces(one, nil, nil, "", 0)
 		case 2:
-			err = s.TryPlaces(one, nil, at[:1], "")
+			err = s.TryPlaces(one, nil, at[:1], "", 0)
 		case 3:
-			err = s.TryPlaces(mix.ID, parts, at, back())
+			err = s.TryPlaces(mix.ID, parts, at, back(), 0)
 		default:
-			err = s.SetPlaces(mix.ID, parts, at, back())
+			err = s.SetPlaces(mix.ID, parts, at, back(), 0)
 		}
 		if err != nil {
 			t.Fatal(err)
@@ -278,23 +278,23 @@ func TestTryPlaces(t *testing.T) {
 			}
 		}
 	}
-	if err := s.TryPlaces(four.ID, nil, nil, ""); err != nil {
+	if err := s.TryPlaces(four.ID, nil, nil, "", 0); err != nil {
 		t.Fatal(err)
 	}
 	seen("the picture whole", 90, 90, 220, 220, 0)
-	if err := s.TryPlaces(four.ID, nil, []Place{{Size: 200, Crop: [4]float64{50, 0, 0, 50}}}, ""); err != nil {
+	if err := s.TryPlaces(four.ID, nil, []Place{{Size: 200, Crop: [4]float64{50, 0, 0, 50}}}, "", 0); err != nil {
 		t.Fatal(err)
 	}
 	seen("the picture cut", 90, 90, 0, 200, 0)
-	if err := s.TryPlaces(mix.ID, []string{four.ID}, []Place{{Size: 100}}, ""); err != nil {
+	if err := s.TryPlaces(mix.ID, []string{four.ID}, []Place{{Size: 100}}, "", 0); err != nil {
 		t.Fatal(err)
 	}
 	seen("another scene", 10, 90, 0, 0, 220)
-	if err := s.TryPlaces(mix.ID, nil, nil, ""); err != nil {
+	if err := s.TryPlaces(mix.ID, nil, nil, "", 0); err != nil {
 		t.Fatal(err)
 	}
 	seen("nothing", 10, 90, 0, 0, 0)
-	if err := s.TryPlaces(NewMix, []string{four.ID}, []Place{{X: 50, Size: 50}}, ""); err != nil {
+	if err := s.TryPlaces(NewMix, []string{four.ID}, []Place{{X: 50, Size: 50}}, "", 0); err != nil {
 		t.Fatal(err)
 	}
 	seen("one that is not made yet", 95, 10, 0, 200, 0)
@@ -304,7 +304,7 @@ func TestTryPlaces(t *testing.T) {
 	if err := s.RemoveTake(mix.ID); err != nil { // while it is being looked at
 		t.Fatal(err)
 	}
-	if err := s.TryPlaces("", nil, nil, ""); err != nil {
+	if err := s.TryPlaces("", nil, nil, "", 0); err != nil {
 		t.Fatal(err)
 	}
 	mix, err = s.AddTake(Take{Name: "sonido", Kind: KindMix, Parts: []string{tone.ID, tone.ID}, Places: []Place{{Size: 50}, {X: 50, Size: 50}}})

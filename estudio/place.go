@@ -14,9 +14,12 @@ type Place struct {
 	Hidden bool       `json:"hidden,omitempty"`
 	Locked bool       `json:"locked,omitempty"`
 	Look   *Look      `json:"look,omitempty"`
+	Key    *Key       `json:"key,omitempty"`
 	// Fit is how the input is in what the rest says. Then the cut is only of its place, and not of its picture.
 	Fit   string     `json:"fit,omitempty"`
 	Focus [2]float64 `json:"focus"` // of one that covers it, which part is seen: from -100, its left or its top, to 100
+
+	join join // with its neighbours, worked out each time
 }
 
 // NewMix stands for a mix that is being put together and is not a scene yet.
@@ -49,7 +52,7 @@ func (p *Place) check() error {
 		p.Crop[i], p.Crop[i+2] = a, min(max(p.Crop[i+2], 0), 100-leastCut-a)
 	}
 	p.X, p.Y = min(max(p.X, 1-p.W()), 99), min(max(p.Y, 1-p.H()), 99)
-	p.Look = p.Look.tidy()
+	p.Look, p.Key = p.Look.tidy(), p.Key.tidy()
 	if !slices.Contains(fits, p.Fit) {
 		p.Fit = FitHand
 	}
@@ -88,6 +91,9 @@ func placesOf(layout string) []Place {
 // checkPlaces looks at where the inputs of a take go. A mix has a place for each one; the others, one or none.
 func (t *Take) checkPlaces() error {
 	t.Places = slices.Clone(t.Places)
+	if t.Kind != KindMix {
+		t.Blend = 0
+	}
 	if !aColor.MatchString(t.Back) || t.Kind != KindMix && len(t.Places) == 0 {
 		t.Back = ""
 	}
@@ -111,6 +117,9 @@ func (t *Take) checkPlaces() error {
 	}
 	if t.Kind == KindMix {
 		t.Layout = layoutOf(t.Places)
+		if t.Blend = min(max(t.Blend, 0), mostBlend); math.IsNaN(t.Blend) {
+			t.Blend = 0
+		}
 	} else if len(t.Places) == 1 && t.Back == "" {
 		if p := t.Places[0]; p.onlyFits() && !p.Locked && (p.Fit == FitHand || p.Fit == FitWhole) {
 			t.Places = nil // as it comes

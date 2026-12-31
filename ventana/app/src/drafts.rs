@@ -1,7 +1,7 @@
 //! The graphics as the engine draws them, for this window to show them (estudio/draft_windows.go).
 use std::collections::HashMap;
 
-use egui::{pos2, vec2, Color32, Context, CornerRadius, Rect, TextureHandle, TextureOptions, Ui};
+use egui::{pos2, vec2, Color32, ColorImage, Context, CornerRadius, Rect, TextureHandle, TextureOptions, Ui};
 use reelstore_ui::{icons, look, Icon};
 use serde_json::{json, Value};
 
@@ -38,6 +38,8 @@ pub struct Drafts {
     /// Those that are seen now and are not drawn yet.
     missing: Vec<(String, Value)>,
     one: Option<(TextureHandle, Option<Rect>)>,
+    /// The last picture of the inputs, to take a colour from it.
+    seen: Option<ColorImage>,
     still: Option<(String, TextureHandle)>,
     /// Somebody looked at one in this turn.
     used: bool,
@@ -51,7 +53,7 @@ pub struct Drafts {
 
 impl Default for Drafts {
     fn default() -> Self {
-        Drafts { n: 0, asked: Asked::Nothing, at: 0.0, small: HashMap::new(), missing: Vec::new(), one: None, still: None, used: false, open: false, first: 0, got: 0 }
+        Drafts { n: 0, asked: Asked::Nothing, at: 0.0, small: HashMap::new(), missing: Vec::new(), one: None, seen: None, still: None, used: false, open: false, first: 0, got: 0 }
     }
 }
 
@@ -102,13 +104,18 @@ impl Drafts {
                 self.still = Some((k.clone(), ctx.load_texture("others", d.picture, TextureOptions::LINEAR)));
                 self.asked = Asked::Nothing;
             }
-            Asked::One(_) | Asked::Page(_) | Asked::Places(_) => match &mut self.one {
-                Some((t, place)) => {
-                    t.set(d.picture, TextureOptions::LINEAR);
-                    *place = d.place;
+            Asked::One(_) | Asked::Page(_) | Asked::Places(_) => {
+                if let Some(kept) = &mut self.seen {
+                    *kept = d.picture.clone();
                 }
-                None => self.one = Some((ctx.load_texture("draft", d.picture, TextureOptions::LINEAR), d.place)),
-            },
+                match &mut self.one {
+                    Some((t, place)) => {
+                        t.set(d.picture, TextureOptions::LINEAR);
+                        *place = d.place;
+                    }
+                    None => self.one = Some((ctx.load_texture("draft", d.picture, TextureOptions::LINEAR), d.place)),
+                }
+            }
         }
     }
 
@@ -189,9 +196,9 @@ impl Drafts {
     }
 
     /// A scene with its inputs in these places, as it is now.
-    pub fn places(&mut self, ctx: &Context, link: &mut Link, id: &str, parts: &[String], places: &[Spot], back: &str) -> Option<egui::TextureId> {
+    pub fn places(&mut self, ctx: &Context, link: &mut Link, id: &str, parts: &[String], places: &[Spot], back: &str, blend: f64) -> Option<egui::TextureId> {
         self.used = true;
-        let v = json!({ "do": "tryPlaces", "id": id, "ids": parts, "places": places, "back": back });
+        let v = json!({ "do": "tryPlaces", "id": id, "ids": parts, "places": places, "back": back, "blend": blend });
         let key = v.to_string();
         let now = ctx.input(|i| i.time);
         match &self.asked {
@@ -207,6 +214,34 @@ impl Drafts {
             }
         }
         self.one.as_ref().map(|(t, _)| t.id())
+    }
+
+    /// Keeps the pictures that come while a colour is being taken from them.
+    pub fn keep(&mut self, on: bool) {
+        if on != self.seen.is_some() {
+            self.seen = on.then(ColorImage::default);
+        }
+    }
+
+    /// The colour at a place of the picture, from 0 to 1: that of a small square, for a cloth is never even.
+    pub fn colour_at(&self, x: f32, y: f32) -> Option<[u8; 3]> {
+        let m = self.seen.as_ref()?;
+        let [w, h] = m.resolution();
+        if w == 0 || h == 0 {
+            return None;
+        }
+        let (cx, cy) = (((x * w as f32) as usize).min(w - 1), ((y * h as f32) as usize).min(h - 1));
+        let (mut sum, mut n) = ([0u32; 3], 0);
+        for v in cy.saturating_sub(4)..(cy + 5).min(h) {
+            for u in cx.saturating_sub(4)..(cx + 5).min(w) {
+                let c = m.pixels()[v * w + u];
+                for (s, c) in sum.iter_mut().zip([c.r(), c.g(), c.b()]) {
+                    *s += c as u32;
+                }
+                n += 1;
+            }
+        }
+        Some(sum.map(|s| (s / n) as u8))
     }
 
     /// The end of a turn: asks for the small ones that are missing, or says that nobody looks any more.

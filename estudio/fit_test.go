@@ -221,11 +221,11 @@ func TestFitsBigPictures(t *testing.T) {
 				return
 			}
 			// The window is not sent the same picture twice: another one goes between them.
-			if err := s.TryPlaces(k.ID, nil, []Place{{X: 40, Y: 40, Size: 10}}, ""); err != nil {
+			if err := s.TryPlaces(k.ID, nil, []Place{{X: 40, Y: 40, Size: 10}}, "", 0); err != nil {
 				t.Fatal(err)
 			}
 			shows(t, s, "apart", dots(2, 2, none, 98, 98, none))
-			if err := s.TryPlaces(k.ID, nil, []Place{p}, ""); err != nil {
+			if err := s.TryPlaces(k.ID, nil, []Place{p}, "", 0); err != nil {
 				t.Fatal(err)
 			}
 			shows(t, s, fmt.Sprintf("%d by %d, %s", x.w, x.h, what), want)
@@ -273,7 +273,7 @@ func TestFitsPhotographs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.TryPlaces(k.ID, nil, nil, ""); err != nil {
+	if err := s.TryPlaces(k.ID, nil, nil, "", 0); err != nil {
 		t.Fatal(err)
 	}
 	shows(t, s, "upright", dots(27, 50, none, 73, 50, none, 31, 3, blue, 69, 3, red, 31, 97, yellow, 69, 97, green))
@@ -309,7 +309,7 @@ func TestFitsVideosOfTelephones(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := s.TryPlaces(k.ID, nil, nil, ""); err != nil {
+		if err := s.TryPlaces(k.ID, nil, nil, "", 0); err != nil {
 			t.Fatal(err)
 		}
 		shows(t, s, fmt.Sprint("turned ", x.turn), x.want)
@@ -353,7 +353,7 @@ func TestFitsInAScene(t *testing.T) {
 	}
 	both := dots(2, 2, red, 48, 2, green, 2, 98, blue, 52, 2, red, 98, 2, green, 98, 98, yellow)
 	at := s.State().Takes[1].Places
-	if err := s.TryPlaces(mix.ID, mix.Parts, at, ""); err != nil {
+	if err := s.TryPlaces(mix.ID, mix.Parts, at, "", 0); err != nil {
 		t.Fatal(err)
 	}
 	shows(t, s, "two of them", both)
@@ -364,7 +364,7 @@ func TestFitsInAScene(t *testing.T) {
 	// Its own scene changes while both are on air: they are still full.
 	for _, p := range [][]Place{{{Size: 100, Fit: FitStretch}}, nil, {{Size: 100, Fit: FitCover, Focus: [2]float64{0, -100}}}, nil} {
 		time.Sleep(500 * time.Millisecond)
-		if err := s.SetPlaces(tall.ID, nil, p, ""); err != nil {
+		if err := s.SetPlaces(tall.ID, nil, p, "", 0); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -376,10 +376,10 @@ func TestFitsInAScene(t *testing.T) {
 		t.Errorf("%d pictures, up to %d %% black", n, worst)
 	}
 	// Cut in its own scene, it is seen in the other one as it was cut.
-	if err := s.SetPlaces(tall.ID, nil, []Place{{Size: 200, Crop: [4]float64{0, 0, 50, 50}}}, ""); err != nil {
+	if err := s.SetPlaces(tall.ID, nil, []Place{{Size: 200, Crop: [4]float64{0, 0, 50, 50}}}, "", 0); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.TryPlaces(mix.ID, mix.Parts[:1], []Place{{Size: 100, Fit: FitCover}}, ""); err != nil {
+	if err := s.TryPlaces(mix.ID, mix.Parts[:1], []Place{{Size: 100, Fit: FitCover}}, "", 0); err != nil {
 		t.Fatal(err)
 	}
 	shows(t, s, "cut before", dots(20, 50, none, 80, 5, red, 80, 95, red))
@@ -450,7 +450,7 @@ func TestBigPicturesKeepTheirDetail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetPlaces(k.ID, nil, []Place{{X: -50, Y: -50, Size: 200}}, ""); err != nil { // a pixel of it is one of the program
+	if err := s.SetPlaces(k.ID, nil, []Place{{X: -50, Y: -50, Size: 200}}, "", 0); err != nil { // a pixel of it is one of the program
 		t.Fatal(err)
 	}
 	_ = s.Go(k.ID, true)
@@ -481,7 +481,7 @@ func TestFitIsRemembered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetPlaces(first.ID, nil, []Place{{Size: 100, Fit: FitCover, Focus: [2]float64{0, -40}}}, ""); err != nil {
+	if err := s.SetPlaces(first.ID, nil, []Place{{Size: 100, Fit: FitCover, Focus: [2]float64{0, -40}}}, "", 0); err != nil {
 		t.Fatal(err)
 	}
 	if s.SetFit("otra") == nil {

@@ -34,6 +34,7 @@
      "look": {
       "shape": "x",
       "round": 7.5,
+      "soft": 7.5,
       "edge": 7.5,
       "colors": [
        "x"
@@ -41,6 +42,12 @@
       "glow": 7.5,
       "motion": "x",
       "sides": "x"
+     },
+     "key": {
+      "color": "x",
+      "near": 7.5,
+      "smooth": 7.5,
+      "spill": 7.5
      },
      "fit": "x",
      "focus": [
@@ -50,6 +57,7 @@
     }
    ],
    "back": "x",
+   "blend": 7.5,
    "loop": true,
    "title": "x",
    "subtitle": "x",
@@ -537,6 +545,7 @@
    "look": {
     "shape": "x",
     "round": 7.5,
+    "soft": 7.5,
     "edge": 7.5,
     "colors": [
      "x"

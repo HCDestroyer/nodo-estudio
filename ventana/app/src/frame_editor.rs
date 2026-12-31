@@ -7,6 +7,7 @@ use crate::add::LAYOUTS;
 use crate::border::Chooser;
 use crate::cx::{Cx, View};
 use crate::fitting::{self, ratio, size_of};
+use crate::key::{joint, Keying};
 use crate::model::{State, Take};
 use crate::pieces::{colours, page, range_of};
 use crate::shape::{Handle, Lines, Place};
@@ -26,6 +27,8 @@ struct Setup {
     spots: Vec<Spot>,
     /// The colour behind them; without one, black.
     back: String,
+    /// How those that touch are joined.
+    blend: f64,
 }
 
 struct Hold {
@@ -44,6 +47,7 @@ pub struct FrameEditor {
     hold: Option<Hold>,
     lines: [Option<f64>; 2],
     pub chooser: Chooser,
+    keying: Keying,
     typed: String,
     /// The part that is open, of the input and of the scene.
     tab: &'static str,
@@ -55,8 +59,10 @@ const PLACE: &str = "Lugar";
 const SHAPE: &str = "Forma";
 const LINE: &str = "Borde";
 const STYLES: &str = "Estilos";
+const KEY: &str = "Pantalla verde";
 const ADD: &str = "Agregar";
 const SHARE: &str = "Repartir";
+const JOIN: &str = "Unión";
 const BACK: &str = "Fondo";
 
 fn box_of(b: &[f32; 4]) -> [f64; 4] {
@@ -75,7 +81,7 @@ pub fn movable(t: &Take) -> bool {
 impl FrameEditor {
     pub fn new(t: &Take) -> Self {
         let mix = t.kind == "mix";
-        let mut now = Setup { parts: if mix { t.parts.clone() } else { vec![t.id.clone()] }, spots: t.places.clone(), back: t.back.clone() };
+        let mut now = Setup { parts: if mix { t.parts.clone() } else { vec![t.id.clone()] }, spots: t.places.clone(), back: t.back.clone(), blend: t.blend };
         if let (true, Some(i)) = (now.spots.is_empty(), LAYOUTS.iter().position(|l| l.0 == t.layout)) {
             now.spots = spots_of(i);
         }
@@ -84,8 +90,8 @@ impl FrameEditor {
     }
 
     /// A scene that is being made with others.
-    pub fn of(parts: Vec<String>, spots: Vec<Spot>) -> Self {
-        Self::with(NEW, true, Setup { parts, spots, back: String::new() })
+    pub fn of(parts: Vec<String>, spots: Vec<Spot>, blend: f64) -> Self {
+        Self::with(NEW, true, Setup { parts, spots, back: String::new(), blend })
     }
 
     fn with(id: &str, mix: bool, now: Setup) -> Self {
@@ -99,6 +105,7 @@ impl FrameEditor {
             hold: None,
             lines: [None; 2],
             chooser: Chooser::default(),
+            keying: Keying::default(),
             typed: String::new(),
             tab: FIT,
             below: ADD,
@@ -194,7 +201,7 @@ impl FrameEditor {
 
     fn save(&mut self, cx: &mut Cx) {
         let s = cx.s;
-        let Setup { parts, spots, back } = &self.now;
+        let Setup { parts, spots, back, blend } = &self.now;
         let done = |app: &mut crate::app::App, _| {
             app.frame = None;
             app.view = View::Live;
@@ -203,13 +210,16 @@ impl FrameEditor {
             let mut names: Vec<&str> = parts.iter().filter_map(|p| s.take(p)).map(|t| t.name.as_str()).collect();
             names.dedup();
             let name: String = names.join(" y ").chars().take(60).collect();
-            cx.link.then(json!({ "do": "addTake", "take": { "kind": "mix", "name": name, "parts": parts, "places": spots, "back": back, "volume": 100, "sound": false } }), done);
+            cx.link.then(
+                json!({ "do": "addTake", "take": { "kind": "mix", "name": name, "parts": parts, "places": spots, "back": back, "blend": blend, "volume": 100, "sound": false } }),
+                done,
+            );
             return;
         }
         // One that is as it came has nothing to keep.
         let plain = !self.mix && back.is_empty() && spots.iter().all(Spot::is_plain);
         cx.link
-            .then(json!({ "do": "setPlaces", "id": self.id, "ids": if self.mix { &parts[..] } else { &[] }, "places": if plain { &[] } else { &spots[..] }, "back": back }), done);
+            .then(json!({ "do": "setPlaces", "id": self.id, "ids": if self.mix { &parts[..] } else { &[] }, "places": if plain { &[] } else { &spots[..] }, "back": back, "blend": blend }), done);
     }
 
     fn left(&mut self, ui: &mut Ui, cx: &mut Cx) {
@@ -225,14 +235,15 @@ impl FrameEditor {
         }));
         card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 12.0;
-            match tabs(ui, if self.mix { &[ADD, SHARE, BACK] } else { &[ADD, BACK] }, &mut self.below) {
+            match tabs(ui, if self.mix { &[ADD, SHARE, JOIN, BACK] } else { &[ADD, BACK] }, &mut self.below) {
                 BACK => self.back(ui),
                 SHARE => self.share(ui),
+                JOIN => joint(ui, &mut self.now.blend, &self.now.spots),
                 _ if self.mix => self.add(ui, cx),
                 _ => {
                     ui.label(muted("Crea una escena nueva con esta y las que agregues."));
                     if Button::secondary("Combinar con otra escena").icon(Icon::LayoutGrid).clicked(ui) {
-                        *self = Self::of(vec![self.id.clone()], vec![Spot { locked: false, ..self.now.spots[0].clone() }]);
+                        *self = Self::of(vec![self.id.clone()], vec![Spot { locked: false, ..self.now.spots[0].clone() }], 0.0);
                     }
                 }
             }
@@ -268,7 +279,7 @@ impl FrameEditor {
             for (i, (_, name, boxes)) in LAYOUTS.iter().enumerate() {
                 if Button::secondary(name).enabled(n == boxes.len()).clicked(ui) {
                     for (x, to) in self.now.spots.iter_mut().zip(spots_of(i)) {
-                        *x = Spot { look: x.look.take(), ..to };
+                        *x = Spot { look: x.look.take(), key: x.key.take(), ..to };
                     }
                 }
             }
@@ -293,6 +304,9 @@ impl FrameEditor {
         let name = s.take(&self.now.parts[i]).map_or("", |t| t.name.as_str());
         let (many, mut every) = (self.now.spots.len() > 1, false);
         let size = size_of(s, &self.now.parts[i], &self.now.spots[i], self.mix);
+        if self.tab != KEY || self.now.spots[i].locked {
+            self.keying.picking = false;
+        }
         let spot = &mut self.now.spots[i];
         card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 14.0;
@@ -301,11 +315,12 @@ impl FrameEditor {
                 ui.label(muted("Está bloqueada: suéltala en la lista para moverla."));
                 return;
             }
-            let open = tabs(ui, &[FIT, PLACE, SHAPE, LINE, STYLES], &mut self.tab);
+            let open = tabs(ui, &[FIT, PLACE, SHAPE, LINE, STYLES, KEY], &mut self.tab);
             ui.push_id((i, open), |ui| {
                 match open {
                     FIT => return fitting::fields(ui, s, spot, size),
                     PLACE => return fields(ui, spot, ratio(size)),
+                    KEY => return self.keying.show(ui, &mut spot.key),
                     _ => {}
                 }
                 let mut b = spot.look.clone().unwrap_or_default();
@@ -374,19 +389,46 @@ impl FrameEditor {
         if ui.is_rect_visible(r) {
             self.paint(ui, cx, r);
         }
-        self.pointer(ui, cx.s, &resp, r);
+        cx.drafts.keep(self.keying.picking);
+        if self.keying.picking {
+            self.pick(ui, cx, &resp, r);
+        } else {
+            self.pointer(ui, cx.s, &resp, r);
+        }
         if resp.has_focus() {
             ui.memory_mut(|m| m.set_focus_lock_filter(resp.id, EventFilter { horizontal_arrows: true, vertical_arrows: true, ..Default::default() }));
             self.keys(ui, cx.s);
         }
     }
 
+    /// The next touch on the input says which colour goes away.
+    fn pick(&mut self, ui: &Ui, cx: &Cx, resp: &egui::Response, r: Rect) {
+        let Some(x) = self.chosen.and_then(|i| self.now.spots.get_mut(i)).filter(|x| !x.hidden) else {
+            self.keying.picking = false;
+            return;
+        };
+        let place = on(r, x.seen()).intersect(r);
+        let Some(q) = resp.hover_pos().filter(|q| place.contains(*q)) else { return };
+        ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
+        if !resp.clicked() {
+            return;
+        }
+        let at = (q - r.min) / r.size();
+        if let Some(c) = cx.drafts.colour_at(at.x, at.y) {
+            self.keying.picked(&mut x.key, c);
+        }
+    }
+
     fn paint(&mut self, ui: &mut Ui, cx: &mut Cx, r: Rect) {
         let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
         p.rect_filled(r, CornerRadius::ZERO, Color32::BLACK);
-        let Setup { parts, spots, back } = &self.now;
+        let mut now = self.now.clone();
+        if let Some(x) = self.chosen.filter(|_| self.keying.picking).and_then(|i| now.spots.get_mut(i)) {
+            x.key = None; // the cloth is seen while its colour is taken
+        }
+        let Setup { parts, spots, back, blend } = &now;
         let own = if self.mix { &parts[..] } else { &[] };
-        match cx.drafts.places(ui.ctx(), cx.link, &self.id, own, spots, back) {
+        match cx.drafts.places(ui.ctx(), cx.link, &self.id, own, spots, back, *blend) {
             Some(t) => {
                 p.image(t, r, Rect::from_min_max(Pos2::ZERO, egui::pos2(1.0, 1.0)), Color32::WHITE);
             }

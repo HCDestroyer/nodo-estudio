@@ -109,6 +109,19 @@ línea y la luz, sin archivos ni complementos.
 - Las cuentas se hacen en luz lineal, como mezcla el motor. En valores de pantalla la luz del neón se apagaba enseguida.
 - Los estilos guardados son copias: cambiar uno no cambia las entradas que lo usan.
 
+### Uniones y pantalla verde
+
+Una mezcla guarda el ancho de sus uniones (`Take.Blend`, `estudio/join.go`). En cada lado donde dos entradas se tocan, las dos
+crecen hasta media franja y la que está encima entra poco a poco; la de abajo sigue entera, así que nunca se ve el fondo entre
+ellas. Los lugares guardados no cambian: al volver a «Corte» todo queda como estaba. Las que tienen forma o borde no se unen.
+
+El color que se quita (`Place.Key`, `estudio/key.go`) lo hace el filtro del motor, puesto antes de la forma. Los números van de 0
+a 100 y llegan solo a la mitad de la escala del filtro: más allá se va también la piel. Al tomar el color de la imagen, el
+editor la pide sin el filtro, y usa el promedio de un cuadro pequeño, porque ninguna tela es pareja.
+
+Las imágenes con transparencia se mezclan en luz lineal, como todo lo demás. Sin eso, lo medio transparente quedaba con un
+borde oscuro.
+
 ### Gráficos que salen solos
 
 Una escena y cada cámara del ATEM pueden llevar gráficos para cuando están al aire y para cuando son las siguientes

@@ -11,6 +11,7 @@ import (
 type Look struct {
 	Shape  string   `json:"shape,omitempty"`  // without one, a box
 	Round  float64  `json:"round,omitempty"`  // of its corners: 100 is as much as fits
+	Soft   float64  `json:"soft,omitempty"`   // its edge goes little by little into what is behind: with 100, from the middle
 	Edge   float64  `json:"edge,omitempty"`   // how wide the line is, in parts of a hundred of the height of the picture
 	Colors []string `json:"colors,omitempty"` // of the line and its light: one, or several one after another around it
 	Glow   float64  `json:"glow,omitempty"`   // the light of a neon: 0 to 100
@@ -129,7 +130,7 @@ func (l *Look) tidy() *Look {
 	for _, x := range []struct {
 		v    *float64
 		most float64
-	}{{&v.Round, 100}, {&v.Edge, mostEdge}, {&v.Glow, 100}} {
+	}{{&v.Round, 100}, {&v.Soft, 100}, {&v.Edge, mostEdge}, {&v.Glow, 100}} {
 		if !(*x.v > 0) { // what is not a number neither
 			*x.v = 0
 		}
@@ -145,7 +146,7 @@ func (l *Look) tidy() *Look {
 	if !slices.Contains(edges, v.Sides) {
 		v.Sides = ""
 	}
-	if v.Shape == "" && v.Round == 0 && v.Edge == 0 && v.Glow == 0 {
+	if v.Shape == "" && v.Round == 0 && v.Soft == 0 && v.Edge == 0 && v.Glow == 0 {
 		return nil
 	}
 	return &v

@@ -94,7 +94,7 @@ func TestShapesOnAir(t *testing.T) {
 		for _, p := range more {
 			parts, at = append(parts, white.ID), append(at, p)
 		}
-		if err := s.SetPlaces(mix.ID, parts, at, blue); err != nil {
+		if err := s.SetPlaces(mix.ID, parts, at, blue, 0); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(700 * time.Millisecond)
@@ -131,7 +131,7 @@ func TestShapesOnAir(t *testing.T) {
 			at = append(at, Place{X: 1 + float64(i%4)*25, Y: 10 + float64(i/4)*45, Size: 23, Look: &Look{Shape: name, Round: 30, Edge: .5, Glow: 40, Colors: []string{"#ffff00"}}})
 		}
 		time.Sleep(400 * time.Millisecond)
-		if err := s.SetPlaces(mix.ID, ids, at, blue); err != nil {
+		if err := s.SetPlaces(mix.ID, ids, at, blue, 0); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(700 * time.Millisecond)
@@ -142,7 +142,7 @@ func TestShapesOnAir(t *testing.T) {
 	time.Sleep(1500 * time.Millisecond)
 	run := time.Since(began)
 	time.Sleep(500 * time.Millisecond)
-	if err := s.SetPlaces(red.ID, nil, []Place{{Size: 100, Look: &Look{Shape: "circle"}}}, "#00ff00"); err != nil {
+	if err := s.SetPlaces(red.ID, nil, []Place{{Size: 100, Look: &Look{Shape: "circle"}}}, "#00ff00", 0); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Go(red.ID, true); err != nil {
@@ -227,7 +227,7 @@ func TestShapesAreHeard(t *testing.T) {
 	circle := &Look{Shape: "circle", Edge: 1, Glow: 50}
 	at := []float64{}
 	step := func(id string, parts []string, places ...Place) {
-		if err := s.SetPlaces(id, parts, places, ""); err != nil {
+		if err := s.SetPlaces(id, parts, places, "", 0); err != nil {
 			t.Fatal(err)
 		}
 		if err := s.Go(id, true); err != nil {

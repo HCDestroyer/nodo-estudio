@@ -237,6 +237,7 @@ type deed struct {
 	Touches  []Touch         `json:"touches"`
 	Places   []Place         `json:"places"`
 	Back     string          `json:"back"`
+	Blend    float64         `json:"blend"`
 	Style    Style           `json:"style"`
 	Draft    Draft           `json:"draft"`
 	Monitors map[string]Spot `json:"monitors"`
@@ -365,11 +366,11 @@ func (v *Server) do(d deed) (any, error) {
 		s.DropStyle(d.ID)
 		return nil, nil
 	case "setPlaces":
-		return nil, s.SetPlaces(d.ID, d.IDs, d.Places, d.Back)
+		return nil, s.SetPlaces(d.ID, d.IDs, d.Places, d.Back, d.Blend)
 	case "fit":
 		return nil, s.SetFit(d.How)
 	case "tryPlaces":
-		return nil, s.TryPlaces(d.ID, d.IDs, d.Places, d.Back)
+		return nil, s.TryPlaces(d.ID, d.IDs, d.Places, d.Back, d.Blend)
 	case "usePage":
 		return nil, s.UsePage(d.ID)
 	case "touchPage":

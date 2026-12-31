@@ -14,12 +14,19 @@ use crate::words::short;
 pub struct Border {
     pub shape: String,
     pub round: f64,
+    /// Its edge goes little by little into what is behind.
+    #[serde(skip_serializing_if = "none")]
+    pub soft: f64,
     pub edge: f64,
     #[serde(deserialize_with = "list")]
     pub colors: Vec<String>,
     pub glow: f64,
     pub motion: String,
     pub sides: String,
+}
+
+fn none(v: &f64) -> bool {
+    *v == 0.0
 }
 
 /// A look that is kept with a name.
@@ -68,7 +75,7 @@ const READY: [Ready; 9] = [
 
 impl Border {
     pub fn is_none(&self) -> bool {
-        self.shape.is_empty() && self.round == 0.0 && self.edge == 0.0 && self.glow == 0.0
+        self.shape.is_empty() && self.round == 0.0 && self.soft == 0.0 && self.edge == 0.0 && self.glow == 0.0
     }
 
     fn of(r: &Ready, was: &Border) -> Self {
@@ -171,6 +178,7 @@ impl Chooser {
         if b.shape != "circle" {
             range_of(ui, "Esquinas redondeadas", &mut b.round, 0.0, 100.0, 1.0, |v| format!("{} %", short(v)));
         }
+        range_of(ui, "Bordes difuminados", &mut b.soft, 0.0, 100.0, 1.0, |v| if v == 0.0 { "Sin difuminar".into() } else { format!("{} %", short(v)) });
         ui.label(small("La imagen se corta con la forma: lo que queda fuera deja ver lo de atrás. Para elegir qué parte se ve, usa el recorte de «Lugar»."));
     }
 

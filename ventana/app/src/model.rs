@@ -26,6 +26,10 @@ fn is_zero(n: &i64) -> bool {
     *n == 0
 }
 
+fn no_width(n: &f64) -> bool {
+    *n == 0.0
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Take {
@@ -53,6 +57,9 @@ pub struct Take {
     pub places: Vec<Spot>,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub back: String,
+    /// How wide the place is where two inputs that touch go one into the other.
+    #[serde(skip_serializing_if = "no_width")]
+    pub blend: f64,
     #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "list")]
     pub live: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "list")]
