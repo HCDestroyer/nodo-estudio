@@ -43,6 +43,7 @@ type State struct {
 	NoWeb     bool              `json:"noWeb"`   // the part that draws web pages and graphics is missing
 	Warming   bool              `json:"warming"` // that part is still starting: no graphics yet
 	Native    bool              `json:"native"`  // the window draws the monitors
+	Making    *Making           `json:"making"`  // an animation, for the graphics
 }
 
 // AirState is how the air goes.
@@ -88,7 +89,7 @@ func (s *Studio) State() State {
 	defer s.mu.Unlock()
 	st := State{Settings: s.set, Has: map[string]bool{}, Sizes: map[string][2]int{}, Review: s.review, Encoder: "card", Folder: s.folder(), Notice: s.notice, SaveError: s.saveErr != nil, Networks: []Network{}}
 	st.Version, st.Closing, st.NoWeb, st.EarsHeld = s.opt.Version, s.closing, s.noWeb, s.earsHeld
-	st.Nodo = s.nodo.state()
+	st.Nodo, st.Making = s.nodo.state(), s.making.now
 	st.Settings.Nodo = NodoLink{}
 	st.Mixer = s.desk.state(s.set.deskTake())
 	st.Panels = s.panelList()

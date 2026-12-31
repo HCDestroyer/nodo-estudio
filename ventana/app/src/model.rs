@@ -656,6 +656,15 @@ pub struct State {
     pub closing: bool,
     pub no_web: bool,
     pub warming: bool,
+    pub making: Option<Making>,
+}
+
+/// An animation that is being made for the graphics.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Making {
+    pub name: String,
+    pub percent: i64,
 }
 
 impl State {

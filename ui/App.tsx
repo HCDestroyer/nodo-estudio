@@ -64,6 +64,12 @@ export function App() {
               <Button size="sm" variant="secondary" onPress={() => act("dismiss").catch(say)}>Entendido</Button>
             </div>
           ) : null}
+          {s.making ? (
+            <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--separator)] bg-[#2a2310] px-5 py-2 text-sm" data-testid="making">
+              <p className="min-w-0 flex-1 basis-72 break-words">Preparando «{s.making.name}» para que se vea sobre la imagen: {s.making.percent} %</p>
+              <Button size="sm" variant="secondary" onPress={() => act("stopMedia").catch(say)}>Cancelar</Button>
+            </div>
+          ) : null}
           {view === "live" ? <Live s={s} onView={setView} /> : null}
           {view === "graphics" ? <Library s={s} /> : null}
           {view === "auto" ? <AutoView key={s.panel} s={s} /> : null}

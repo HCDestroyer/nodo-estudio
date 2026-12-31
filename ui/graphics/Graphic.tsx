@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type VideoHTMLAttributes } from "react";
 import "./graphics.css";
 import { CanvasView, type CanvasLayer } from "./Canvas";
 import { ScoreView, TimerView } from "./Score";
@@ -80,7 +80,7 @@ export function Ads({ g, files, still }: { g: Pick<Graphic, "items" | "motion" |
         return (
           <div key={k} className={now ? (k > turn.first ? "g-new" : "") : "g-old"}>
             {/* A video that cannot be played gives way to the next one. */}
-            {it.video ? <video src={src} muted autoPlay={!still} loop={alone} playsInline onEnded={now ? next : undefined} onError={now && !alone ? () => setTimeout(next, 1000) : undefined} /> : <img src={src} alt="" />}
+            {it.video ? <Film src={src} still={still} loop={alone} onEnded={now ? next : undefined} onError={now && !alone ? () => setTimeout(next, 1000) : undefined} /> : <img src={src} alt="" />}
           </div>
         );
       })}
@@ -88,10 +88,16 @@ export function Ads({ g, files, still }: { g: Pick<Graphic, "items" | "motion" |
   );
 }
 
+/** A video of the library. Still, it is seen by its middle: an animation begins and ends with nothing. */
+function Film({ still, ...rest }: { still?: boolean } & VideoHTMLAttributes<HTMLVideoElement>) {
+  return <video {...rest} muted playsInline autoPlay={!still} onLoadedMetadata={still ? (e) => { const v = e.currentTarget; if (Number.isFinite(v.duration)) v.currentTime = v.duration / 2; } : undefined} />;
+}
+
 function Body({ g, files, still }: { g: Graphic; files: string; still?: boolean }) {
   switch (g.kind) {
     case "logo":
-      return g.items[0] ? <img className="g-logo" src={files + encodeURIComponent(g.items[0].file)} alt="" /> : null;
+      if (!g.items[0]) return null;
+      return g.items[0].video ? <Film key={g.items[0].file} className="g-logo" src={files + encodeURIComponent(g.items[0].file)} still={still} loop /> : <img className="g-logo" src={files + encodeURIComponent(g.items[0].file)} alt="" />;
     case "ads":
       return <Ads g={g} files={files} still={still} />;
     case "ticker":

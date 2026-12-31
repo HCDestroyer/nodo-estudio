@@ -312,19 +312,6 @@ func (s *Studio) graphicsChanged() {
 	s.keep()
 }
 
-// AddMedia brings files to the library, for the graphic that is being made.
-func (s *Studio) AddMedia(files []string) ([]Item, error) {
-	out := []Item{}
-	for _, f := range files {
-		it, err := media(f, s.graphicsDir())
-		if err != nil {
-			return out, err
-		}
-		out = append(out, it)
-	}
-	return out, nil
-}
-
 // tidyMedia deletes, when the program starts, the files of graphics that were never saved.
 func (s *Studio) tidyMedia() {
 	files, _ := os.ReadDir(s.graphicsDir())

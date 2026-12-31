@@ -279,8 +279,8 @@ impl Editor {
                 ui.label(small(format!("Deja una línea vacía entre una página y otra. {many} Se pasan desde En vivo o el teléfono.")));
             }
             "logo" => {
-                if Button::secondary(if g.items.is_empty() { "Elegir imagen" } else { "Cambiar imagen" }).icon(Icon::ImagePlus).clicked(ui) {
-                    bring(cx.link, "logo", |app, new| {
+                if Button::secondary(if g.items.is_empty() { "Elegir imagen o animación" } else { "Cambiar imagen o animación" }).icon(Icon::ImagePlus).clicked(ui) {
+                    bring(cx.link, "over", |app, new| {
                         if let Some(e) = &mut app.graphics.editor {
                             e.g.items = new.into_iter().take(1).collect();
                         }

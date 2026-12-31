@@ -10,9 +10,14 @@ interface Want { n: number; way: "one" | "still" | "many"; cells: Graphic[] }
 const FILES = "file/";
 const twoFrames = () => new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
 
+/** A video has its picture, and is not on its way to another one. */
+async function shown(el: HTMLVideoElement) {
+  while (el.isConnected && (el.readyState < 2 || el.seeking)) await new Promise((ok) => setTimeout(ok, 30));
+}
+
 /** Everything that has to be read is there, or does not come. */
 async function read() {
-  const all = [...document.querySelectorAll("img, video")].map((el) => (el instanceof HTMLImageElement ? el.decode() : el instanceof HTMLVideoElement && el.readyState < 2 ? new Promise((ok) => el.addEventListener("loadeddata", ok, { once: true })) : null));
+  const all = [...document.querySelectorAll("img, video")].map((el) => (el instanceof HTMLImageElement ? el.decode() : el instanceof HTMLVideoElement ? shown(el) : null));
   await Promise.race([Promise.allSettled(all), new Promise((ok) => setTimeout(ok, 3000))]);
 }
 

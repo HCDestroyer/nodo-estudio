@@ -77,19 +77,21 @@ func (d *desk) PickFile(kind string) []string {
 }
 
 func (d *desk) pick(kind string) []string {
-	const images, clips = "*.png;*.jpg;*.jpeg;*.gif;*.webp", "*.mp4;*.webm"
+	const images, clips, films = "*.png;*.jpg;*.jpeg;*.gif;*.webp;*.apng", "*.mp4;*.webm", ";*.mov;*.mkv;*.avi;*.ts;*.m4v"
 	title, name, spec, opts := "Elegir imagen", "Imágenes", images+";*.bmp", uintptr(fosMustExist)
 	switch kind {
 	case "folder":
 		title, spec, opts = "Carpeta de las grabaciones", "", fosPickFolders
 	case "video":
-		title, name, spec = "Elegir video", "Videos y sonido", clips+";*.mov;*.mkv;*.avi;*.ts;*.m4v;*.mp3;*.wav;*.m4a"
+		title, name, spec = "Elegir video", "Videos y sonido", clips+films+";*.mp3;*.wav;*.m4a"
 	case "list":
-		title, name, spec, opts = "Elegir videos e imágenes", "Videos e imágenes", clips+";*.mov;*.mkv;*.avi;*.ts;*.m4v;"+images+";*.bmp", opts|fosMany
+		title, name, spec, opts = "Elegir videos e imágenes", "Videos e imágenes", clips+films+";"+images+";*.bmp", opts|fosMany
 	case "logo":
 		title, spec = "Elegir logo", images+";*.svg"
+	case "over":
+		title, name, spec = "Elegir imagen o animación", "Imágenes y animaciones", images+";*.svg;"+clips+films
 	case "ads":
-		title, name, spec, opts = "Elegir imágenes y videos", "Imágenes y videos", images+";*.svg;"+clips, opts|fosMany
+		title, name, spec, opts = "Elegir imágenes y videos", "Imágenes y videos", images+";*.svg;"+clips+films, opts|fosMany
 	}
 	var dlg *com
 	if r, _, _ := procCoCreateInstance.Call(uintptr(unsafe.Pointer(&clsidFileOpen)), 0, 1, uintptr(unsafe.Pointer(&iidFileOpen)), uintptr(unsafe.Pointer(&dlg))); r != 0 || dlg == nil {

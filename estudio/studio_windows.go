@@ -16,6 +16,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"nodo/estudio/film"
 	"nodo/estudio/machine"
 	"nodo/estudio/mixer"
 	"nodo/estudio/motor"
@@ -31,6 +32,7 @@ type Options struct {
 	Version  string // of this program, for the page
 	UI       fs.FS  // the page, which also draws the graphics
 	Log      func(string)
+	Film     film.Command // makes an animation again for the graphics; nil when there is no way
 	// USB talks with an ATEM plugged to this computer; nil when there is no way.
 	// Startup makes Windows open the program when it starts, or not.
 	Startup func(on bool) error
@@ -91,6 +93,7 @@ type Studio struct {
 	fade      motor.Transition
 	layer     layer
 	draft     drafts // what the window sees drawn
+	making    making // an animation for the graphics
 	pace      pace
 	lostNets  []string // addresses of no use
 	cut       Doing    // what the last run left without ending
@@ -159,6 +162,7 @@ func Open(opt Options) (*Studio, error) {
 	}
 	s := &Studio{opt: opt, e: e, video: motor.Video{Width: h * 16 / 9, Height: h, FPS: set.Output.FPS}, set: set, open: map[string]*one{}, mics: map[string]*channel{}, monitors: map[string]*motor.Monitor{}, shown: map[string]time.Time{}, stop: make(chan struct{})}
 	s.draft.pics = make(chan Drawn, 1)
+	s.making.turn = make(chan struct{}, 1)
 	s.photos.dir = filepath.Join(filepath.Dir(opt.Settings), "fotos")
 	go s.photos.tidy()
 	s.nodo = newNodo(set.Nodo, s.nodoTook)

@@ -376,6 +376,9 @@ func (v *Server) do(d deed) (any, error) {
 		return nil, s.TouchPage(d.ID, d.Touches)
 	case "media":
 		return s.AddMedia(d.Files)
+	case "stopMedia":
+		s.StopMaking()
+		return nil, nil
 	case "closing":
 		s.AskClose(false)
 		if w := v.window(); d.On && w != nil {

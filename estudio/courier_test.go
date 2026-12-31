@@ -72,11 +72,13 @@ func TestCourierLosesNothing(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	var sent atomic.Uint32
 	go func() {
 		b := make([]byte, 1316)
 		for i := uint32(1); ctx.Err() == nil; i++ {
 			binary.BigEndian.PutUint32(b, i)
 			engine.Write(b)
+			sent.Store(i)
 			time.Sleep(time.Millisecond)
 		}
 	}()
@@ -92,31 +94,43 @@ func TestCourierLosesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ln.Close()
-	conn, _, err := ln.Accept(func(r srt.ConnRequest) srt.ConnType {
-		if r.StreamId() != tg.stream || r.SetPassphrase(tg.pass) != nil {
-			return srt.REJECT
-		}
-		return srt.PUBLISH
-	})
-	if err != nil || conn == nil {
-		t.Fatal(err)
-	}
+	// The answer to a call goes only once. When this network loses it, the server is left with a connection where nothing comes, and
+	// the studio has to call again.
 	b := make([]byte, 1500)
 	last, got := uint32(0), 0
+	var conn srt.Conn
+	for calls := 1; got == 0; calls++ {
+		conn, _, err = ln.Accept(func(r srt.ConnRequest) srt.ConnType {
+			if r.StreamId() != tg.stream || r.SetPassphrase(tg.pass) != nil {
+				return srt.REJECT
+			}
+			return srt.PUBLISH
+		})
+		if err != nil || conn == nil {
+			t.Fatal(err)
+		}
+		if n, err := conn.Read(b); err == nil && n == 1316 {
+			last, got = binary.BigEndian.Uint32(b), 1
+		} else if calls == 5 {
+			t.Fatalf("nothing came in %d calls: %v", calls, conn.CloseReason())
+		}
+	}
+	first := last
 	for end := time.Now().Add(8 * time.Second); time.Now().Before(end); {
 		n, err := conn.Read(b)
 		if err != nil || n != 1316 {
 			t.Fatalf("%d %v after %d: %v", n, err, got, conn.CloseReason())
 		}
 		i := binary.BigEndian.Uint32(b)
-		if last != 0 && i != last+1 {
+		if i != last+1 {
 			t.Fatalf("after %d came %d", last, i)
 		}
 		last = i
 		got++
 	}
-	if got < 2500 {
-		t.Errorf("only %d packets", got)
+	// How many go in this time depends on the computer. That they do not stay behind does not: at most the wait of the connection.
+	if now := sent.Load(); got < 500 || now-last > (now-first)/2 {
+		t.Errorf("%d packets came, from %d to %d, and %d were sent", got, first, last, now)
 	}
 	conn.Close()
 	// The goodbye may be one of the packets that this network loses: then it is known by the silence.

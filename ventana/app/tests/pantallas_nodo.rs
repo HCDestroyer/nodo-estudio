@@ -315,7 +315,7 @@ fn a_picture_goes_over_from_the_live_page() {
     let mut s = Studio::open(1600.0, 1500.0, |_| ());
     s.asked();
     s.click("Agregar una imagen encima");
-    assert_eq!(s.deed("pick")["kind"], "logo");
+    assert_eq!(s.deed("pick")["kind"], "over");
     let n = s.last();
     s.tell(&json!({ "ask": n, "ok": { "paths": ["C:/titulo.png"] } }));
     s.turn(3);

@@ -66,7 +66,7 @@ var (
 	fonts    = []string{"modern", "narrow", "serif"}
 	aColor   = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 	aStyle   = regexp.MustCompile(`^[a-z]{0,20}$`)
-	pictures = []string{".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
+	pictures = []string{".png", ".apng", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 	videos   = []string{".mp4", ".webm"}
 )
 

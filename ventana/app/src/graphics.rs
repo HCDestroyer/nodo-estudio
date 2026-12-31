@@ -34,20 +34,31 @@ pub fn save(cx: &mut Cx, mut g: Graphic, name: &str, show: bool) {
     });
 }
 
-/// Asks for a picture and leaves it among the graphics, ready to be shown with a touch. It does not go on air by itself.
+/// Asks for a picture or an animation and leaves it among the graphics, ready to be shown with a touch. It does not go on air by
+/// itself.
 pub fn add_picture(link: &mut crate::link::Link) {
-    crate::media::bring(link, "logo", |app, items| {
-        for x in items {
-            let mut g = fresh("logo", None);
-            let name = x.name.rsplit_once('.').map_or(x.name.as_str(), |n| n.0);
-            g.name = name.chars().take(60).collect();
-            if g.name.trim().is_empty() {
-                g.name = kind_name("logo").into();
-            }
-            g.items = vec![x];
-            app.link.then(json!({ "do": "addGraphic", "graphic": g }), |app, _| app.toasts.later("La imagen está en «Gráficos en pantalla». Tócala para mostrarla.", reelstore_ui::Tone::Good));
+    crate::media::bring(link, "over", |app, items| keep_pictures(app, items, false));
+}
+
+/// The same with the file of a scene, that covers the whole picture as the scene did.
+pub fn over_picture(link: &mut crate::link::Link, file: &str) {
+    link.then(json!({ "do": "media", "files": [file] }), |app, v| keep_pictures(app, serde_json::from_value(v).unwrap_or_default(), true));
+}
+
+fn keep_pictures(app: &mut App, items: Vec<crate::model::Item>, whole: bool) {
+    for x in items {
+        let mut g = fresh("logo", None);
+        if whole || x.video {
+            (g.x, g.y, g.size) = (50.0, 50.0, 100);
         }
-    });
+        let name = x.name.rsplit_once('.').map_or(x.name.as_str(), |n| n.0);
+        g.name = name.chars().take(60).collect();
+        if g.name.trim().is_empty() {
+            g.name = kind_name("logo").into();
+        }
+        g.items = vec![x];
+        app.link.then(json!({ "do": "addGraphic", "graphic": g }), |app, _| app.toasts.later("Está en «Gráficos en pantalla». Tócala para mostrarla.", reelstore_ui::Tone::Good));
+    }
 }
 
 pub fn saving(cx: &Cx) -> bool {

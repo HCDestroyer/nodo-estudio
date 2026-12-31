@@ -124,6 +124,11 @@ arranque, y le dice qué dibujar cada vez que cambia algo. La biblioteca y el ed
 
 - El lugar de un gráfico es la parte del espacio libre que queda a su izquierda y encima (0 a 100): nunca se sale.
 - Los archivos se copian a `%APPDATA%\NodoEstudio\graficos` y se borran con el último gráfico que los usa.
+- La página no sabe abrir los videos sin fondo que guardan los programas de edición (MOV con Animation, ProRes 4444, PNG o
+  CineForm). Al agregarlos, `film/` los vuelve a escribir en VP9 con su transparencia, con las bibliotecas de FFmpeg que ya trae
+  el motor, en un proceso aparte y de menor prioridad: un archivo dañado acaba con ese proceso y no con el aire. Los sitios de
+  las estructuras de esas bibliotecas están en `film/film_windows.go`; al cambiar de versión del motor hay que revisarlos, y
+  `go test ./film` con `NODO_MOTOR` lo dice.
 - Las páginas web de la biblioteca son fuentes aparte, cada una en su lugar, por debajo de esa capa.
 - Si el proceso que dibuja la capa se cae, deja de verse enseguida y se abre de nuevo; la imagen y el aire siguen.
 

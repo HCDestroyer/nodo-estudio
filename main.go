@@ -22,10 +22,14 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"syscall"
 	"time"
 
+	"golang.org/x/sys/windows"
+
 	"nodo/estudio/estudio"
+	"nodo/estudio/film"
 	"nodo/estudio/machine"
 	"nodo/estudio/mixer"
 	"nodo/estudio/web"
@@ -50,6 +54,10 @@ func main() {
 		window()
 	case "atem": // the mixer by USB, in a process of its own
 		mixer.Serve(os.Stdin, os.Stdout, mixer.USB)
+	case "film": // makes an animation again for the graphics, in a process of its own
+		if r, err := root(); err == nil {
+			film.Serve(filepath.Join(r, "bin", "64bit"), os.Args[2:], os.Stdout)
+		}
 	case "version":
 		fmt.Println(version)
 	default:
@@ -81,13 +89,21 @@ func open(dir string) (*estudio.Studio, error) {
 	if err != nil {
 		return nil, err
 	}
-	return estudio.Open(estudio.Options{Root: r, Data: filepath.Join(dir, "motor"), Settings: filepath.Join(dir, "estudio.json"), USB: mixer.Child(usb), Startup: startup, Host: machine.LookHost, Version: version, UI: web.UI(), Log: func(s string) { log.Print(s) }})
+	return estudio.Open(estudio.Options{Root: r, Data: filepath.Join(dir, "motor"), Settings: filepath.Join(dir, "estudio.json"), USB: mixer.Child(usb), Film: makeFilm, Startup: startup, Host: machine.LookHost, Version: version, UI: web.UI(), Log: func(s string) { log.Print(s) }})
 }
 
 func usb(ctx context.Context) *exec.Cmd {
 	exe, _ := os.Executable()
 	c := exec.CommandContext(ctx, exe, "atem")
 	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	return c
+}
+
+// makeFilm gives way to the program, that may be on air.
+func makeFilm(ctx context.Context, from, to string, turn int) *exec.Cmd {
+	exe, _ := os.Executable()
+	c := exec.CommandContext(ctx, exe, "film", from, to, strconv.Itoa(turn))
+	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.BELOW_NORMAL_PRIORITY_CLASS}
 	return c
 }
 

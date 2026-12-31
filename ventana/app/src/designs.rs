@@ -7,7 +7,7 @@ use crate::model::{Graphic, Layer, Score, State, Team, Watch};
 
 pub const KINDS: [(&str, &str, &str); 10] = [
     ("lower", "Tercio inferior", "Un nombre y quién es"),
-    ("logo", "Logo", "Una imagen fija"),
+    ("logo", "Logo", "Una imagen o una animación"),
     ("ads", "Publicidad", "Imágenes y videos, uno tras otro"),
     ("ticker", "Texto que corre", "Avisos de lado a lado"),
     ("score", "Marcador", "Equipos, puntos, tiempo y periodo"),

@@ -164,8 +164,8 @@ pub fn strip(ui: &mut Ui, text: &str, buttons: &[&str]) -> Option<usize> {
             ui,
             |ui| {
                 for (i, b) in buttons.iter().enumerate().rev() {
-                    let last = i + 1 == buttons.len();
-                    if Button::new(b).kind(if last { Kind::Primary } else { Kind::Secondary }).small().clicked(ui) {
+                    let main = i + 1 == buttons.len() && i > 0; // alone, there is nothing to choose
+                    if Button::new(b).kind(if main { Kind::Primary } else { Kind::Secondary }).small().clicked(ui) {
                         pressed = Some(i);
                     }
                 }

@@ -16,7 +16,7 @@ export const STYLES: Partial<Record<GraphicKind, { id: string; name: string }[]>
 
 export const KINDS: { id: GraphicKind; name: string; about: string }[] = [
   { id: "lower", name: "Tercio inferior", about: "Un nombre y quién es" },
-  { id: "logo", name: "Logo", about: "Una imagen fija" },
+  { id: "logo", name: "Logo", about: "Una imagen o una animación" },
   { id: "ads", name: "Publicidad", about: "Imágenes y videos, uno tras otro" },
   { id: "ticker", name: "Texto que corre", about: "Avisos de lado a lado" },
   { id: "score", name: "Marcador", about: "Equipos, puntos, tiempo y periodo" },

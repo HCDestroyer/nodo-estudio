@@ -76,7 +76,7 @@ type Auto struct {
 
 var (
 	rolls = []string{".mp4", ".webm", ".mov", ".mkv", ".avi", ".ts", ".m4v"}
-	stays = []string{".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"}
+	stays = []string{".png", ".apng", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"}
 	aTime = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
 )
 

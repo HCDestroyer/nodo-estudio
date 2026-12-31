@@ -90,7 +90,10 @@ impl App {
 
     /// Says in words why something could not be done.
     pub fn say(&mut self, code: &str) {
-        self.toasts.later(words_for(code), Tone::Bad);
+        if code != "stopped" {
+            // that one, the person asked for
+            self.toasts.later(words_for(code), Tone::Bad);
+        }
     }
 
     /// Takes in what has come since the last time.
@@ -266,6 +269,11 @@ fn notices(ui: &mut Ui, cx: &mut Cx) {
     if let Some(text) = lost.as_deref().or(notice(&s.notice)) {
         if strip(ui, text, &["Entendido"]).is_some() {
             cx.act(json!({ "do": "dismiss" }));
+        }
+    }
+    if let Some(m) = &s.making {
+        if strip(ui, &format!("Preparando «{}» para que se vea sobre la imagen: {}\u{a0}%", m.name, m.percent), &["Cancelar"]).is_some() {
+            cx.act(json!({ "do": "stopMedia" }));
         }
     }
 }

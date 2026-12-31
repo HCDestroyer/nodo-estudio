@@ -41,7 +41,7 @@ export function Editor({ s, first, onDone }: { s: State; first: Graphic; onDone:
   const missing = files ? !g.items.length : g.kind === "web" ? !g.url.trim() : g.kind === "ticker" ? !g.title.trim() : g.kind === "words" ? !g.pages?.length : g.kind === "lower" ? !g.follow && !g.title.trim() : false;
   const bring = async () => {
     try {
-      const paths = await pick(g.kind === "logo" ? "logo" : "ads");
+      const paths = await pick(g.kind === "logo" ? "over" : "ads");
       if (!paths.length) return;
       const items = await act<Item[]>("media", { files: paths });
       set({ items: g.kind === "logo" ? items.slice(0, 1) : [...g.items, ...items] });
@@ -98,7 +98,7 @@ export function Editor({ s, first, onDone }: { s: State; first: Graphic; onDone:
             {g.kind === "ads" && g.items.length ? <Items items={g.items} onChange={(items) => set({ items })} /> : null}
             {g.kind === "score" || g.kind === "timer" ? <ScoreFields g={g} onChange={set} /> : null}
             {g.kind === "words" ? <WordsField pages={g.pages ?? []} onChange={(pages) => set({ pages, page: 0 })} /> : null}
-            {files ? <div><Button variant="secondary" onPress={bring} data-testid="bring"><ImagePlus size={18} aria-hidden />{g.kind === "ads" ? "Agregar imágenes y videos" : g.items.length ? "Cambiar imagen" : "Elegir imagen"}</Button></div> : null}
+            {files ? <div><Button variant="secondary" onPress={bring} data-testid="bring"><ImagePlus size={18} aria-hidden />{g.kind === "ads" ? "Agregar imágenes y videos" : g.items.length ? "Cambiar imagen o animación" : "Elegir imagen o animación"}</Button></div> : null}
             <Field label="Nombre en la biblioteca" value={g.name} onChange={(v) => set({ name: v })} placeholder={name} testId="g-name" />
           </Part>
           {words ? (

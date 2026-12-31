@@ -124,7 +124,10 @@ var (
 	ErrOnAir    = errors.New("on air")
 	ErrFull     = errors.New("full")
 	ErrFile     = errors.New("file")
-	ErrBig      = errors.New("too big") // a picture that no card takes
+	ErrBig      = errors.New("too big")  // a picture that no card takes
+	ErrLong     = errors.New("too long") // an animation for the graphics
+	ErrMoving   = errors.New("moving")   // a picture that moves, where only a still one can be
+	ErrStopped  = errors.New("stopped")  // the person did not want to wait
 	ErrInvalid  = errors.New("invalid")
 	ErrOpen     = errors.New("cannot open")
 	ErrAddress  = errors.New("address")
@@ -280,6 +283,9 @@ func (s *Settings) check(t *Take) error {
 		if t.Kind == KindImage {
 			if err := checkSize(t.File); err != nil {
 				return err
+			}
+			if movesIn(t.File) == movingWebP {
+				return ErrMoving
 			}
 		}
 	case KindWeb:

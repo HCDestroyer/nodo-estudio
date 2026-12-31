@@ -44,7 +44,7 @@ export interface State {
   name: string; takes: Take[]; mics: Mic[]; preview: string; program: string; fadeMs: number; graphics: Graphic[]; designs: Graphic[]; output: Output; ears: Ears; space: Space; earsHeld: boolean;
   has: Record<string, boolean>; air: Air | null; nodo: NodoState | null; mixer: MixerState | null; recording: { since: number; file: string; ending: boolean } | null; networks: Network[];
   review: { checks: Check[] | null; at: number; running: boolean };
-  encoder: "card" | "processor"; folder: string; freeGB: number; late: number; notice: string; saveError: boolean; version: string; restart: boolean; native: boolean; closing: boolean; noWeb: boolean; warming: boolean;
+  encoder: "card" | "processor"; folder: string; freeGB: number; late: number; notice: string; saveError: boolean; version: string; restart: boolean; native: boolean; closing: boolean; noWeb: boolean; warming: boolean; making?: { name: string; percent: number } | null;
 }
 export interface Device { id: string; name: string }
 export interface Devices { cameras: Device[]; screens: Device[]; windows: Device[]; mics: Device[]; speakers: Device[]; playing: string }
@@ -115,7 +115,7 @@ export async function act<T = unknown>(what: string, more: Record<string, unknow
 }
 
 /** Opens Windows' dialog; nothing when the person changes their mind. */
-export const pick = async (kind: "image" | "video" | "logo" | "ads" | "list" | "folder") => (await act<{ paths: string[] | null }>("pick", { kind })).paths ?? [];
+export const pick = async (kind: "image" | "video" | "logo" | "over" | "ads" | "list" | "folder") => (await act<{ paths: string[] | null }>("pick", { kind })).paths ?? [];
 
 export interface Use { cpu: number; mb: number; gpu: number; encode: number }
 export interface Stats { ready: boolean; machine: { all: Use; own: Use; totalMB: number }; fps: number; drawMs: number; lostPct: number; recMB: number; recLeft: number }

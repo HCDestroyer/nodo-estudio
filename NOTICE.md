@@ -8,6 +8,7 @@ Es un proyecto independiente. No está afiliado a los proyectos que se nombran a
 |---|---|---|
 | [OBS Studio](https://github.com/obsproject/obs-studio) 32.2.2 | GPL‑2.0 o posterior | Motor de video (`libobs`) y sus complementos, sin cambios |
 | [FFmpeg](https://ffmpeg.org) y [x264](https://www.videolan.org/developers/x264.html) | GPL‑3.0 o posterior y GPL‑2.0 o posterior | Leer, codificar y grabar; vienen con el motor |
+| [libvpx](https://chromium.googlesource.com/webm/libvpx) | BSD‑3‑Clause | Guardar las animaciones sin fondo; viene con el motor |
 | [libsrt](https://github.com/Haivision/srt), [librist](https://code.videolan.org/rist/librist), [curl](https://curl.se) y [zlib](https://zlib.net) | MPL‑2.0, BSD‑2‑Clause, curl y zlib | Señales por red; vienen con el motor |
 | [Chromium Embedded Framework](https://github.com/chromiumembedded/cef) y Chromium, con [obs-browser](https://github.com/obsproject/obs-browser) | BSD‑3‑Clause; GPL‑2.0 o posterior | Páginas web y gráficos; sin cambios, como los reparte OBS Studio |
 | [Qt 6](https://www.qt.io) (Core, Gui, Widgets) | LGPL‑3.0 | Lo necesita obs-browser; bibliotecas sueltas, sin cambios |

@@ -15,7 +15,9 @@ const ERRORS: Record<string, string> = {
   "on air": "Está al aire: pasa antes a otra escena.",
   "not found": "Ya no está. Puede que lo hayan quitado o movido.",
   full: "Ya no caben más. Quita uno para agregar otro.",
-  file: "Ese tipo de archivo no sirve. Usa imágenes PNG, JPG, GIF o WebP y videos MP4. Las listas del canal también admiten MOV, MKV, AVI y TS.",
+  file: "Ese archivo no sirve o está dañado. Usa imágenes PNG, JPG, GIF o WebP y videos MP4, WebM, MOV, MKV, AVI o TS.",
+  "too long": "Dura demasiado para ir sobre la imagen: el máximo es de 10 minutos. Agrégalo como escena.",
+  moving: "Esa imagen se mueve y como escena no se vería. Agrégala en Gráficos, donde sí se mueve.",
   invalid: "Falta algún dato o no es válido.",
   "cannot open": "No se pudo abrir. Mira si otro programa lo está usando.",
   address: "Esa dirección no es válida. Cópiala completa: empieza con srtla://, srt://, rtmp://, udp:// u otra de las que se admiten.",
@@ -38,7 +40,9 @@ const ERRORS: Record<string, string> = {
   lost: "Nodo Estudio no responde.",
 };
 export const wordsFor = (e: unknown) => ERRORS[e instanceof Error ? e.message : String(e)] ?? "No se pudo hacer. Inténtalo otra vez.";
-export const say = (e: unknown) => void toast.danger(wordsFor(e));
+export const say = (e: unknown) => {
+  if (!(e instanceof Error && e.message === "stopped")) toast.danger(wordsFor(e)); // that one, the person asked for
+};
 export const tell = (text: string) => void toast.success(text);
 
 const WHY: Record<string, string> = {

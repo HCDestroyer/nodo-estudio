@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -22,6 +23,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"nodo/estudio/film"
 	"nodo/estudio/mixer"
 	"nodo/estudio/web"
 )
@@ -30,6 +32,10 @@ import (
 func TestMain(m *testing.M) {
 	if os.Getenv("MIXER_CHILD") != "" { // the process that speaks with a mixer by USB
 		mixer.Serve(os.Stdin, os.Stdout, mixer.USB)
+		return
+	}
+	if os.Getenv("FILM_CHILD") != "" {
+		film.Serve(filepath.Join(os.Getenv("NODO_MOTOR"), "bin", "64bit"), os.Args[1:], os.Stdout)
 		return
 	}
 	_ = windows.TerminateProcess(windows.CurrentProcess(), uint32(m.Run()))
@@ -50,7 +56,7 @@ func engine(t *testing.T, set Settings) *Studio {
 	_ = os.RemoveAll(data)
 	log, _ := os.Create(filepath.Join(os.Getenv("NODO_OUT"), t.Name()+".log"))
 	t.Cleanup(func() { log.Close() })
-	s, err := Open(Options{Root: root, Data: data, Settings: filepath.Join(dir, "estudio.json"), Phones: "127.0.0.1", USB: mixer.Child(mixerChild), UI: web.UI(), Log: func(l string) { log.WriteString(l + "\n") }})
+	s, err := Open(Options{Root: root, Data: data, Settings: filepath.Join(dir, "estudio.json"), Phones: "127.0.0.1", USB: mixer.Child(mixerChild), Film: filmChild, UI: web.UI(), Log: func(l string) { log.WriteString(l + "\n") }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,6 +66,12 @@ func engine(t *testing.T, set Settings) *Studio {
 func mixerChild(ctx context.Context) *exec.Cmd {
 	c := exec.CommandContext(ctx, os.Args[0])
 	c.Env = append(os.Environ(), "MIXER_CHILD=1")
+	return c
+}
+
+func filmChild(ctx context.Context, from, to string, turn int) *exec.Cmd {
+	c := exec.CommandContext(ctx, os.Args[0], from, to, strconv.Itoa(turn))
+	c.Env = append(os.Environ(), "FILM_CHILD=1")
 	return c
 }
 

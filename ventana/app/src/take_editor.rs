@@ -39,7 +39,7 @@ const GRAPHICS: &str = "Gráficos";
 /// The parts that the settings of a scene have.
 fn parts(s: &State, t: &Take) -> Vec<&'static str> {
     let mut all = vec![MAIN, SCREEN];
-    if ["stream", "web", "video", "saver", "phone"].contains(&t.kind.as_str()) {
+    if ["stream", "web", "video", "image", "saver", "phone"].contains(&t.kind.as_str()) {
         all.insert(1, WHAT);
     }
     if movable(t) {
@@ -90,7 +90,7 @@ impl TakeEditor {
             };
         }
         let air = s.program == take.id || users.iter().any(|u| u.id == s.program);
-        let (mut back, mut save, mut arrange) = (false, false, false);
+        let (mut back, mut save, mut arrange, mut over) = (false, false, false, false);
         let t = &mut self.t;
         let ready =
             !t.name.trim().is_empty() && !t.mixer.as_ref().is_some_and(|m| m.by == "net" && m.address.trim().is_empty()) && self.saver.as_ref().is_none_or(SaverForm::ready);
@@ -155,12 +155,14 @@ impl TakeEditor {
                             "Empieza desde el principio cada vez que pasa al aire, y al terminar se queda en la última imagen."
                         };
                         toggle_row(ui, "Repetir sin parar", Some(help), &mut t.again);
+                        over = over_button(ui, s);
                     }
                     "saver" => {
                         if let Some(f) = saver {
                             f.show(ui, cx, |app| app.live.editor.as_mut()?.saver.as_mut());
                         }
                     }
+                    "image" => over = over_button(ui, s),
                     "phone" => cx.phones.guide(ui, s, cx.link, &take.id),
                     _ => {}
                 },
@@ -223,8 +225,18 @@ impl TakeEditor {
             }
             cx.link.then(json!({ "do": "changeTake", "take": t }), |app, _| app.live.editor = None);
         }
-        closed || back
+        if over {
+            crate::graphics::over_picture(cx.link, &take.file);
+        }
+        closed || back || over
     }
+}
+
+/// What has no background goes over the rest: as a scene, what is empty is black.
+fn over_button(ui: &mut egui::Ui, s: &State) -> bool {
+    ui.label(body("¿No tiene fondo?").font(semibold(14.0)));
+    ui.label(small("Como escena, lo vacío se ve negro. Ponla encima y se verá tu imagen detrás. La escena se queda como está."));
+    Button::secondary("Poner encima de la imagen").icon(Icon::ImagePlus).enabled(!s.no_web && s.making.is_none()).clicked(ui)
 }
 
 /// Where the sound of a camera comes from: the one of its cable, if it is known, or another.

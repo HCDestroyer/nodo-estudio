@@ -57,6 +57,9 @@ func (s *Studio) input(t Take) (string, motor.Settings) {
 	case KindWindow:
 		return "window_capture", motor.Settings{"window": t.Device, "method": 0, "cursor": true, "client_area": true, "capture_audio": t.Sound}
 	case KindImage:
+		if movesIn(t.File) == movingPNG {
+			return "ffmpeg_source", motor.Settings{"is_local_file": true, "local_file": filepath.ToSlash(t.File), "looping": true, "hw_decode": false, "restart_on_activate": false, "clear_on_media_end": false}
+		}
 		return "image_source", motor.Settings{"file": filepath.ToSlash(s.photos.open(t.File))}
 	case KindWeb:
 		return s.webTake(t)

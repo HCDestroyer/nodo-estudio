@@ -32,6 +32,7 @@
 10. **Lo aprendido en un programa de horas, hecha, sin publicar:** las escenas se arrastran, se ordenan y se agrupan; la previa y el
     programa quedan fijos mientras se desplazan los controles; cambio automático de escenas, del ATEM o de los dos en una lista;
     todo lo de una transmisión de un servidor Nodo se maneja desde el estudio; y el registro dice qué pasó con cada corte.
+    Las animaciones sin fondo (MOV, MKV, AVI, PNG animado) se ven sobre la imagen, también desde una escena que ya estaba.
 11. **Grabación:** cada cámara en su archivo y clips.
 12. **Más formatos y fuentes:** vertical, radio con imagen, importar escenas de otros programas, tarjetas profesionales y
    video de la red local sin configurar (NDI).
